@@ -4,6 +4,10 @@
 
 Work in tometchy/Didaske on master. Check `git status --short --branch` and the latest commit first. Preserve the separate KazdyDzienZJezusem checkout and its running service. Build and test commands are in the [project README](../../README.md). The [roadmap](migration-roadmap.md) records acceptance and release gates. Record new results here before context compaction or an expected rate limit.
 
+## Owner-requested corpus expansion (pending)
+
+Read [Literature expansion and scalable corpus architecture](literature-expansion.md) before resuming architecture or release work. The Bible/Literature split, author/work hierarchy, Philo import and growth beyond the initial Bible translations are requirements, not a new release authorization. No application changes or new corpus have been validated by this documentation change. Preserve the current migration and production service; inspect fixed-size assumptions and the Pages budget before settling the packaging architecture.
+
 ## Source transfer
 
 The corpus was imported from tometchy/KazdyDzienZJezusem at 47dfc1d1558a7bf7df2199318f84ad6b645200bc. All 3,340 original files in input and input-raw, the source licenses, public tags, tracked Index and editorial material were copied. Public editorial Notes were synchronized to the donor's 6a0c61a142310425f833d49d0bc23ca6ade2219d revision before publication. They are distinct from private GitHub Notes. The owner confirmed permission to place the transferred sources in this public repository. A later public Topics edit was copied from a4a11a62ee4d817c66ad652e1518e6b10a27b586. The 3,413 tracked files across the eight imported content directories match that source revision. Machine-local secrets, the old Git database, containers and Redis state were excluded. Links in the historical audit point at the original implementation where appropriate.
