@@ -16,6 +16,8 @@ in CI; a plain-language demo and before/after images in the PR. For data-only ro
 screenshots of representative consumers still demonstrate unchanged presentation.
 Deliberate baseline changes require review and a subsequent normal comparison.
 
+The owner-approved [literature expansion and scalable corpus requirements](literature-expansion.md) also apply to architecture decisions in these rows. Evaluate growth, routing and distribution budgets before finalizing corpus packaging; do not silently relax the current release gates. Schedule the Philo import and literature navigation as independently validated changes, preserving existing content and URLs.
+
 | ID / priority / dependency | User outcome and modules | Evidence, screenshot/demo and acceptance | Main risk and rollback |
 | --- | --- | --- | --- |
 | M01 / P0 / plan reviewed | Existing reading behavior is recorded before replacement. Audit route fixtures, C# tests, current visuals and source rights | Route/feature checklist covers Literature/PDF comparison, rights notices and grammar detail; approved legacy desktop/mobile captures; source permissions traced | Hidden features or rights omitted: retain legacy; no production change |
