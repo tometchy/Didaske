@@ -6,6 +6,8 @@ When the conversation context grows large, checkpoint the current work in this r
 
 This is the standalone Tauri 2 and static web repository. The laptop Git and reader conventions below apply here. The legacy ASP.NET, Redis, Compose, GtdSystem and Cloudflared instructions below describe the source repository only. Didaske screenshot checks run against a fresh local Didaske build. Preserve historical baselines separately. Publishing Pages, signed packages, data releases and switching the domain require the respective migration gates.
 
+Read `docs/migration/literature-expansion.md` as an owner-approved requirement before making corpus, catalog, search, route, packaging or public-site architecture decisions. Didaske must support a growing library of Bible translations and literary authors and works; do not assume the initial corpus is final. Preserve migration gates and existing source content.
+
 # Agent Guidelines
 
 - When working directly on the user's laptop, stage and commit only the completed task changes, following the laptop Git workflow below. Preserve unrelated staged and unstaged work.
