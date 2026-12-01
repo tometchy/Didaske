@@ -2,6 +2,8 @@
 
 Read `docs/migration/progress.md` before resuming. Update it at each milestone with the last verified command, remaining work and blockers so interruptions never lose project state. Follow the dependency and release gates in `docs/migration/migration-roadmap.md`. Work in this repository. Preserve the source checkout and its production service.
 
+After reading the checkpoint, use the [continuation guide](docs/migration/continue.md) to locate the active task, its acceptance criteria and verification commands.
+
 When the conversation context grows large, checkpoint the current work in this repository and compact the conversation. Before compaction or an expected rate limit, record the current revision, changes, last successful validation, failures, decisions, and the next concrete command in `docs/migration/progress.md`. On resumption, read the checkpoint and inspect Git and running jobs before repeating work. Keep credentials and private note contents out of checkpoints.
 
 This is the standalone Tauri 2 and static web repository. The laptop Git and reader conventions below apply here. The legacy ASP.NET, Redis, Compose, GtdSystem and Cloudflared instructions below describe the source repository only. Didaske screenshot checks run against a fresh local Didaske build. Preserve historical baselines separately. Publishing Pages, signed packages, data releases and switching the domain require the respective migration gates.

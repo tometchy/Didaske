@@ -4,6 +4,14 @@
 
 Work in tometchy/Didaske on master. Check `git status --short --branch` and the latest commit first. Preserve the separate KazdyDzienZJezusem checkout and its running service. Build and test commands are in the [project README](../../README.md). The [roadmap](migration-roadmap.md) records acceptance and release gates. Record new results here before context compaction or an expected rate limit.
 
+## Next session after the model switch — 1 December 2026
+
+The handoff was prepared against `ed245fe118ec27b2fe444823334c6b297ec689d2` on laptop master. That revision already includes the shared tag editor and the Greek annotation layout fix described below. The [continuation guide](continue.md) maps the remaining work to evidence and prerequisites.
+
+**Next task:** complete the [catalog inventory and measurement](catalog-inventory-task.md) and write its findings to `docs/migration/corpus-growth-inventory.md`. Start with `git status --short --branch`, follow the guide's checkout checks, then run `rg -n '"translations"|function\* inventory' app/src/queries.json app/scripts/static.js`. Trace how an additional translation gets from the named query to the generated HTML. Use the same task card for the literary edition and the local Pages measurements. This task can proceed with the current public sources. Package boundaries, hosting and the expanded catalog remain open decisions.
+
+**Handoff validation.** `python3 -m unittest discover -s tests` passed 16 tests and `npm --prefix app test` passed five reader test files. `python3 tests/data/check-content-integrity.py` verified the rebuilt snapshot in 19.71 seconds and `node --test tests/data/integrity.test.mjs` passed. With the laptop browser cache selected, `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` built the current reader and passed both CodeceptJS scenarios and all 38 Playwright cases. The full Pages archive measurement belongs to the next task.
+
 ## Owner-requested corpus expansion (pending)
 
 Read [Literature expansion and scalable corpus architecture](literature-expansion.md) before resuming architecture or release work. The Bible/Literature split, author/work hierarchy, Philo import and growth beyond the initial Bible translations are requirements, not a new release authorization. No application changes or new corpus have been validated by this documentation change. Preserve the current migration and production service; inspect fixed-size assumptions and the Pages budget before settling the packaging architecture.

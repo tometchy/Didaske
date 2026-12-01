@@ -1,5 +1,7 @@
 # Didaske migration plan
 
+For ongoing work, start with the [implementation checkpoint](progress.md) and [continuation guide](continue.md). The architecture review below records the original plan.
+
 Architecture review, 19 November 2026. The [repository audit](repository-audit.md)
 is based on the reader and corpus at [fe43220](https://github.com/tometchy/KazdyDzienZJezusem/commit/fe4322096769fe01b2e23fb6efa7594cfd6f13b5).
 The first planning session had already added the documents on `master` in
@@ -48,7 +50,7 @@ each supported device. The existing Pixel SQLite result does not prove any of th
 | [Migration roadmap](migration-roadmap.md) | Small PRs, dependencies, acceptance, demonstrations and rollback |
 | [Decisions and risks](decisions.md) | Chosen constraints, evidence limits and concrete future experiments |
 
-## Where to start
+## Original implementation sequence
 
 The first implementation PR records what a reader sees today, including the current
 Greek reading controls, broken comparisons and source notices. Capture the accepted
