@@ -5,6 +5,8 @@
 **Repository:** `tometchy/Didaske` (not the legacy `KazdyDzienZJezusem` repository).  
 **Suggested permanent path:** `docs/migration/literature-expansion.md`.
 
+The [Pages and library design](pages-library-design.md) applies these requirements to the measured Didaske checkout. It includes a pinned Philo inventory, the proposed URL and package contracts, and the next implementation task.
+
 ## 1. Owner decisions (requirements, not optional ideas)
 
 - Didaske is a growing Bible and literature reader, not a closed collection of today's texts. It must accommodate many more Bible translations, editions, books and authors. An implementation that implicitly assumes the current collection is final is incorrect and must be corrected.

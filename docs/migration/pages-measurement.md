@@ -1,5 +1,7 @@
 # Static reader size and route coverage
 
+The [December full-archive inventory](corpus-growth-inventory.md) and [Pages and library design](pages-library-design.md) extend the historical measurements below to additional Bible editions and literature.
+
 The local build includes complete Polish and English routes for passages, verse comparisons, TNP footnotes, Greek word occurrences and dictionary entries. The source of truth for a run is its generated `build/full-site-report.json`. The report counts the UTF-8 documents, legacy aliases, sitemaps, bundled assets, compressed database and manifest. Filesystem allocation and the size of a compressed deployment archive answer different questions.
 
 From the repository root, generate the snapshot with `python3 data/build/snapshot.py`, install locked frontend dependencies with `npm --prefix app ci`, then run `npm --prefix app run build:pages:preview`. The complete local artifact is in `app/dist-preview/`. The ordinary `npm --prefix app run build` command makes a smaller sample for browser tests. To sample 1,000 references from each large route family in both languages using the current full-build asset manifest, run `node app/scripts/measure-site.js`. Its weighted estimate is in `build/route-sample-report.json`.
