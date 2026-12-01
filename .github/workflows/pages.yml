@@ -1,5 +1,9 @@
 name: Build Didaske Pages
 on:
+  push:
+    branches: [master]
+    paths:
+      - 'tags/*.md'
   workflow_dispatch:
     inputs:
       publish:
@@ -8,12 +12,19 @@ on:
         default: false
 permissions:
   contents: read
+concurrency:
+  group: didaske-pages
+  cancel-in-progress: false
 jobs:
   site:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -34,18 +45,32 @@ jobs:
         with:
           name: site-measurements
           path: build/full-site-report.json
+      - name: Check publication request and source revision
+        id: release
+        if: github.ref == 'refs/heads/master' && (inputs.publish || (github.event_name == 'push' && vars.DIDASKE_PUBLISH_TAGS == 'true'))
+        run: |
+          git fetch --no-tags --depth=1 origin master
+          echo "Built source commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]] || exit 0
+          fi
+          if git diff --quiet HEAD FETCH_HEAD -- tags; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "A newer master revision supersedes this build."
+          fi
       - name: Prepare verified Pages artifact
-        if: inputs.publish && github.ref == 'refs/heads/master'
+        if: steps.release.outputs.publish == 'true'
         run: mv build/pages.tar "$RUNNER_TEMP/artifact.tar"
       - uses: actions/upload-artifact@v4
-        if: inputs.publish && github.ref == 'refs/heads/master'
+        if: steps.release.outputs.publish == 'true'
         with:
           name: github-pages
           path: ${{ runner.temp }}/artifact.tar
           retention-days: 1
           if-no-files-found: error
   publish:
-    if: inputs.publish && github.ref == 'refs/heads/master'
+    if: needs.site.outputs.publish == 'true'
     needs: site
     runs-on: ubuntu-24.04
     permissions:
@@ -54,9 +79,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: didaske-pages-publication
-      cancel-in-progress: false
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4

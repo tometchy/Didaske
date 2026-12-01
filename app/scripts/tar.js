@@ -3,7 +3,7 @@ import { closeSync, openSync, writeSync } from "node:fs";
 const block = 512;
 const emptyBlocks = Buffer.alloc(2 * block);
 
-// A regular-files-only POSIX ustar stream. All paths are relative to the public root.
+// POSIX tar with local pax path records where ustar cannot represent a filename.
 // A single buffer keeps this build independent of the filesystem's per-inode latency.
 export class SiteTar {
   constructor(path) {
@@ -32,20 +32,28 @@ export class SiteTar {
     if (path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..") || path.includes("\0")) {
       throw new Error("Invalid publication path: " + path);
     }
-    let name = path, prefix = "";
-    if (Buffer.byteLength(path) > 100) {
-      const parts = path.split("/");
-      name = parts.pop();
-      prefix = parts.join("/");
-      if (Buffer.byteLength(name) > 100 || Buffer.byteLength(prefix) > 155) throw new Error("Path exceeds ustar limit: " + path);
+    if (Buffer.byteLength(path) <= 100) return this.writeEntry(path, "", "0", payload);
+    for (let index = path.lastIndexOf("/"); index > 0; index = path.lastIndexOf("/", index - 1)) {
+      const prefix = path.slice(0, index), name = path.slice(index + 1);
+      if (Buffer.byteLength(name) > 100) break;
+      if (Buffer.byteLength(prefix) <= 155) return this.writeEntry(name, prefix, "0", payload);
     }
+    // POSIX counts the entire UTF-8 record, including its own decimal length.
+    const value = Buffer.from(" path=" + path + "\n");
+    let length = value.length + 1;
+    while (length !== value.length + String(length).length) length = value.length + String(length).length;
+    this.writeEntry("PaxHeaders/path", "", "x", Buffer.concat([Buffer.from(String(length)), value]));
+    this.writeEntry("PaxFiles/file", "", "0", payload);
+  }
+
+  writeEntry(name, prefix, type, payload) {
     const header = Buffer.alloc(block);
     header.write(name, 0, 100);
     header.write("0000644\0" + "0000000\0" + "0000000\0", 100, "ascii");
     header.write(payload.length.toString(8).padStart(11, "0") + "\0", 124, "ascii");
     header.write("00000000000\0", 136, "ascii");
     header.fill(32, 148, 156);
-    header.write("0", 156, "ascii");
+    header.write(type, 156, "ascii");
     header.write("ustar\0" + "00", 257, "ascii");
     header.write(prefix, 345, 155);
     let sum = 0;

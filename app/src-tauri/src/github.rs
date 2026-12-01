@@ -1,4 +1,5 @@
 //! Native transport for the registered GitHub App. Credentials live in process memory.
+pub mod tags;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use reqwest::{redirect::Policy, Client, Method, RequestBuilder};
 use serde::Serialize;
@@ -39,6 +40,7 @@ struct Session {
     generation: u64,
     credentials: Option<Credentials>,
     device: Option<Device>,
+    tag_retry_at: Option<Instant>,
 }
 pub struct GitHub {
     http: Client,
@@ -96,9 +98,63 @@ fn app_id() -> Result<u64> {
         .ok_or_else(|| "GITHUB_UNCONFIGURED".into())
 }
 async fn receive(request: RequestBuilder) -> Result<Value> {
+    receive_response(request, None).await
+}
+
+async fn receive_response(
+    request: RequestBuilder,
+    tag_access: Option<&Access<'_>>,
+) -> Result<Value> {
     let mut response = request.send().await.map_err(|_| "NETWORK_ERROR")?;
     if !response.status().is_success() {
-        return Err(format!("HTTP_{}", response.status().as_u16()));
+        let status = response.status().as_u16();
+        if let Some(access) = tag_access.filter(|_| matches!(status, 403 | 409 | 422 | 429)) {
+            let retry_seconds = |name: &str| {
+                response
+                    .headers()
+                    .get(name)?
+                    .to_str()
+                    .ok()?
+                    .parse::<u64>()
+                    .ok()
+            };
+            let retry_after = retry_seconds("retry-after");
+            let reset = retry_seconds("x-ratelimit-reset").and_then(|seconds| {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .ok()?
+                    .as_secs();
+                Some(seconds.saturating_sub(now))
+            });
+            let rate_limit = response.headers().contains_key("Retry-After")
+                || response
+                    .headers()
+                    .get("x-ratelimit-remaining")
+                    .is_some_and(|v| v == "0");
+            let mut bytes = Vec::new();
+            while let Some(chunk) = response.chunk().await.map_err(|_| "NETWORK_ERROR")? {
+                if bytes.len() + chunk.len() > 65536 {
+                    break;
+                }
+                bytes.extend_from_slice(&chunk);
+            }
+            let message = String::from_utf8_lossy(&bytes).to_ascii_lowercase();
+            if status == 429 || rate_limit || message.contains("rate limit") {
+                let wait = retry_after.or(reset).unwrap_or(60).max(1);
+                let mut session = access.github.lock()?;
+                if session.generation == access.credentials.generation {
+                    session.tag_retry_at = Instant::now().checked_add(Duration::from_secs(wait));
+                }
+                return Err("HTTP_429".into());
+            }
+            if message.contains("protected branch")
+                || message.contains("repository rule violations")
+                || message.contains("changes must be made through a pull request")
+            {
+                return Err("REVIEW_REQUIRED".into());
+            }
+        }
+        return Err(format!("HTTP_{status}"));
     }
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|_| "NETWORK_ERROR")? {
@@ -135,10 +191,13 @@ fn user(v: &Value) -> Result<User> {
     })
 }
 fn request(http: &Client, token: &str, method: Method, path: &[&str]) -> RequestBuilder {
+    public_request(http, method, path).bearer_auth(token)
+}
+
+fn public_request(http: &Client, method: Method, path: &[&str]) -> RequestBuilder {
     let mut url = Url::parse("https://api.github.com").expect("Fixed API origin");
     url.path_segments_mut().expect("HTTPS URL").extend(path);
     http.request(method, url)
-        .bearer_auth(token)
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
 }

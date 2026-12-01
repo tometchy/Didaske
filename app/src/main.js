@@ -128,7 +128,19 @@ document.addEventListener("change",event=>{
   setPreference("reader","layers",{...layers}).catch(()=>{});
   applyLayers();
 });
+function tagTools(root,route,page) {
+  if (!native || !root) return;
+  void import("./tag-editor.js").then(editor=>{
+    if (!root.isConnected) return;
+    if (page) editor.mountTags(root,route,read);
+    if (route.kind==="verse" || route.kind==="passage" || (!page && route.kind==="tag")) {
+      const contents=page ? root.querySelector("[data-body]") : root;
+      if (contents) return editor.mountTagLinks(contents,route);
+    }
+  }).catch(errorBox);
+}
 function metadata(route, data) {
+  tagTools(app.querySelector("#main-content"),route,true);
   if (route.kind==="literature") {
     const root=app.querySelector("[data-pdf]");
     void import("./pdf-reader.js").then(module=>module.mountPdf(root,route.locale)).catch(errorBox);
@@ -186,6 +198,7 @@ async function panels() {
     const previousOffset=dock.dataset.route===pathFor(state.dock.route) ? dock.scrollTop : 0;
     dock.dataset.route=pathFor(state.dock.route);
     dock.innerHTML=panelHtml(state.dock.route,dockData,true);
+    tagTools(dock.querySelector(".panel-content"),state.dock.route,false);
     dock.scrollTop=previousOffset;
     document.body.dataset.edge=state.dock.edge;
   } else { dock?.remove(); delete document.body.dataset.edge; }
@@ -193,9 +206,12 @@ async function panels() {
   if (modalData) {
     if (!dlg) {
       dlg=document.createElement("dialog"); dlg.className="detail-panel"; dlg.id="detail-modal";
+      // Handle verse links before Unpoly turns same-chapter fragment clicks into scrolls.
+      dlg.addEventListener("click", handleReaderClick);
       dlg.setAttribute("aria-labelledby","modal-title"); dlg.addEventListener("cancel",e=>{e.preventDefault();closeModal();}); document.body.append(dlg);
     }
     dlg.innerHTML=panelHtml(state.modal,modalData,false);
+    tagTools(dlg.querySelector(".panel-content"),state.modal,false);
     if (!dlg.open) dlg.showModal();
     dlg.querySelector("[data-full]").focus();
   } else if (dlg) { dlg.close();dlg.remove(); }
@@ -227,7 +243,7 @@ async function movePanel(action,node) {
   state={...state,scroll:position()};record();
   if (!state.modal) focusPassage();
 }
-document.addEventListener("click",event=>{
+function handleReaderClick(event) {
   if (event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const button=event.target.closest("button");
   if (button?.hasAttribute("data-retry")) { location.reload();return; }
@@ -244,7 +260,8 @@ document.addEventListener("click",event=>{
   const lang=anchor.hasAttribute("data-language");
   if (lang) setPreference("reader","locale",route.locale).catch(()=>{});
   navigate(anchor.href+(lang ? location.hash : ""), "push",{keepScroll:lang}).catch(errorBox);
-});
+}
+document.addEventListener("click", handleReaderClick);
 document.addEventListener("submit",event=>{
   if (!event.target.matches("form.search")) return;
   event.preventDefault();

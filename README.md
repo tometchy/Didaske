@@ -54,6 +54,12 @@ env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh
 
 The screenshot runner builds the current sources, serves them at an isolated loopback address and tests Polish/English desktop and mobile views. Open `screenshots/report/index.html` for results. The [corpus verification guide](tests/data/README.md) describes checks against the independent source archive.
 
+## Edit shared tags
+
+In a configured native build, sign in to GitHub on the Application page, then open Tags. Select an existing tag or create one. The editor can add a Bible verse or a section of Ignatius, or revise the full Markdown file including its description and ranges. Save the draft on the device before sending it. Didaske checks the public repository and current access before each write. If the branch requires review, submit the draft as a pull request. A draft survives a denied write and can be exported.
+
+Accepted changes become visible in the public reader when the matching snapshot is built and published. GitHub Actions verifies merged changes under `tags/*.md`. After the publication handover, the owner can enable deployment on tag changes with the repository Actions variable `DIDASKE_PUBLISH_TAGS=true`. The Pages environment and its approval rules still apply. [GitHub App setup](app/src-tauri/README.md#optional-github-app-configuration)
+
 ## Project status and sources
 
 Read the [implementation checkpoint](docs/migration/progress.md) for verified behavior and remaining release gates. The [roadmap](docs/migration/migration-roadmap.md) records the complete migration and cutover criteria. Public web reading is anonymous and read-only. Native GitHub sign-in requires registration of a GitHub App and a configured build.

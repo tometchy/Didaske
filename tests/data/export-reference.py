@@ -12,6 +12,7 @@ import xml.etree.ElementTree as XML
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from contract import TABLES, canonical, record
+from tag_reference import tag_records
 
 # Public identifiers/attribution are deliberately reviewed independently of the builder.
 CREDITS = {
@@ -181,22 +182,7 @@ def records(root):
             yield 'strong_tokens', (passage['book_name_osis'],passage['chapter'],passage['verse'],i,
                 w['greek'],strong_key(w['greek']),w.get('strong'),w.get('grammar'),w.get('definition'),
                 w.get('dictionary_form'),w.get('transliteration'),w.get('grammar_human'),canonical(w))
-    for path in sorted((root/'tags').glob('*.md')):
-        raw = path.read_text()
-        _,header,body = raw.split('---',2)
-        title, _, desc = body.strip().partition('\n')
-        yield 'tags', (path.stem,title.removeprefix('# '),desc.strip(),raw)
-        members = set()
-        for i,expr in enumerate(re.findall(r'^  - (.+)$',header,re.M),1):
-            yield 'tag_ranges', (path.stem,i,expr)
-            ref, interval = expr.rsplit(',',1)
-            first, _, last = interval.partition('-')
-            name, chapter = re.fullmatch(r'(.*?)([0-9]+)',ref).groups()
-            is_father = name.startswith('Ignatius/')
-            book = name.split('/')[-1] if is_father else osis[name]
-            for v in range(int(first),int(last or first)+1):
-                members.add(('tag_fathers' if is_father else 'tag_verses', (path.stem,book,int(chapter),v)))
-        yield from members
+    yield from tag_records(root / 'tags', osis)
 
 
 def export(repo, target):

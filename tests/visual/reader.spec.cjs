@@ -20,6 +20,20 @@ for (const locale of ['pl','en']) {
     await expect(page).toHaveScreenshot(locale + '-dock.png');
   });
 
+  test(`Return from a TNP footnote to the marked verse in ${locale}`, async ({page}) => {
+    const chapter = '/' + locale + '/Biblia/TNP/J/3/';
+    await page.goto(chapter);
+    await page.locator('#v16 sup a').nth(1).click();
+    const dialog = page.getByRole('dialog');
+    const back = dialog.locator('a[href="' + chapter + '#v16"]');
+    await back.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(url => url.pathname === chapter && url.hash === '#v16');
+    await expect(page.locator('#v16')).toBeInViewport();
+    await page.goBack();
+    await expect(dialog.locator('[data-full]')).toHaveAttribute('href', '/' + locale + '/Study/TNP/J/3/16/notes/2/');
+  });
+
   test(`Public direct links and source markup without JavaScript in ${locale}`, async ({browser,baseURL})=>{
     const ctx = await browser.newContext({ javaScriptEnabled:false, baseURL });
     try {

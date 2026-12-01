@@ -32,5 +32,8 @@
   "greekTagTexts": "SELECT v.source_id,b.abbr,b.book_id,v.chapter,v.verse,v.text FROM tag_verses r JOIN verses v USING(book_id,chapter,verse) JOIN books b USING(book_id) WHERE slug=? ORDER BY b.position,v.chapter,v.verse,v.source_id",
   "greekTagRuns": "SELECT v.book_id,v.chapter,v.verse,v.kind,v.text,v.styles,v.note_ordinal FROM tag_verses r JOIN verse_runs v USING(book_id,chapter,verse) WHERE r.slug=? AND v.source_id='TNP' ORDER BY v.book_id,v.chapter,v.verse,v.ordinal",
   "greekTagWords": "SELECT w.book_id,w.chapter,w.verse,w.greek,w.position FROM tag_verses r JOIN strong_tokens w USING(book_id,chapter,verse) WHERE r.slug=? ORDER BY w.book_id,w.chapter,w.verse,w.position",
-  "greekAttested": "SELECT DISTINCT form_key FROM form_senses WHERE form_key IN (SELECT value FROM json_each(?))"
+  "greekAttested": "SELECT DISTINCT form_key FROM form_senses WHERE form_key IN (SELECT value FROM json_each(?))",
+  "tagMarkdown": "SELECT markdown FROM tags WHERE slug=?",
+  "tagBibleRange": "SELECT COUNT(DISTINCT v.verse) AS n FROM verses v JOIN books b USING(book_id) WHERE b.abbr=? AND v.chapter=? AND v.verse BETWEEN ? AND ?",
+  "tagFatherRange": "SELECT COUNT(*) AS n FROM fathers_passages WHERE work_id=? AND chapter=? AND ordinal BETWEEN ? AND ?"
 }

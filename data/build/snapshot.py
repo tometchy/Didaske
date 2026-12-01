@@ -143,17 +143,37 @@ def load_greek(db, repo, abbr):
                         word.get('grammar_human'), compact(word)))
 
 
+def tag_filename_key(path):
+    slug = path.stem
+    if (not slug or len(slug) > 80 or len(path.name.encode('utf-8')) > 255
+            or not slug[0].isalnum() or slug != slug.strip() or unicodedata.normalize('NFC', slug) != slug
+            or re.fullmatch(r'CON|PRN|AUX|NUL|(?:COM|LPT)[1-9¹²³]', slug, re.I)
+            or any(c not in ' _-' and unicodedata.category(c)[0] not in 'LMN' for c in slug)):
+        raise ValueError(f'Invalid tag file: {path}')
+    return unicodedata.normalize('NFC', slug.lower())
+
+
 def load_tags(db, repo, abbr):
-    for path in sorted((repo / 'tags').glob('*.md')):
-        raw = path.read_text(encoding='utf-8')
-        fm = re.fullmatch(r'---\nfragments:\n((?:  - [^\n]+\n)+)---\n+(?:# ([^\n]+)\n+)(.*)', raw, re.S)
-        if not fm:
-            raise ValueError(f'Unrecognized tag format: {path}')
+    directory = repo / 'tags'
+    if directory.is_symlink():
+        raise ValueError('The tags directory must be a regular source directory')
+    names = set()
+    for path in sorted(directory.glob('*.md')):
         slug = path.stem
-        db.execute('INSERT INTO tags VALUES (?,?,?,?)', (slug, fm[2], fm[3].strip(), raw))
+        key = tag_filename_key(path)
+        if path.is_symlink() or not path.is_file() or key in names:
+            raise ValueError(f'Invalid tag file: {path}')
+        names.add(key)
+        if path.stat().st_size > 512 * 1024:
+            raise ValueError(f'Tag exceeds 512 KiB: {path}')
+        raw = path.read_bytes().decode('utf-8')
+        fm = re.fullmatch(r'---\nfragments:\n((?:  - [^\n]+\n)+)---\n+(?:# ([^\n]+))(?:\n(.*))?', raw.replace('\r\n', '\n'), re.S)
+        if not fm or not fm[2].strip() or len(fm[1].splitlines()) > 4096:
+            raise ValueError(f'Unrecognized tag format: {path}')
+        db.execute('INSERT INTO tags VALUES (?,?,?,?)', (slug, fm[2], (fm[3] or '').strip(), raw))
         for i, line in enumerate(fm[1].splitlines(), 1):
             expr = line[4:].strip()
-            m = re.fullmatch(r'(Ignatius/)?(.+?)(\d+),(\d+)(?:-(\d+))?', expr)
+            m = re.fullmatch(r'(Ignatius/)?(.+?)([0-9]{1,3}),([0-9]{1,3})(?:-([0-9]{1,3}))?', expr)
             if not m:
                 raise ValueError(f'Unsupported tag range at {path}: {expr}')
             chapter, first, last = int(m[3]), int(m[4]), int(m[5] or m[4])

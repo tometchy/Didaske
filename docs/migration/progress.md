@@ -42,11 +42,23 @@ The reader and corpus checks and all three desktop jobs passed on 1c14669. One e
 
 A later ARM64 test recorded WebKit unloading the previous document during an asynchronous diagnostic call. The installed-reader test now waits for the localized home to render and for the requested chapter to show the John 3:16 note link before querying the native bridge. The public reader code and timeouts are unchanged. For the current result, check the **Verify installed reader** workflow at the tested revision. [WebKit diagnostic log](https://github.com/tometchy/Didaske/actions/runs/45947612964/job/140335814825)
 
+## Shared tag editor and reader palette, November 2026
+
+The native Tags view supports scoped drafts for a new or existing `tags/*.md` file, full Markdown edits, and adding a Bible verse or Ignatius section. The native bridge verifies the public GitHub repository identity and the contributor's effective rights. The editor tracks concurrent edits, distinguishes a submitted PR from publication, and preserves the draft on conflict or loss of access. New tag snapshots are checked against the Markdown of the same checkout. The frozen corpus reference still verifies the Bible, Fathers, lexicon and search. Public deployment of merged tags is opt-in after the channel handover.
+
+On the Ephesians 1 page, the Greek annotations had been auto-placed in the verse number's 32-pixel grid column. The panel now uses the passage column. At a 1,000-pixel viewport it measured 862 pixels and at 390 pixels it measured 320 pixels. The owner chose the slate-blue header and link palette after reviewing both renderings. The UI regression test opens the Polish gloss in each UI language and checks its width and position.
+
+The December 1 checkout includes upstream revision cc94705. On Linux, `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` passed two CodeceptJS scenarios and all 38 Playwright cases. The native WebKit test returned from John 3:16's second footnote to the marked verse in both languages and measured the same passage and gloss widths at 1000 and 390 pixels. A separate Chromium test followed that verse into the editor and verified the selected reference in PL and EN using the real SQLite corpus and simulated GitHub identity.
+
+All 16 Python tests, five Node reader test files and ten Rust tests passed. The independent corpus check passed in 23.30 seconds, and all three intentional corruptions were detected. The full local Pages build produced 488,134 files and 788,584,446 bytes in 378.23 seconds. The archive checker verified all 453,418 sitemap URLs. These measurements cover the current catalog.
+
+Both `build/native/didaske` (SHA-256 `5997336fb0683ccaa8d931395499271707f9c5470729df32dedb2926d3ff6719`) and the installed development Flatpak (`986fcc2f2fac2a09ff9c061dbbc9a4ecd0f5d003e4f97a7b45ceab81995bf691` for the bundle) passed the offline self-test with 84,357 verses and 37 named queries. This build has no registered GitHub App IDs. To resume live tag verification, obtain the owner's public App ID and Client ID, rebuild with the two configuration variables in the [native reader instructions](../../app/src-tauri/README.md#optional-github-app-configuration), then sign in with Device Flow and test a change using a controlled contributor account.
+
 ## Outstanding acceptance and release work
 
 1. Review the independent reference archive with an editor, including the two source explanations without a printed marker. Confirm any channel-specific distribution rights before publishing packages or Pages.
 2. Register and test a real GitHub App on controlled accounts, including selection, reauthorization, repository visibility and token expiry. Prove native queue durability across restarts and two successive installs on each target before enabling private writes for release. Confirm automatic retries and conflict recovery on those targets.
-3. Complete shared tag editing and protected-branch contributions against GitHub with effective permissions. The existing public editor remains the writer until an explicitly approved handover.
+3. Verify shared tag editing with the registered GitHub App and controlled accounts. Exercise grant/revoke and a protected-branch PR. The legacy installation continues to handle its own repository until an explicitly approved handover.
 4. Verify external links and end-to-end deployment size/time on Pages. The manual Pages workflow builds and verifies the site by default. An explicit publication dispatch from master and a configured Pages environment are needed to deploy. Confirm domain control and HTTPS, run the canary and rehearse rollback before moving traffic.
 5. Validate remaining architectures, Android/iOS installers and device upgrades. Register stable production identifiers, arrange signing and store enrollment, verify update signatures/recovery, and publish verified download metadata before exposing release links.
 

@@ -28,6 +28,16 @@ const strings = {
   }
 };
 
+function notifyAccountChange() {
+  const topic="didaske-github-session";
+  window.dispatchEvent(new Event(topic));
+  if (typeof BroadcastChannel==="function") {
+    const channel=new BroadcastChannel(topic);
+    channel.postMessage("changed");
+    channel.close();
+  }
+}
+
 function node(tag, text) {
   const element = document.createElement(tag);
   if (text != null) element.textContent = text;
@@ -115,6 +125,7 @@ export function mountNotes(parent, locale) {
       content.append(node("p",t.connected + " · " + session.login));
       button(t.logout, async () => {
         await invoke("github_logout");
+        notifyAccountChange();
         await setPreference("notes","offlineAccount",null);
         connected=false; await show();
       });
@@ -133,7 +144,7 @@ export function mountNotes(parent, locale) {
         for (const file of files) {
           const path = typeof file === "string" ? file : file.path;
           button(path,async () => {
-            const existing = (await getPending(target.accountId)).find(r => r.path === path && r.repositoryId === target.repositoryId);
+            const existing = (await getPending(target.accountId)).find(r => r.kind === "note-upsert" && r.path === path && r.repositoryId === target.repositoryId && r.branch === target.branch);
             if (existing) return openEditor(existing);
             const remote = await get({...target,path});
             if (!remote) throw new Error("NOT_FOUND");
@@ -142,7 +153,7 @@ export function mountNotes(parent, locale) {
         }
       });
     }
-    const rows = await getPending(binding.accountId);
+    const rows = (await getPending(binding.accountId)).filter(row => row.kind === "note-upsert");
     content.append(node("h3",t.pending));
     if (!rows.length) content.append(node("p",t.clean));
     for (const row of rows.filter(r => r.repositoryId === binding.repositoryId && r.branch === binding.branch)) {
@@ -156,7 +167,7 @@ export function mountNotes(parent, locale) {
       },line);
       content.append(line);
     }
-    if (rows.length) button(t.export, async () => download(await exportPending(binding.accountId),"didaske-pending.json","application/json"));
+    if (rows.length) button(t.export, async () => download(await exportPending(binding.accountId,"note-upsert"),"didaske-pending.json","application/json"));
   }
 
   async function connect(create) {
@@ -180,7 +191,7 @@ export function mountNotes(parent, locale) {
       await new Promise(resolve=>setTimeout(resolve,interval*1000));
       if (attempt !== pollGeneration || !panel.isConnected) return;
       const response = await invoke("github_poll");
-      if (response.user) { await show(); return; }
+      if (response.user) { notifyAccountChange(); await show(); return; }
       interval = response.interval || interval;
       if (!["pending","slow_down","authorization_pending"].includes(response.state)) throw new Error(response.state);
     }

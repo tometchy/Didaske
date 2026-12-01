@@ -12,9 +12,10 @@ import time
 from pathlib import Path
 from zipfile import ZipFile
 from contract import TABLES, canonical
+from tag_reference import TAG_TABLES, check_tag_rows
 
 
-def check(db_path, reference, expected_hash):
+def check(db_path, reference, expected_hash, tags_dir):
     started = time.monotonic()
     actual_digest = hashlib.sha256(reference.read_bytes()).hexdigest()
     if actual_digest != expected_hash:
@@ -37,6 +38,8 @@ def check(db_path, reference, expected_hash):
             expected = meta['tables'][table]
             if expected['fields'] != cols:
                 raise ValueError(f'{table}: unexpected golden fields')
+            if table in TAG_TABLES:
+                continue
             select = 'SELECT ' + ','.join(cols) + ' FROM ' + table
             if table == 'navigation':
                 select = 'SELECT DISTINCT book_id,chapter,verse FROM verses'
@@ -60,6 +63,7 @@ def check(db_path, reference, expected_hash):
             if count != expected['count'] or checksum.hexdigest() != expected['sha256']:
                 raise ValueError(f'{table}: golden member checksum/count mismatch')
             counts[table] = count
+    counts.update(check_tag_rows(db, tags_dir))
     # FTS integrity-check requires a writable connection. Copy exactly the tested
     # database into RAM, check every indexed external-content row, then discard it.
     temp = sqlite3.connect(':memory:')
@@ -83,11 +87,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('database', nargs='?', type=Path, default=Path('build/content.sqlite3'))
     parser.add_argument('--reference',type=Path, default=Path(__file__).with_name('golden-content-v1.zip'))
+    parser.add_argument('--tags-dir', type=Path, default=Path(__file__).resolve().parents[2] / 'tags')
     parser.add_argument('--worker',action='store_true',help=argparse.SUPPRESS)
     opts = parser.parse_args()
     if opts.worker:
         digest = opts.reference.with_suffix('.sha256').read_text().split()[0]
-        check(opts.database, opts.reference, digest)
+        check(opts.database, opts.reference, digest, opts.tags_dir)
     else:
         try:
             sys.exit(subprocess.run([sys.executable,__file__,*sys.argv[1:],'--worker'],timeout=60).returncode)

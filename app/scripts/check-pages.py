@@ -19,6 +19,7 @@ base_url = config["siteOrigin"].rstrip("/") + config["basePath"]
 sitemap = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 xhtml = "{http://www.w3.org/1999/xhtml}"
 families = {
+    "tag": ("Tag/{}/", "SELECT slug FROM tags"),
     "verse": ("Biblia/Werset/{}/{}/{}/", "SELECT DISTINCT b.abbr,v.chapter,v.verse FROM verses v JOIN books b USING(book_id)"),
     "chapter": ("Biblia/{}/{}/{}/", "SELECT DISTINCT source_id,b.abbr,v.chapter FROM verses v JOIN books b USING(book_id)"),
     "note": ("Study/TNP/{}/{}/{}/notes/{}/", "SELECT b.abbr,v.chapter,v.verse,v.note_ordinal FROM verse_footnotes v JOIN books b USING(book_id)"),

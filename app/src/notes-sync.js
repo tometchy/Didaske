@@ -8,6 +8,7 @@ function pinnedFile(row) {
 // The native transport revalidates account, repository ownership, privacy and branch
 // before touching this path. A dropped PUT response always leaves the draft queued.
 export async function syncOne(operation, transport, queue = local) {
+  if (operation.kind === "public-tag-update") throw new Error("INVALID_NOTE");
   if (operation.state !== "pending") return "conflict";
   const file = pinnedFile(operation);
   const lease = await queue.acquireLease(file.accountId, crypto.randomUUID(), 90000);

@@ -100,6 +100,41 @@ export async function saveNote({ accountId, repositoryId, branch, path, markdown
   });
 }
 
+// Tag payloads are prepared outside the transaction. The target index serializes
+// even two first saves, while the revision protects an editor that was left open.
+export function savePendingTag(draft, expectedRevision, resolution = false) {
+  return transact(pending, "readwrite", async tx => {
+    const store = tx.objectStore(pending);
+    const target = [draft.accountId, draft.repositoryId, draft.branch, draft.path];
+    const old = await resultOf(store.index("target").get(target));
+    const now = new Date().toISOString();
+    if ((!old && expectedRevision !== 0) || (old && old.kind !== "public-tag-update") ||
+        (draft.operationId && old?.operationId !== draft.operationId)) throw new Error("STALE_EDITOR");
+    if (resolution && (old?.state !== "conflict" || old.revision !== expectedRevision || old.operationId !== draft.operationId)) throw new Error("STALE_EDITOR");
+    if (!resolution && old?.state === "pending" && old.payloadHash === draft.payloadHash &&
+        JSON.stringify(old.fragments) === JSON.stringify(draft.fragments)) return old;
+    let record;
+    if (old && !resolution && (old.revision !== expectedRevision || old.state === "conflict")) {
+      const variant = { markdown: draft.markdown, fragments: draft.fragments, payloadHash: draft.payloadHash, baseSha: draft.baseSha, expectedRevision };
+      const identical = item => item.payloadHash === variant.payloadHash && JSON.stringify(item.fragments) === JSON.stringify(variant.fragments);
+      if (identical(old) || old.alternatives.some(identical)) return old;
+      record = { ...old, state: "conflict", alternatives: [...old.alternatives, variant] };
+    } else {
+      const separateProposal = resolution && Boolean(old.proposal);
+      const operationId = separateProposal ? crypto.randomUUID() : old?.operationId ?? crypto.randomUUID();
+      if (separateProposal) await resultOf(store.delete([old.accountId, old.operationId]));
+      record = { ...draft, kind: "public-tag-update", formatVersion: 1, operationId,
+        proposalStarted: !separateProposal && Boolean(old?.proposalStarted),
+        blockedReason: old?.blockedReason ?? null,
+        state: "pending", createdAt: old?.createdAt ?? now, alternatives: [] };
+    }
+    record.revision = (old?.revision ?? 0) + 1;
+    record.updatedAt = now;
+    await resultOf(store.put(record));
+    return record;
+  });
+}
+
 export function acquireLease(accountId, ownerId, ttl = 30000) {
   if (!ownerId || !Number.isSafeInteger(ttl) || ttl < 1) throw new Error("INVALID_LEASE");
   return transact(leases, "readwrite", async tx => {
@@ -117,6 +152,34 @@ function sameLease(a, b) {
   return a && b && a.ownerId === b.ownerId && a.fence === b.fence && a.accountId === b.accountId;
 }
 
+export function renewTagLease(operation, lease, mode) {
+  return transact([pending, leases], "readwrite", async tx => {
+    const store = tx.objectStore(leases);
+    const current = await resultOf(store.get(operation.accountId));
+    if (!sameLease(current, lease) || current.until <= Date.now()) return false;
+    const row = await resultOf(tx.objectStore(pending).get([operation.accountId, operation.operationId]));
+    if (row?.kind !== "public-tag-update" || row.state !== "pending" || row.revision !== operation.revision || row.payloadHash !== operation.payloadHash) return false;
+    if (row.blockedReason || (mode === "proposal" && !row.proposalStarted)) {
+      await resultOf(tx.objectStore(pending).put({ ...row, blockedReason: null, proposalStarted: row.proposalStarted || mode === "proposal" }));
+    }
+    await resultOf(store.put({ ...current, until: Date.now() + 90000 }));
+    return true;
+  });
+}
+
+export function recordTagBlock(operation, reason, lease) {
+  return transact([pending, leases], "readwrite", async tx => {
+    const current = await resultOf(tx.objectStore(leases).get(operation.accountId));
+    if (!sameLease(current, lease) || current.until <= Date.now()) return false;
+    const store = tx.objectStore(pending);
+    const row = await resultOf(store.get([operation.accountId, operation.operationId]));
+    if (row?.kind !== "public-tag-update" || row.state !== "pending" || row.revision !== operation.revision || row.payloadHash !== operation.payloadHash) return false;
+    row.blockedReason = reason;
+    await resultOf(store.put(row));
+    return true;
+  });
+}
+
 export function releaseLease(lease) {
   return transact(leases, "readwrite", async tx => {
     const store = tx.objectStore(leases);
@@ -126,7 +189,7 @@ export function releaseLease(lease) {
   });
 }
 
-// proof describes a verified reread of the private file, including its exact content digest.
+// The sync engine constructs proof only after checking the remote file or PR.
 export function acknowledge(operation, proof, lease) {
   return transact([pending, leases], "readwrite", async tx => {
     const currentLease = await resultOf(tx.objectStore(leases).get(operation.accountId));
@@ -135,17 +198,22 @@ export function acknowledge(operation, proof, lease) {
     const key = [operation.accountId, operation.operationId];
     const row = await resultOf(store.get(key));
     if (!row || row.state !== "pending" || row.revision !== operation.revision || row.payloadHash !== operation.payloadHash ||
-        !proof?.private || !proof.blobSha || !["accountId", "repositoryId", "branch", "path", "payloadHash"].every(field => row[field] === proof[field])) return false;
+        !proof?.blobSha || !["accountId", "repositoryId", "branch", "path", "payloadHash"].every(field => row[field] === proof[field])) return false;
+    if (row.kind === "public-tag-update") {
+      if (proof.publicTag !== true || !proof.commitSha || !["awaiting-publication", "awaiting-review"].includes(proof.state) ||
+          (proof.state === "awaiting-review" && !proof.pullRequestUrl)) return false;
+    } else if (row.kind !== "note-upsert" || proof.private !== true) return false;
     await resultOf(store.delete(key));
     return true;
   });
 }
 
-export async function exportPending(accountId) {
-  return JSON.stringify({ formatVersion: 1, operations: await getPending(accountId) }, null, 2);
+export async function exportPending(accountId, kind) {
+  const rows = await getPending(accountId);
+  return JSON.stringify({ formatVersion: 1, operations: kind ? rows.filter(row => row.kind === kind) : rows }, null, 2);
 }
 
-export function recordRemoteConflict(operation, remote, lease) {
+export function recordRemoteConflict(operation, remote, lease, proposal) {
   return transact([pending, leases], "readwrite", async tx => {
     const currentLease = await resultOf(tx.objectStore(leases).get(operation.accountId));
     if (!sameLease(currentLease, lease) || currentLease.until <= Date.now()) return false;
@@ -153,6 +221,10 @@ export function recordRemoteConflict(operation, remote, lease) {
     const row = await resultOf(store.get([operation.accountId, operation.operationId]));
     if (!row || row.revision !== operation.revision) return false;
     row.remote = remote;
+    if (row.kind === "public-tag-update") {
+      row.blockedReason = null;
+      if (proposal) row.proposal = proposal;
+    }
     row.state = "conflict";
     row.revision++;
     await resultOf(store.put(row));

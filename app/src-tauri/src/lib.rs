@@ -141,6 +141,17 @@ fn query(path: &Path, name: &str, params: Vec<Value>) -> Result<Vec<Value>, Fail
     Ok(output)
 }
 
+fn snapshot_path(app: &tauri::AppHandle) -> Result<PathBuf, Failure> {
+    let state = app.state::<Mutex<Option<PathBuf>>>();
+    let mut path = state
+        .lock()
+        .map_err(|_| "Snapshot initialization was interrupted")?;
+    if path.is_none() {
+        *path = Some(materialize(&app.path().app_data_dir()?.join("public"))?);
+    }
+    Ok(path.as_ref().unwrap().clone())
+}
+
 #[tauri::command]
 async fn read_public(
     app: tauri::AppHandle,
@@ -148,16 +159,7 @@ async fn read_public(
     params: Vec<Value>,
 ) -> Result<Vec<Value>, String> {
     tauri::async_runtime::spawn_blocking(move || -> Result<Vec<Value>, Failure> {
-        let state = app.state::<Mutex<Option<PathBuf>>>();
-        let path = {
-            let mut ready = state
-                .lock()
-                .map_err(|_| "Snapshot initialization was interrupted")?;
-            if ready.is_none() {
-                *ready = Some(materialize(&app.path().app_data_dir()?.join("public"))?);
-            }
-            ready.as_ref().unwrap().clone()
-        };
+        let path = snapshot_path(&app)?;
         query(&path, &name, params)
     })
     .await
@@ -214,7 +216,12 @@ pub fn run() {
             github::github_notes,
             github::github_list_notes,
             github::github_get_note,
-            github::github_put_note
+            github::github_put_note,
+            github::tags::github_tag_access,
+            github::tags::github_get_tag,
+            github::tags::github_find_tag_submission,
+            github::tags::github_list_tag_submissions,
+            github::tags::github_put_tag
         ])
         .run(tauri::generate_context!())
         .expect("Start the Didaske reader");

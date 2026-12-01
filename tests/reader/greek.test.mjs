@@ -77,10 +77,14 @@ test("a misleading reference cannot lend Strong identity or an unattested dictio
 test("comparisons and tagged excerpts link attested words, marked TNP notes and Fathers introductions", async()=>{
   const {parseRoute}=await import("../../app/src/routes.js");
   const {view}=await import("../../app/src/views/reader.js");
-  // A temporary relation exercises the supported historical Fathers reference.
-  // The shipped editorial tag currently contains two Bible ranges only.
-  db.exec("CREATE TEMP TABLE tag_fathers AS SELECT * FROM main.tag_fathers");
-  db.exec("INSERT INTO temp.tag_fathers VALUES ('narodzenie-jezusa','Ef',0,1)");
+  const tables = ["tags", "tag_ranges", "tag_verses", "tag_fathers"];
+  for (const table of tables) db.exec("CREATE TEMP TABLE " + table + " AS SELECT * FROM main." + table + " LIMIT 0");
+  db.exec(`
+    INSERT INTO temp.tags VALUES ('fixture','Test tag','','');
+    INSERT INTO temp.tag_ranges VALUES ('fixture',1,'Mt1,18'),('fixture',2,'Ignatius/Ef0,1');
+    INSERT INTO temp.tag_verses VALUES ('fixture','Matt',1,18);
+    INSERT INTO temp.tag_fathers VALUES ('fixture','Ef',0,1);
+  `);
   try {
     for(const locale of ["en","pl"]) {
       const render=async path=>(await view(parseRoute("/"+locale+path),read)).body;
@@ -90,7 +94,7 @@ test("comparisons and tagged excerpts link attested words, marked TNP notes and 
       const fathers=await render("/Ojcowie/Ignatius/Ef/0/");
       assert.match(fathers,/\/Dictionary\//);
       assert.match(fathers,/data-father/);
-      const tag=await render("/Tag/narodzenie-jezusa/");
+      const tag=await render("/Tag/fixture/");
       for(const edition of ["TNP","UBG","KJV","TR"]) assert.ok(tag.includes("<summary>"+edition+"</summary>"));
       assert.match(tag,/TNP\/Mt\/1\/18\/notes\//);
       assert.match(tag,/TR\/Mt\/1\/18\/words\//);
@@ -98,6 +102,6 @@ test("comparisons and tagged excerpts link attested words, marked TNP notes and 
       assert.match(tag,/\/Dictionary\//);
     }
   } finally {
-    db.exec("DROP TABLE temp.tag_fathers");
+    for (const table of tables) db.exec("DROP TABLE temp." + table);
   }
 });
