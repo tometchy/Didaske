@@ -83,6 +83,34 @@ class LiteratureImportTest(unittest.TestCase):
             WHERE literature_fts MATCH '"θεου λογον"' AND p.work_id='tlg001' AND p.ref='24'
         """).fetchone())
 
+    def test_ignatius_translation_matches_all_numbered_source_sections(self):
+        source = ROOT / 'input-raw/ignatius/tlg1443.tlg001.perseus-eng1.xml'
+        root = ET.parse(source)
+        epistles = root.findall('.//{*}div[@subtype="epistle"]')
+        works = ('Ef', 'Mag', 'Tral', 'Rz', 'Filad', 'Smyr', 'Pol')
+        self.assertEqual(len(epistles), len(works))
+        total, notes = 0, 0
+        for work, epistle in zip(works, epistles):
+            rows = self.db.execute("""SELECT division_id,ref,segments FROM passages
+                WHERE author_id='ignatius' AND work_id=? AND edition_id='perseus-eng1' ORDER BY position""",
+                (work,)).fetchall()
+            chapters = epistle.findall('{*}div[@subtype="chapter"]')
+            self.assertEqual({row[0] for row in rows}, {p.stem for p in (ROOT / 'input/Fathers/Ignatius' / work).glob('*.yml')})
+            expected = [('0' if chapter.get('n') == 'pref' else chapter.get('n'),
+                         '1' if section.get('n') == 'sal' else section.get('n'), section)
+                        for chapter in chapters for section in chapter.findall('{*}div[@subtype="section"]')]
+            self.assertEqual([(chapter, ref) for chapter, ref, _ in rows],
+                             [(chapter, ref) for chapter, ref, _ in expected])
+            for (_, _, serialized), (_, _, section) in zip(rows, expected):
+                parts = json.loads(serialized)
+                self.assertEqual(''.join(''.join(p.get('text', p.get('note', '')) for p in parts).split()),
+                                 ''.join(''.join(section.itertext()).split()))
+                self.assertEqual([p['note'] for p in parts if 'note' in p],
+                                 [' '.join(''.join(n.itertext()).split()) for n in section.findall('.//{*}note')])
+                notes += sum('note' in p for p in parts)
+            total += len(rows)
+        self.assertEqual((total, notes), (207, 149))
+
     def test_add_author_with_reused_work_id_by_metadata(self):
         existing = json.loads((ROOT / 'data/build/literature-catalog.json').read_text())[0]
         added = copy.deepcopy(existing)
@@ -91,7 +119,7 @@ class LiteratureImportTest(unittest.TestCase):
         sources = self.folder / 'fixture-sources'
         (sources / 'Ef').mkdir(parents=True)
         (sources / 'Ef/0.yml').write_text('"Ef0,1": "The third author."\n')
-        added['source'].update(directory=str(sources), language='en', edition_id='en')
+        added['sources'] = [dict(added['sources'][0], directory=str(sources), language='en', edition_id='en')]
         catalog = self.folder / 'fixture-catalog.json'
         catalog.write_text(json.dumps([existing, added]))
         output = self.folder / 'fixture.sqlite3'

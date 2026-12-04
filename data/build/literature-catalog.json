@@ -6,57 +6,80 @@
     "classification": "christian",
     "description_pl": "Wczesnochrześcijański biskup Antiochii i autor listów.",
     "description_en": "Early Christian bishop of Antioch and author of letters.",
-    "source": {
-      "format": "chapter-yaml",
-      "directory": "input/Fathers/Ignatius",
-      "edition_id": "grc",
-      "language": "grc",
-      "credit": "Ignatius of Antioch. Kirsopp Lake (1912), Perseus Digital Library, First1KGreek. Didaske chapter/section conversion. CC BY-SA 4.0.",
-      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
-      "source_url": "https://github.com/OpenGreekAndLatin/First1KGreek/blob/a4ec7f8338dc553f76443375e52bb503cc884542/data/tlg1443/tlg001/tlg1443.tlg001.1st1K-grc1.xml"
-    },
+    "sources": [
+      {
+        "format": "chapter-yaml",
+        "directory": "input/Fathers/Ignatius",
+        "edition_id": "grc",
+        "language": "grc",
+        "credit": "Ignatius of Antioch. Kirsopp Lake (1912), Perseus Digital Library, First1KGreek. Didaske chapter/section conversion. CC BY-SA 4.0.",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "source_url": "https://github.com/OpenGreekAndLatin/First1KGreek/blob/a4ec7f8338dc553f76443375e52bb503cc884542/data/tlg1443/tlg001/tlg1443.tlg001.1st1K-grc1.xml",
+        "name": "Kirsopp Lake",
+        "legacy": true
+      },
+      {
+        "format": "epistle-tei",
+        "file": "input-raw/ignatius/tlg1443.tlg001.perseus-eng1.xml",
+        "sha256": "49af667d09c49394a5db5c9a95fb6d7a262138b9800f2f3018842c28737a27cc",
+        "urn": "urn:cts:greekLit:tlg1443.tlg001.perseus-eng1",
+        "edition_id": "perseus-eng1",
+        "language": "en",
+        "name": "Kirsopp Lake",
+        "credit": "Ignatius of Antioch. The Apostolic Fathers, vol. 1. Kirsopp Lake, translator. Harvard University Press and William Heinemann, 1912. Perseus Digital Library, Tufts University. Didaske chapter/section conversion. CC BY-SA 4.0.",
+        "source_url": "https://www.perseus.tufts.edu/",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+      }
+    ],
     "works": [
       {
         "work_id": "Ef",
         "title_pl": "Do Efezjan",
         "title_en": "To the Ephesians",
-        "legacy_work_id": "Ef"
+        "legacy_work_id": "Ef",
+        "tei_epistle": "1"
       },
       {
         "work_id": "Mag",
         "title_pl": "Do Magnezjan",
         "title_en": "To the Magnesians",
-        "legacy_work_id": "Mag"
+        "legacy_work_id": "Mag",
+        "tei_epistle": "2"
       },
       {
         "work_id": "Tral",
         "title_pl": "Do Trallian",
         "title_en": "To the Trallians",
-        "legacy_work_id": "Tral"
+        "legacy_work_id": "Tral",
+        "tei_epistle": "3"
       },
       {
         "work_id": "Rz",
         "title_pl": "Do Rzymian",
         "title_en": "To the Romans",
-        "legacy_work_id": "Rz"
+        "legacy_work_id": "Rz",
+        "tei_epistle": "4"
       },
       {
         "work_id": "Filad",
         "title_pl": "Do Filadelfian",
         "title_en": "To the Philadelphians",
-        "legacy_work_id": "Filad"
+        "legacy_work_id": "Filad",
+        "tei_epistle": "5"
       },
       {
         "work_id": "Smyr",
         "title_pl": "Do Smyrneńczyków",
         "title_en": "To the Smyrnaeans",
-        "legacy_work_id": "Smyr"
+        "legacy_work_id": "Smyr",
+        "tei_epistle": "6"
       },
       {
         "work_id": "Pol",
         "title_pl": "Do Polikarpa",
         "title_en": "To Polycarp",
-        "legacy_work_id": "Pol"
+        "legacy_work_id": "Pol",
+        "tei_epistle": "7"
       }
     ]
   },
@@ -67,12 +90,14 @@
     "classification": "non-christian",
     "description_pl": "Żydowski filozof z hellenistycznej Aleksandrii.",
     "description_en": "Jewish philosopher of Hellenistic Alexandria.",
-    "source": {
-      "format": "cts-tei",
-      "archive": "input-raw/philo/first1k-tlg0018.zip",
-      "lock": "input-raw/philo/source-lock.json",
-      "group": "data/tlg0018"
-    },
+    "sources": [
+      {
+        "format": "cts-tei",
+        "archive": "input-raw/philo/first1k-tlg0018.zip",
+        "lock": "input-raw/philo/source-lock.json",
+        "group": "data/tlg0018"
+      }
+    ],
     "works": [
       {
         "work_id": "tlg001",

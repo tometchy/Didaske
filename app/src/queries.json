@@ -1,6 +1,7 @@
 {
   "translations": "SELECT source_id, name, language FROM sources WHERE kind='bible' ORDER BY CASE source_id WHEN 'TNP' THEN 0 WHEN 'UBG' THEN 1 WHEN 'KJV' THEN 2 WHEN 'TR' THEN 3 ELSE 4 END, source_id",
   "books": "SELECT book_id, abbr, name_en, name_pl FROM books b WHERE EXISTS (SELECT 1 FROM verses v WHERE v.book_id=b.book_id AND source_id=?) ORDER BY position",
+  "bibleContents": "SELECT b.abbr,b.name_en,b.name_pl,v.chapter FROM verses v JOIN books b USING(book_id) WHERE v.source_id=? GROUP BY b.book_id,v.chapter ORDER BY b.position,v.chapter",
   "lookupBook": "SELECT book_id, abbr, name_en, name_pl FROM books WHERE abbr=?",
   "chapters": "SELECT chapter FROM verses WHERE source_id=? AND book_id=? GROUP BY chapter ORDER BY chapter",
   "chapter": "SELECT v.verse,v.text,s.language FROM verses v JOIN sources s USING(source_id) WHERE source_id=? AND book_id=? AND chapter=? ORDER BY verse",

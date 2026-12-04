@@ -1,9 +1,13 @@
-import { isLiteratureRoute, literatureView } from "./literature.js";
+import { isLiteratureRoute, literatureNavigation, literatureView } from "./literature.js";
 import { searchView } from "./search.js";
 import { greekChapter, grammarDescription, knownForms, formKey, words } from "../greek.js";
 import { catalog, bookName } from "../i18n/index.js";
-import { basePath, localized, pathFor } from "../routes.js";
-import { esc, grid, link, section } from "./html.js";
+import { basePath, localized } from "../routes.js";
+import { editionSwitcher, esc, grid, link, section } from "./html.js";
+
+function chapterLinks(t, chapters, anchor) {
+  return grid(chapters.map(chapter => anchor(chapter, {label:t.chapter + " " + chapter})), "numbers");
+}
 
 function groupByVerse(rows) {
   const verses=new Map();
@@ -98,16 +102,25 @@ export async function view(route, read, layers = {}) {
     return model(t.homeTitle, a("chapter",t.startReading,{source:"TNP",book:"J",chapter:1},{className:"read-link"}) +
       section(t.library,grid(["catalog","literature","dictionary","tags"].map(k=>a(k,t[k])))));
   }
-  if (kind === "catalog") {
+  if (kind === "catalog" || kind === "translation") {
     const sources = await read("translations");
-    const cards = grid(sources.map(s => `<a class="edition" href="${pathFor(to("translation",{source:s.source_id}))}"><b>${esc(s.source_id)}</b><span>${esc(s.name)}</span><i aria-hidden="true">↗</i></a>`),"editions");
-    return model(t.catalog,section(t.translations,cards));
-  }
-  if (kind === "translation") {
-    const books = await read("books",[source]);
-    const search = localized({kind:"search", locale, scope:"bible", source}, locale);
-    return books.length ? model(source,section(t.books,grid(books.map(b=>a("book",bookName(locale,b),{book:b.abbr})), "books")) +
-      `<p><a href="${esc(search)}">${t.search} · ${esc(source)}</a></p>` + sourceCredit(source,t)) : missing();
+    const preferred = locale === "pl" ? "UBG" : "KJV";
+    const selected = source ?? (sources.find(row => row.source_id === preferred) ?? sources[0])?.source_id;
+    if (!selected || !sources.some(row => row.source_id === selected)) return missing();
+    const books = new Map();
+    for (const row of await read("bibleContents", [selected])) {
+      if (!books.has(row.abbr)) books.set(row.abbr, {name:bookName(locale, row), chapters:[]});
+      books.get(row.abbr).chapters.push(row.chapter);
+    }
+    const search = localized({kind:"search", locale, scope:"bible", source:selected}, locale);
+    const contents = Array.from(books, ([book, {name, chapters}]) => {
+      const params = {book, source:selected};
+      return `<section><h2>${a("book", name, params)}</h2>` +
+        chapterLinks(t, chapters, (chapter, options) => a("chapter", chapter, {...params, chapter}, options)) + "</section>";
+    });
+    return model(t.catalog, editionSwitcher(t.translation, selected, sources.filter(row => row.source_id !== selected)
+      .map(row => a("translation", row.source_id + " · " + row.name, {source:row.source_id}))) +
+      contents.join("") + `<p><a href="${esc(search)}">${t.search} · ${esc(selected)}</a></p>` + sourceCredit(selected, t));
   }
   if (route.book) {
     const [b] = await read("lookupBook",[route.book]);
@@ -117,9 +130,18 @@ export async function view(route, read, layers = {}) {
     const back = (s="TNP") => a("chapter", "← "+t.back,{source:s},{fragment:"v"+verse});
     if (source) crumbs.push(a("translation",source));
     if (kind === "book" || kind === "chapter") {
-      const chapters = (await read("chapters",[source,id])).map(x=>x.chapter);
-      if (!chapters.length) return missing();
-      if (kind === "book") return model(name,section(t.chapters,grid(chapters.map(ch=>a("chapter",ch,{chapter:ch})),"numbers"))+sourceCredit(source,t));
+      const sources = await read("translations");
+      const editions = await Promise.all(sources.map(async row => ({
+        ...row, chapters:(await read("chapters", [row.source_id, id])).map(entry => entry.chapter)
+      })));
+      const chapters = editions.find(row => row.source_id === source)?.chapters;
+      if (!chapters?.length) return missing();
+      const picker = editionSwitcher(t.translation, source, editions.filter(row => row.source_id !== source).map(row => {
+        const target = row.chapters.includes(chapter) ? "chapter" : row.chapters.length ? "book" : "translation";
+        return a(target, row.source_id, {source:row.source_id});
+      }));
+      if (kind === "book") return model(name, picker + section(t.chapters,
+        chapterLinks(t, chapters, (chapter, options) => a("chapter", chapter, {chapter}, options))) + sourceCredit(source,t));
       if (!chapters.includes(chapter)) return missing();
       crumbs.push(a("book",name));
       const [rows,runs,words] = await Promise.all([read("chapter",[source,id,chapter]),source==="TNP" ? read("chapterRuns",[source,id,chapter]) : [],source==="TR" ? read("words",[id,chapter]) : []]);
@@ -129,7 +151,7 @@ export async function view(route, read, layers = {}) {
         const text = source==="TR" ? trText(v.text,tokens.get(v.verse),r) : verseText(v.text,grouped.get(v.verse),r,t);
         return `<p class="verse" id="v${v.verse}">${link({...r,kind:"verse"},v.verse,{detail:true,label:`${t.compare} · ${route.book} ${chapter},${v.verse}`,className:"verse-number"})}<span lang="${esc(v.language)}">${text}${source==="TR" ? alignedText(id,chapter,v.verse) : ""}</span></p>`;
       }).join("");
-      return model(ref,`<div class="edition-line">${esc(source)} <span>·</span> ${t.chapter} ${chapter}</div>${source==="TR" ? layerSelector(t,layers) : ""}<div class="passage">${body}</div>`+pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t)+sourceCredit(source,t), rows[0]?.text);
+      return model(ref,picker+(source==="TR" ? layerSelector(t,layers) : "")+`<div class="passage">${body}</div>`+pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t)+sourceCredit(source,t), rows[0]?.text);
     }
     if (kind === "verse") {
       const [rows,runs,tags,neighbors] = await Promise.all([read("comparison",[id,chapter,verse]),read("verseRuns",[id,chapter,verse]),read("verseTags",[id,chapter,verse]),read("neighbors",[id,chapter,verse,id,chapter,verse])]);
@@ -182,13 +204,19 @@ export async function view(route, read, layers = {}) {
   if (kind === "work" || kind === "passage") {
     const w = t.works[route.work] ?? route.work, chapters = (await read("workChapters",[route.work])).map(c=>c.chapter);
     if (!chapters.length) return missing();
-    const links = section(t.chapters,grid(chapters.map(ch=>a("passage",ch,{chapter:ch})),"numbers"));
-    if (kind === "work") return model(w, links);
+    const [work] = await read("literatureLegacyWork", [route.work]);
+    const navigation = work && await literatureNavigation(read, {
+      locale, author:work.author_id, work:work.work_id, legacyWork:work.legacy_work_id,
+      legacy:true, division:chapter?.toString()
+    });
+    const picker = navigation?.picker ?? "";
+    const links = section(t.chapters, chapterLinks(t, chapters, (chapter, options) => a("passage", chapter, {chapter}, options)));
+    if (kind === "work") return model(w, picker + links);
     const rows = await read("passage",[route.work,chapter]);
     if (!rows.length) return missing();
     crumbs.push(a("work",w));
     const known=await knownForms(read,rows.map(row=>row.text));
-    return model(`${w} · ${chapter}`,layerSelector(t,layers)+rows.map(r=>`<p class="verse" id="v${r.ordinal}"><small>${esc(r.ordinal)}</small>${fatherPassage(r,route,known)}</p>`).join("")+pager(chapters,chapter,(ch,s)=>a("passage",s,{chapter:ch}),t)+`<aside class="credit">${esc(t.fathersCredit)}</aside>`);
+    return model(`${w} · ${chapter}`,picker+layerSelector(t,layers)+rows.map(r=>`<p class="verse" id="v${r.ordinal}"><small>${esc(r.ordinal)}</small>${fatherPassage(r,route,known)}</p>`).join("")+pager(chapters,chapter,(ch,s)=>a("passage",s,{chapter:ch}),t)+`<aside class="credit">${esc(t.fathersCredit)}</aside>`);
   }
   if (kind === "tags") return model(t.tags,grid((await read("tags")).map(tag=>a("tag",tag.title,{slug:tag.slug}))));
   if (kind === "tag") {

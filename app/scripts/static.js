@@ -53,7 +53,7 @@ const prepared = Object.fromEntries([
 ]);
 const lookups=new Map(), perRoute=new Map();
 function read(name,params=[]) {
-  const cached=["lookupBook","chapters","works","workChapters","literatureAuthors","literatureWorks","literatureEditions","literatureDivisions"].includes(name);
+  const cached=["translations","bibleContents","lookupBook","chapters","works","workChapters","literatureAuthors","literatureWorks","literatureLegacyWork","literatureEditions","literatureDivisions"].includes(name);
   const key=JSON.stringify([name,...params]);
   if (cached && lookups.has(key)) return lookups.get(key);
   if (perRoute.has(key)) return perRoute.get(key);
@@ -67,9 +67,9 @@ function* literatureRoutes() {
   for (const {author_id:author} of read("literatureAuthors")) {
     yield {kind:"literaryAuthor", author};
     for (const {work_id:work, legacy_work_id} of read("literatureWorks", [author])) {
-      if (legacy_work_id) continue; // Already emitted at its original Ojcowie address.
-      yield {kind:"literaryWork", author, work};
-      for (const {edition_id:edition} of read("literatureEditions", [author, work])) {
+      if (!legacy_work_id) yield {kind:"literaryWork", author, work};
+      for (const {edition_id:edition, legacy} of read("literatureEditions", [author, work])) {
+        if (legacy) continue; // This edition uses its original Ojcowie addresses.
         yield {kind:"literaryEdition", author, work, edition};
         for (const {division_id:division} of read("literatureDivisions", [author, work, edition])) {
           yield {kind:"literaryDivision", author, work, edition, division};

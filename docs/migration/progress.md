@@ -4,6 +4,18 @@
 
 Work in tometchy/Didaske on master. Check `git status --short --branch` and the latest commit first. Preserve the separate KazdyDzienZJezusem checkout and its running service. Build and test commands are in the [project README](../../README.md). The [roadmap](migration-roadmap.md) records acceptance and release gates. Record new results here before context compaction or an expected rate limit.
 
+## Chapter-first navigation and English Ignatius, 4 December 2026
+
+Local changes on `311a30c` use a shared edition picker above Bible and literature contents and passages. Bible opens on chapters grouped by book with UBG as the Polish default and KJV as the English default. The seven [Ignatius translations by Kirsopp Lake](../../input-raw/ignatius/README.md) align to the Greek chapter addresses, including the salutations. Each edition retains its own section numbering. The original Greek links still serve the Greek study view.
+
+`python3 -m unittest discover -s tests` passed all 20 tests, including the independent comparison of 207 English sections and 149 source notes. Five Node reader test files and the original core comparison and corruption suite passed. The core digest remains `293a8dcfa9da3b61790cc9052c12b55752436fc342c20a2173cd0cded7a6848c`. The literature SQLite build is 38,637,568 bytes with SHA-256 `e1fb7bbe18acea2cecc794f8a257008c10ff908bc235bac9ed08ce0831c6b085`.
+
+`npm --prefix app run build:pages:tar` generated 501,599 files with 799,814,461 served bytes, leaving 185,539 bytes under the existing budget. `python3 app/scripts/check-pages.py --tar` verified both database digests, every archived member and 466,878 sitemap pages, including 13,460 Literature pages.
+
+The eight new and eight changed PL/EN screenshots were reviewed across desktop and phone. The normal comparison with the laptop Chromium cache and `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` passed two CodeceptJS scenarios and all 54 Playwright tests. WebKit smoke switched Bible translations and read Ignatius and Philo in Greek and English in both interface languages. `./build/native/didaske --self-test` passed for 84,357 verses and 16,259 literary passages. The refreshed Linux binary has SHA-256 `66501dd3a4557952f095f43f037275e5051e6d98a77caab34bc5c5d73c73a22e`.
+
+The fixture-only Bible registry remains the next task in the [library design](pages-library-design.md). Start with `rg -n 'SOURCES|load_sources|translations' data/build/snapshot.py app/src/queries.json tests`. Hosted staging and channel release gates remain pending.
+
 ## Verified native Literature catalog, 4 December 2026
 
 The laptop implementation builds on `ba8727e082aec1f986283a5349b2d15eb514f4ee`. Run `./build/native/didaske` and choose **Literatura** or **Literature** in the top menu. Both authors appear immediately. Ignatius opens his original letters and bookmark URLs. Philo offers 31 works with a choice of Greek or English. The same catalog and readings are accessible as static PL/EN HTML. The installed Linux executable is 87,284,624 bytes, SHA-256 `65de12fa81fb1ab8fa6bac4df08b2aeffbf9a79f5e470ccb9c7e9e4ae3e27685`. The development Flatpak is from the earlier build.

@@ -11,7 +11,8 @@ CREATE TABLE works (
 ) WITHOUT ROWID;
 CREATE TABLE editions (
     author_id TEXT, work_id TEXT, edition_id TEXT, language TEXT NOT NULL, credit TEXT NOT NULL,
-    license_url TEXT NOT NULL, source_url TEXT NOT NULL, position INTEGER NOT NULL,
+    license_url TEXT NOT NULL, source_url TEXT NOT NULL, name TEXT, legacy INTEGER NOT NULL,
+    position INTEGER NOT NULL,
     PRIMARY KEY(author_id,work_id,edition_id), FOREIGN KEY(author_id,work_id) REFERENCES works
 ) WITHOUT ROWID;
 CREATE TABLE divisions (

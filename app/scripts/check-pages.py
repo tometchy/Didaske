@@ -111,17 +111,19 @@ def verify(use_tar):
     with sqlite3.connect(f"file:{root / 'build/literature.sqlite3'}?mode=ro", uri=True) as db:
         sections = ["Teksty/"]
         sections.extend(f"Teksty/{author}/" for (author,) in db.execute("SELECT author_id FROM authors"))
+        sections.extend(f"Teksty/{author}/{work}/" for author, work in db.execute(
+            "SELECT author_id,work_id FROM works WHERE legacy_work_id IS NULL"))
         for author, work, edition, division in db.execute("""
             SELECT d.author_id, d.work_id, d.edition_id, d.division_id
-            FROM divisions d JOIN works w USING(author_id,work_id) WHERE w.legacy_work_id IS NULL
+            FROM divisions d JOIN editions USING(author_id,work_id,edition_id) WHERE legacy=0
         """):
             work_path = f"Teksty/{author}/{work}/"
             edition_path = work_path + edition + "/"
-            sections.extend((work_path, edition_path, edition_path + division + "/"))
+            sections.extend((edition_path, edition_path + division + "/"))
         for author, work, edition, division, ref, number in db.execute("""
             SELECT p.author_id, p.work_id, p.edition_id, p.division_id, p.ref, COUNT(*)
-            FROM passages p JOIN works w USING(author_id,work_id), json_each(p.segments) s
-            WHERE w.legacy_work_id IS NULL AND json_type(s.value, '$.note') IS NOT NULL GROUP BY p.rowid
+            FROM passages p JOIN editions USING(author_id,work_id,edition_id), json_each(p.segments) s
+            WHERE legacy=0 AND json_type(s.value, '$.note') IS NOT NULL GROUP BY p.rowid
         """):
             sections.extend(f"Teksty/{author}/{work}/{edition}/{division}/notes/{ref}/{i}/" for i in range(1, number+1))
         for section in set(sections):

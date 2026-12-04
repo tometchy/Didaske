@@ -3,11 +3,15 @@ import test from "node:test";
 import {DatabaseSync} from "node:sqlite";
 import {fileURLToPath} from "node:url";
 import queries from "../../app/src/queries.json" with {type:"json"};
+import literatureQueries from "../../app/src/literature-queries.json" with {type:"json"};
 import {align, describePassage, formKey, grammarDescription, greekChapter, morphology, words} from "../../app/src/greek.js";
 import {catalog} from "../../app/src/i18n/index.js";
 
 const db=new DatabaseSync(fileURLToPath(new URL("../../build/content.sqlite3",import.meta.url)),{readOnly:true});
-const read=(name,args=[])=>db.prepare(queries[name]).all(...args);
+const literature=new DatabaseSync(fileURLToPath(new URL("../../build/literature.sqlite3",import.meta.url)),{readOnly:true});
+const read=(name,args=[])=>Object.hasOwn(literatureQueries, name)
+  ? literature.prepare(literatureQueries[name]).all(...args)
+  : db.prepare(queries[name]).all(...args);
 
 test("lookup retains breathing, iota subscript and diaeresis while aligning repeated words in order",()=>{
   assert.equal(formKey("ΛΌΓΟΣ"),formKey("λὸγος".normalize("NFD")));

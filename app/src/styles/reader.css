@@ -47,3 +47,8 @@ header{background:var(--primary);color:#fffaf0;border-bottom:4px solid #ac8050}.
 .literary-passages .verse{grid-template-columns:minmax(2.5rem,auto) minmax(0,1fr)}
 .literary-passages .verse>small{overflow-wrap:anywhere;max-width:8rem}
 .search select{margin-bottom:1rem}
+.edition-switcher{margin:.65rem 0 1rem;font-size:.88rem}
+.edition-switcher summary{width:fit-content;padding:.4rem .65rem;border:1px solid var(--rule);border-radius:.25rem;background:#fffdf7;cursor:pointer;font-weight:600}
+.edition-switcher summary:hover,.edition-switcher a:hover{background:var(--sand)}
+.edition-switcher>div{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.45rem}
+.edition-switcher a{padding:.35rem .65rem;border:1px solid var(--rule);border-radius:.25rem;background:#fffdf7;text-decoration:none}

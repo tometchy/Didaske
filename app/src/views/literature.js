@@ -1,6 +1,6 @@
 import { localized } from "../routes.js";
 import { catalog } from "../i18n/index.js";
-import { esc, grid, link, section } from "./html.js";
+import { editionSwitcher, esc, grid, link, section } from "./html.js";
 import { pdfView } from "./pdf.js";
 
 const classifications = ["christian", "non-christian"];
@@ -8,6 +8,32 @@ const localTitle = (row, locale) => row["title_" + locale] || row.title_en || ro
 export const editionLanguage = (language, t) => t.languageNames[language] ?? language;
 export function isLiteratureRoute(kind) {
   return ["literature", "literatureFilter", "literaryAuthor", "literaryWork", "literaryEdition", "literaryDivision", "literaryNote"].includes(kind);
+}
+
+function editionLabel(row, editions, t) {
+  const language = editionLanguage(row.language, t);
+  const matches = editions.filter(other => other.language === row.language && other.name === row.name);
+  return [language, row.name, matches.length > 1 ? row.edition_id : null].filter(Boolean).join(" · ");
+}
+
+export async function literatureNavigation(read, {locale, author, work, legacyWork, edition, division, legacy}) {
+  const t = catalog[locale];
+  const editions = await read("literatureEditions", [author, work]);
+  const selected = legacy ? editions.find(row => row.legacy)
+    : edition === undefined ? editions[0] : editions.find(row => row.edition_id === edition);
+  if (!selected) return null;
+  const divisions = await read("literatureDivisions", [author, work, selected.edition_id]);
+  const links = await Promise.all(editions.filter(row => row !== selected).map(async row => {
+    const target = {locale, author, work, edition:row.edition_id, division};
+    const sameDivision = division !== undefined && (await read("literatureDivisions", [author, work, row.edition_id]))
+      .some(entry => entry.division_id === division);
+    const route = row.legacy
+      ? {...target, kind:sameDivision ? "passage" : "work", work:legacyWork, chapter:division}
+      : {...target, kind:sameDivision ? "literaryDivision" : "literaryEdition"};
+    return link(route, editionLabel(row, editions, t));
+  }));
+  const label = editionLabel(selected, editions, t);
+  return {selected, divisions, label, picker:editionSwitcher(t.edition, label, links)};
 }
 
 function credit(edition, t) {
@@ -62,26 +88,20 @@ export async function literatureView(route, read) {
   const selectedWork = works.find(row => row.work_id === work);
   if (!selectedWork) return missing();
   const title = localTitle(selectedWork, locale);
-  const editions = await read("literatureEditions", [author, work]);
-  const editionLabel = (row) => {
-    const name = editionLanguage(row.language, t);
-    return editions.some(other => other !== row && other.language === row.language)
-      ? name + " · " + row.edition_id : name;
-  };
-  if (kind === "literaryWork") {
-    return model(title, section(t.editionList, grid(editions.map(row =>
-      a("literaryEdition", editionLabel(row), {edition:row.edition_id})))) + search(title));
+  const navigation = await literatureNavigation(read, {...route, legacyWork:selectedWork.legacy_work_id});
+  if (!navigation) return missing();
+  const {selected, divisions, label, picker} = navigation;
+  if (kind !== "literaryWork") {
+    crumbs.push(selectedWork.legacy_work_id
+      ? a("work", title, {work:selectedWork.legacy_work_id})
+      : a("literaryWork", title));
   }
-
-  crumbs.push(a("literaryWork", title));
-  const selected = editions.find(row => row.edition_id === edition);
-  if (!selected) return missing();
-  const label = editionLabel(selected);
-  const divisions = await read("literatureDivisions", [author, work, edition]);
-  if (kind === "literaryEdition") {
-    return model(title + " · " + label, section(t.divisions, grid(divisions.map(row =>
-      a("literaryDivision", row.label, {division:row.division_id})), "numbers")) +
-      search(title + " · " + label) + credit(selected, t));
+  if (kind === "literaryWork" || kind === "literaryEdition") {
+    const destination = row => selected.legacy
+      ? a("passage", row.label, {work:selectedWork.legacy_work_id, chapter:row.division_id})
+      : a("literaryDivision", row.label, {edition:selected.edition_id, division:row.division_id});
+    return model(title, picker + section(selectedWork.legacy_work_id ? t.chapters : t.divisions,
+      grid(divisions.map(destination), "numbers")) + search(edition ? title + " · " + label : title) + credit(selected, t));
   }
 
   crumbs.push(a("literaryEdition", label));
@@ -116,6 +136,6 @@ export async function literatureView(route, read) {
   }).join("");
   const adjacent = [[divisions[index - 1], "← " + t.previous], [divisions[index + 1], t.next + " →"]]
     .filter(([row]) => row).map(([row, text]) => a("literaryDivision", text, {division:row.division_id}));
-  return model(heading, `<p class="edition-line">${esc(label)}</p><div class="literary-passages">${paragraphs}</div>` +
+  return model(heading, picker + `<div class="literary-passages">${paragraphs}</div>` +
     `<div class="pager">${adjacent.join("")}</div>` + credit(selected, t));
 }

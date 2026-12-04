@@ -15,7 +15,6 @@ for (const locale of ['en', 'pl']) {
     await expect(page.locator('main a[href="' + catalog + 'ignatius/"]')).toHaveCount(0);
     await page.locator('main a[href="' + catalog + 'philo/"]').click();
     await page.locator('main a[href="' + work + '"]').click();
-    await page.locator('main a[href="' + work + '1st1K-grc1/"]').click();
     await page.locator('main a[href="' + greek + '"]').click();
     await expect(page.locator('#s-24 [lang=grc]')).toContainText('τὸν νοητὸν κόσμον');
     const marker = page.locator('#s-1 sup a').first();
@@ -31,7 +30,10 @@ for (const locale of ['en', 'pl']) {
     const context = await browser.newContext({javaScriptEnabled:false, baseURL});
     try {
       const page = await context.newPage();
-      await page.goto(english + '#s-24');
+      await page.goto(work);
+      await page.locator('main a[href="' + greek + '"]').click();
+      await page.locator('.edition-switcher summary').click();
+      await page.locator('.edition-switcher a[href="' + english + '"]').click();
       await expect(page.locator('#s-24 [lang=en]')).toContainText('the reason of God');
       await page.goto(greek);
       await page.locator('#s-1 sup a').first().click();

@@ -64,7 +64,19 @@ async function checkLiterature(origin, locale) {
   const ignatius = catalog + 'ignatius/';
   const ephesians = '/' + locale + '/Ojcowie/Ignatius/Ef/';
   const home = '/' + locale + '/';
+  const bible = home + 'Biblia/';
   const menuSelector = 'header nav a[href="' + catalog + '"]';
+  await request('/session/' + session + '/url', {url: origin + home});
+  const bibleMenu = 'header nav a[href="' + bible + '"]';
+  await waitForReader([home], bibleMenu);
+  await execute('document.querySelector(arguments[0]).click()', [bibleMenu]);
+  const john = bible + (locale === 'pl' ? 'UBG' : 'KJV') + '/J/3/';
+  await follow(bible, john);
+  await waitForReader([john], '#v16');
+  await execute("document.querySelector('.edition-switcher summary').click()");
+  const tnp = bible + 'TNP/J/3/';
+  await follow(john, tnp);
+  await waitForReader([tnp], '#v16 a[data-detail][href*="notes"]');
   await request('/session/' + session + '/url', {url: origin + home});
   await waitForReader([home], menuSelector);
   const menuLabel = await execute('return document.querySelector(arguments[0]).textContent.trim()', [menuSelector]);
@@ -79,6 +91,11 @@ async function checkLiterature(origin, locale) {
   await follow(ephesians, ephesians + '0/');
   await waitForReader([ephesians + '0/'], '#v1');
   assert.match(await execute("return document.querySelector('#v1').textContent"), /Θεοφόρος/);
+  const lake = ignatius + 'Ef/perseus-eng1/0/';
+  await execute("document.querySelector('.edition-switcher summary').click()");
+  await follow(ephesians + '0/', lake);
+  await waitForReader([lake], '#s-1 [lang=en]');
+  assert.match(await execute("return document.querySelector('#s-1').textContent"), /Theophorus/);
 
   await request('/session/' + session + '/url', {url: origin + catalog});
   const filter = catalog + 'filters/non-christian/';
@@ -87,10 +104,14 @@ async function checkLiterature(origin, locale) {
   await follow(catalog, filter);
   await follow(filter, philo);
   await follow(philo, creation);
-  const edition = creation + '1st1K-' + (locale === 'pl' ? 'grc' : 'eng') + '1/';
-  const division = edition + '1-25/';
-  await follow(creation, edition);
-  await follow(edition, division);
+  const greek = creation + '1st1K-grc1/1-25/';
+  const division = locale === 'pl' ? greek : creation + '1st1K-eng1/1-25/';
+  await follow(creation, greek);
+  if (division !== greek) {
+    await waitForReader([greek], '#s-24');
+    await execute("document.querySelector('.edition-switcher summary').click()");
+    await follow(greek, division);
+  }
   await waitForReader([division], '#s-24');
   const section = await execute("return document.querySelector('#s-24 span[lang]').textContent");
   assert.match(section, locale === 'pl' ? /γυμνοτέροις/ : /more undisguised terms/);

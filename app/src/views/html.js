@@ -9,6 +9,12 @@ export function link(route, text, options = {}) {
 }
 export const grid = (items, className = "") => `<ul class="grid ${className}">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
 export const section = (title, body) => `<section><h2>${esc(title)}</h2>${body}</section>`;
+export function editionSwitcher(label, selected, links) {
+  const caption = esc(label + " · " + selected);
+  return links.length
+    ? `<details class="edition-switcher"><summary>${caption}</summary><div>${links.join("")}</div></details>`
+    : `<p class="edition-line">${caption}</p>`;
+}
 export function chrome(route, model) {
   const { locale } = route, t = catalog[locale];
   const other = locale === "pl" ? "en" : "pl";

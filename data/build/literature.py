@@ -131,6 +131,12 @@ def store_passages(db, key, rows):
         raise ValueError(f'Empty edition {key}')
 
 
+def store_edition(db, key, language, credit, license_url, source_url, name=None, legacy=False):
+    db.execute('''INSERT INTO editions VALUES(?,?,?,?,?,?,?,?,?,
+               (SELECT coalesce(max(position),0)+1 FROM editions WHERE author_id=? AND work_id=?))''',
+               (*key, language, credit, license_url, source_url, name, legacy, *key[:2]))
+
+
 def verified_sources(archive, lock):
     if sorted(archive.namelist()) != sorted(lock['blobs']):
         raise ValueError('Source archive inventory mismatch')
@@ -159,25 +165,26 @@ def import_tei(db, author_id, work, archive, lock, group):
         if license_rows != [LICENSE]:
             raise ValueError(f'Unreviewed license: {filename} {license_rows}')
         url = f'https://github.com/{lock["repository"]}/blob/{lock["revision"]}/{filename}'
-        bibliography = caption(header.find('.//{*}sourceDesc/{*}listBibl/{*}biblStruct/{*}monogr'))
+        monograph = header.find('.//{*}sourceDesc/{*}listBibl/{*}biblStruct/{*}monogr')
+        bibliography = caption(monograph)
+        name = ', '.join(caption(editor) for editor in monograph.findall('{*}editor'))
         contributors = header.find('.//{*}titleStmt')
         credits = [caption(item) for item in contributors if local(item) in ('respStmt','sponsor','funder','principal')]
         credit = (bibliography + ' Open Greek and Latin, First1KGreek. ' + ' · '.join(credits)
                   + '. Didaske TEI conversion, CC BY-SA 4.0.')
         language = {'eng': 'en', 'grc': 'grc'}[version.attrib[XML_LANG]]
         key = (author_id, work, edition_id)
-        db.execute('INSERT INTO editions VALUES(?,?,?,?,?,?,?,?)',
-                   (*key, language, credit, LICENSE, url, len(found)+1))
+        store_edition(db, key, language, credit, LICENSE, url, name)
         store_passages(db, key, tei_sections(edition))
         found.add(filename)
     if found != {n for n in lock['blobs'] if n.startswith(prefix) and not n.endswith('__cts__.xml')}:
         raise ValueError(f'Unmapped source edition: {work}')
 
 
-def import_yaml(db, author_id, work, source):
+def import_yaml(db, author_id, work, source, legacy):
     key = (author_id, work, source['edition_id'])
-    db.execute('INSERT INTO editions VALUES(?,?,?,?,?,?,?,?)',
-               (*key, source['language'], source['credit'], source['license_url'], source['source_url'], 1))
+    store_edition(db, key, source['language'], source['credit'], source['license_url'],
+                  source['source_url'], source.get('name'), legacy)
     def rows():
         for path in sorted((ROOT / source['directory'] / work).glob('*.yml'), key=lambda p: int(p.stem)):
             for line in path.read_text().splitlines():
@@ -190,13 +197,43 @@ def import_yaml(db, author_id, work, source):
     store_passages(db, key, rows())
 
 
-def import_works(db, author_id, works, source):
-    for ordinal, work in enumerate(works, 1):
-        db.execute('INSERT INTO works VALUES(?,?,?,?,?,?)',
-                   (author_id, work['work_id'], work['title_pl'], work['title_en'], work.get('legacy_work_id'), ordinal))
+def import_epistles(db, author_id, works, source):
+    raw = (ROOT / source['file']).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != source['sha256']:
+        raise ValueError(f'Source digest mismatch: {source["file"]}')
+    root = ET.fromstring(raw)
+    licenses = [node.get('target') for node in root.findall('.//{*}availability/{*}licence')]
+    edition = root.find('{*}text/{*}body/{*}div')
+    if licenses != [LICENSE] or source['license_url'] != LICENSE or edition.get('n') != source['urn']:
+        raise ValueError(f'Unreviewed source edition: {source["file"]}')
+
+    epistles = {node.attrib['n']: node for node in edition.findall('{*}div[@subtype="epistle"]')}
+    if set(epistles) != {work['tei_epistle'] for work in works}:
+        raise ValueError(f'Epistle inventory mismatch: {source["file"]}')
+
+    def rows(epistle):
+        for chapter in epistle.findall('{*}div[@subtype="chapter"]'):
+            number = chapter.attrib['n']
+            division = '0' if number == 'pref' else number
+            for section in chapter.findall('{*}div[@subtype="section"]'):
+                ref = section.attrib['n']
+                yield (division, division), '1' if ref == 'sal' else ref, segments(section)
+
+    for work in works:
+        key = (author_id, work['work_id'], source['edition_id'])
+        store_edition(db, key, source['language'], source['credit'], LICENSE,
+                      source['source_url'], source['name'])
+        store_passages(db, key, rows(epistles[work['tei_epistle']]))
+
+
+def import_source(db, author_id, works, source):
     if source['format'] == 'chapter-yaml':
         for work in works:
-            import_yaml(db, author_id, work['work_id'], source)
+            import_yaml(db, author_id, work['work_id'], source,
+                        bool(source.get('legacy') and work.get('legacy_work_id')))
+        return
+    if source['format'] == 'epistle-tei':
+        import_epistles(db, author_id, works, source)
         return
     if source['format'] != 'cts-tei':
         raise ValueError(f'Unknown source format: {source["format"]}')
@@ -226,7 +263,13 @@ def build(output, catalog_path=HERE / 'literature-catalog.json'):
                 db.execute('INSERT INTO authors VALUES(?,?,?,?,?,?,?)',
                            (author_id,author['name_pl'],author['name_en'],author['classification'],
                             author.get('description_pl'),author.get('description_en'),pos))
-                import_works(db, author_id, author['works'], author['source'])
+                works = author['works']
+                for ordinal, work in enumerate(works, 1):
+                    db.execute('INSERT INTO works VALUES(?,?,?,?,?,?)',
+                               (author_id, work['work_id'], work['title_pl'], work['title_en'],
+                                work.get('legacy_work_id'), ordinal))
+                for source in author['sources']:
+                    import_source(db, author_id, works, source)
             db.execute("INSERT INTO literature_fts(literature_fts) VALUES('optimize')")
             db.execute("INSERT INTO literature_fts(literature_fts) VALUES('integrity-check')")
             if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)] or db.execute('PRAGMA foreign_key_check').fetchall():
