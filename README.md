@@ -10,7 +10,7 @@ On the migration laptop, launch the locally built executable from this checkout:
 ./build/native/didaske
 ```
 
-Open **Bible** to see chapters grouped by book, with the translation picker at the top. Open **Literature** to choose Ignatius of Antioch or Philo of Alexandria. A work opens its chapter list, and the edition picker switches between Greek and English on the list or while reading. Edition sources and coverage are documented in the [Ignatius source notes](input-raw/ignatius/README.md) and [Philo inventory](input-raw/philo/README.md).
+Open **Bible** to see books grouped by testament, with the translation picker at the top. Select a book to see its chapters. Open **Literature** to choose Ignatius of Antioch or Philo of Alexandria. A work opens its chapter list, and the edition picker switches between Greek and English on the list or while reading. Didaske remembers your Bible translation and the edition you select for each work in the current app or browser profile. Edition sources and coverage are documented in the [Ignatius source notes](input-raw/ignatius/README.md) and [Philo inventory](input-raw/philo/README.md).
 
 The earlier GNOME 51 development Flatpak is available locally at `build/native/Didaske.flatpak`. Install and open it with:
 

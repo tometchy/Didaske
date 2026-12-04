@@ -107,16 +107,12 @@ export async function view(route, read, layers = {}) {
     const preferred = locale === "pl" ? "UBG" : "KJV";
     const selected = source ?? (sources.find(row => row.source_id === preferred) ?? sources[0])?.source_id;
     if (!selected || !sources.some(row => row.source_id === selected)) return missing();
-    const books = new Map();
-    for (const row of await read("bibleContents", [selected])) {
-      if (!books.has(row.abbr)) books.set(row.abbr, {name:bookName(locale, row), chapters:[]});
-      books.get(row.abbr).chapters.push(row.chapter);
-    }
+    const books = await read("books", [selected]);
     const search = localized({kind:"search", locale, scope:"bible", source:selected}, locale);
-    const contents = Array.from(books, ([book, {name, chapters}]) => {
-      const params = {book, source:selected};
-      return `<section><h2>${a("book", name, params)}</h2>` +
-        chapterLinks(t, chapters, (chapter, options) => a("chapter", chapter, {...params, chapter}, options)) + "</section>";
+    const contents = [t.oldTestament, t.newTestament].map((heading, testament) => {
+      const links = books.filter(row => row.new_testament === testament)
+        .map(row => a("book", bookName(locale, row), {book:row.abbr, source:selected}));
+      return links.length ? `<section class="testament"><h2>${esc(heading)}</h2>${grid(links, "books")}</section>` : "";
     });
     return model(t.catalog, editionSwitcher(t.translation, selected, sources.filter(row => row.source_id !== selected)
       .map(row => a("translation", row.source_id + " · " + row.name, {source:row.source_id}))) +

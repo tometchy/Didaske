@@ -78,3 +78,8 @@ export function localized(route, locale) {
   }
   return params.size ? path + "?" + params : path;
 }
+
+export function editionPreferenceKey(route) {
+  if (route.kind === "catalog") return "bible";
+  if (route.kind === "work" || route.kind === "literaryWork") return localized(route, "en");
+}

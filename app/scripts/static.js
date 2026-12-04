@@ -53,7 +53,7 @@ const prepared = Object.fromEntries([
 ]);
 const lookups=new Map(), perRoute=new Map();
 function read(name,params=[]) {
-  const cached=["translations","bibleContents","lookupBook","chapters","works","workChapters","literatureAuthors","literatureWorks","literatureLegacyWork","literatureEditions","literatureDivisions"].includes(name);
+  const cached=["translations","books","lookupBook","chapters","works","workChapters","literatureAuthors","literatureWorks","literatureLegacyWork","literatureEditions","literatureDivisions"].includes(name);
   const key=JSON.stringify([name,...params]);
   if (cached && lookups.has(key)) return lookups.get(key);
   if (perRoute.has(key)) return perRoute.get(key);

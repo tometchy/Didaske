@@ -70,12 +70,17 @@ async function checkLiterature(origin, locale) {
   const bibleMenu = 'header nav a[href="' + bible + '"]';
   await waitForReader([home], bibleMenu);
   await execute('document.querySelector(arguments[0]).click()', [bibleMenu]);
-  const john = bible + (locale === 'pl' ? 'UBG' : 'KJV') + '/J/3/';
-  await follow(bible, john);
+  const books = locale === 'pl' ? bible : bible + 'TNP/';
+  const book = bible + (locale === 'pl' ? 'UBG' : 'TNP') + '/J/';
+  const john = book + '3/';
+  await follow(books, book);
+  await follow(book, john);
   await waitForReader([john], '#v16');
-  await execute("document.querySelector('.edition-switcher summary').click()");
   const tnp = bible + 'TNP/J/3/';
-  await follow(john, tnp);
+  if (john !== tnp) {
+    await execute("document.querySelector('.edition-switcher summary').click()");
+    await follow(john, tnp);
+  }
   await waitForReader([tnp], '#v16 a[data-detail][href*="notes"]');
   await request('/session/' + session + '/url', {url: origin + home});
   await waitForReader([home], menuSelector);
@@ -88,12 +93,17 @@ async function checkLiterature(origin, locale) {
   await writeFile(join(output, locale + '-literature.png'), Buffer.from(catalogImage, 'base64'));
   await follow(catalog, ignatius);
   await follow(ignatius, ephesians);
-  await follow(ephesians, ephesians + '0/');
-  await waitForReader([ephesians + '0/'], '#v1');
-  assert.match(await execute("return document.querySelector('#v1').textContent"), /Θεοφόρος/);
-  const lake = ignatius + 'Ef/perseus-eng1/0/';
-  await execute("document.querySelector('.edition-switcher summary').click()");
-  await follow(ephesians + '0/', lake);
+  const english = ignatius + 'Ef/perseus-eng1/';
+  const lake = english + '0/';
+  if (locale === 'pl') {
+    await follow(ephesians, ephesians + '0/');
+    await waitForReader([ephesians + '0/'], '#v1');
+    assert.match(await execute("return document.querySelector('#v1').textContent"), /Θεοφόρος/);
+    await execute("document.querySelector('.edition-switcher summary').click()");
+    await follow(ephesians + '0/', lake);
+  } else {
+    await follow(english, lake);
+  }
   await waitForReader([lake], '#s-1 [lang=en]');
   assert.match(await execute("return document.querySelector('#s-1').textContent"), /Theophorus/);
 

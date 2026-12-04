@@ -3,13 +3,21 @@ const { test, expect } = require('../../app/node_modules/@playwright/test');
 for (const locale of ['en', 'pl']) {
   const root = '/' + locale;
   const preferred = locale === 'pl' ? 'UBG' : 'KJV';
-  test('Bible opens its chapters with a translation picker in ' + locale, async ({ page }) => {
+  test('Bible groups books by testament and remembers its translation in ' + locale, async ({ page }) => {
     await page.goto(root + '/');
     await page.locator('header a[href="' + root + '/Biblia/"]').click();
-    const chapter = root + '/Biblia/' + preferred + '/J/3/';
-    await expect(page.locator('main a[href="' + chapter + '"]')).toBeVisible();
+    const book = root + '/Biblia/' + preferred + '/J/';
+    const chapter = book + '3/';
+    const testaments = page.locator('.testament');
+    await expect(testaments.locator('h2')).toHaveText(locale === 'pl'
+      ? ['Stary Testament', 'Nowy Testament'] : ['Old Testament', 'New Testament']);
+    await expect(testaments.nth(0).locator('a[href$="/Rdz/"]')).toBeVisible();
+    await expect(testaments.nth(1).locator('a[href="' + book + '"]')).toBeVisible();
+    await expect(page.locator('main a[href="' + chapter + '"]')).toHaveCount(0);
     await expect(page.locator('.edition-switcher summary')).toContainText(preferred);
-    await expect(page).toHaveScreenshot(locale + '-bible-contents.png');
+    await expect(page).toHaveScreenshot(locale + '-bible-contents.png', {fullPage:true});
+    await page.locator('main a[href="' + book + '"]').click();
+    await expect(page.locator('main a[href="' + chapter + '"]')).toBeVisible();
     await page.locator('main a[href="' + chapter + '"]').click();
     await expect(page.locator('#v16')).toBeVisible();
     await page.locator('.edition-switcher summary').click();
@@ -18,6 +26,17 @@ for (const locale of ['en', 'pl']) {
     await expect(page.locator('#v16 a[data-detail][href*="notes"]')).toHaveCount(2);
     await page.goBack();
     await expect(page).toHaveURL(chapter);
+    await expect(page.locator('.edition-switcher summary')).toContainText(preferred);
+    await page.locator('header a[href="' + root + '/Biblia/"]').click();
+    await expect(page.locator('.testament a[href="' + root + '/Biblia/TNP/J/"]')).toBeVisible();
+    const other = (locale === 'pl' ? '/en' : '/pl') + '/Biblia/';
+    await page.goto(other);
+    await expect(page.locator('.testament a[href$="/Biblia/TNP/J/"]')).toBeVisible();
+    await page.locator('.edition-switcher summary').click();
+    await page.locator('.edition-switcher a[href="' + other + 'TR/"]').click();
+    await expect(page.locator('.testament a[href="' + other + 'TR/J/"]')).toBeVisible();
+    await page.goto(root + '/Biblia/');
+    await expect(page.locator('.testament a[href="' + root + '/Biblia/TR/J/"]')).toBeVisible();
   });
 
   test('Ignatius keeps the chapter and its original links in ' + locale, async ({ browser, baseURL }) => {
@@ -46,3 +65,40 @@ for (const locale of ['en', 'pl']) {
     } finally { await context.close(); }
   });
 }
+
+test('Literature remembers each work independently across visits and languages', async ({page}) => {
+  const author = '/pl/Teksty/ignatius/';
+  const greek = '/pl/Ojcowie/Ignatius/Ef/';
+  const english = author + 'Ef/perseus-eng1/';
+  const magnesians = '/pl/Ojcowie/Ignatius/Mag/';
+  const philo = '/pl/Teksty/philo/tlg001/';
+  const selectEdition = async href => {
+    await page.locator('.edition-switcher summary').click();
+    await page.locator('.edition-switcher a[href="' + href + '"]').click();
+  };
+
+  await page.goto(greek + '1/');
+  await selectEdition(english + '1/');
+  await expect(page.locator('#s-1 [lang=en]')).toBeVisible();
+  await page.goto(author);
+  await page.locator('main a[href="' + greek + '"]').click();
+  await expect(page.locator('main a[href="' + english + '1/"]')).toBeVisible();
+  await expect(page).toHaveURL(english);
+
+  await page.goto(magnesians);
+  await expect(page.locator('main a[href="' + magnesians + '1/"]')).toBeVisible();
+  await page.goto(philo);
+  await selectEdition(philo + '1st1K-eng1/');
+  await expect(page.locator('main a[href="' + philo + '1st1K-eng1/1-25/"]')).toBeVisible();
+  await page.goto(philo.replace('/pl/', '/en/'));
+  await expect(page.locator('main a[href="/en/Teksty/philo/tlg001/1st1K-eng1/1-25/"]')).toBeVisible();
+
+  await page.goto(greek + '1/');
+  await expect(page.locator('#v1 [lang=grc]')).toBeVisible();
+  await page.goto(greek);
+  await expect(page.locator('main a[href="' + english + '1/"]')).toBeVisible();
+  await selectEdition(greek);
+  await expect(page.locator('main a[href="' + greek + '1/"]')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('main a[href="' + greek + '1/"]')).toBeVisible();
+});

@@ -4,6 +4,16 @@
 
 Work in tometchy/Didaske on master. Check `git status --short --branch` and the latest commit first. Preserve the separate KazdyDzienZJezusem checkout and its running service. Build and test commands are in the [project README](../../README.md). The [roadmap](migration-roadmap.md) records acceptance and release gates. Record new results here before context compaction or an expected rate limit.
 
+## Bible book lists and remembered editions, 4 December 2026
+
+The implementation based on `c5a89e4` groups the selected Bible translation's books under the Old and New Testaments and opens chapter lists from the book links. Edition picker selections use the reader profile's existing preference store. Bible uses one translation preference and literature uses one per work, including the original Ignatius work addresses. Explicit edition and passage addresses keep their own editions.
+
+`python3 -m unittest discover -s tests` passed 20 tests and `npm --prefix app test` passed five reader test files. The first visual run stopped with exit 143 after capturing the expected desktop and English phone changes. A focused run captured the Polish phone view. The four catalog screenshots were reviewed and updated. The normal `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` run with the laptop Chromium cache passed two CodeceptJS scenarios and all 56 Playwright tests. Coverage includes separate book and chapter lists, both Bible picker entry points, direct citations, and independent work preferences across languages.
+
+WebKit smoke confirmed that a Bible translation and the edition of Ignatius selected in the Polish reader were remembered in the English reader. The refreshed `./build/native/didaske --self-test` passed for 84,357 verses and 16,259 literary passages. Its SHA-256 is `3da9c3f33eb595f88d4342cb845ba4e14acd500b8679caa4eaabb3a6b512d409`. The independent core verifier matched the original corpus digest.
+
+`npm --prefix app run build:pages:tar` generated 501,599 files with 799,246,729 served bytes, leaving 753,271 bytes under the site budget. The last verification, `python3 app/scripts/check-pages.py --tar`, checked both databases, every archive member and 466,878 sitemap pages, including 13,460 Literature pages. Hosted staging and channel release gates remain pending. For the next migration task, start with `rg -n 'SOURCES|load_sources|translations' data/build/snapshot.py app/src/queries.json tests` and follow the fixture-only Bible registry step in the [library design](pages-library-design.md).
+
 ## Chapter-first navigation and English Ignatius, 4 December 2026
 
 Local changes on `311a30c` use a shared edition picker above Bible and literature contents and passages. Bible opens on chapters grouped by book with UBG as the Polish default and KJV as the English default. The seven [Ignatius translations by Kirsopp Lake](../../input-raw/ignatius/README.md) align to the Greek chapter addresses, including the salutations. Each edition retains its own section numbering. The original Greek links still serve the Greek study view.

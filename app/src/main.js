@@ -4,7 +4,7 @@ import { isNative, readPublic as nativeRead } from "./tauri-db.js";
 import { readPublic as webRead } from "./browser-db.js";
 import { getPreference, setPreference } from "./outbox.js";
 import { mountNotes } from "./notes-ui.js";
-import { basePath, localized, parseRoute, pathFor, publicOrigin } from "./routes.js";
+import { basePath, editionPreferenceKey, localized, parseRoute, pathFor, publicOrigin } from "./routes.js";
 import { greekChapter, patristicReadings } from "./greek.js";
 import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
@@ -89,6 +89,29 @@ async function load(route) {
   cache.set(url,data);
   return data;
 }
+
+function editionChoice(anchor, route) {
+  const picker = anchor.closest(".edition-switcher");
+  if (!picker) return;
+  const index = {book:"translation", chapter:"translation", passage:"work", literaryDivision:"literaryEdition"};
+  return {
+    key: picker.dataset.editionWork ?? "bible",
+    value: localized({...route, kind:index[route.kind] ?? route.kind}, "en")
+  };
+}
+
+async function preferredEdition(route, data) {
+  const key = editionPreferenceKey(route);
+  if (!key) return;
+  const saved = await getPreference("reader-edition", key).catch(() => null);
+  if (!saved) return;
+  const doc = new DOMParser().parseFromString(data.body, "text/html");
+  for (const link of doc.querySelectorAll(".edition-switcher a[href]")) {
+    const alternate = parseRoute(link.getAttribute("href"));
+    if (alternate && localized(alternate, "en") === saved) return alternate;
+  }
+}
+
 let layerVersion=0;
 const layerData=new WeakMap();
 async function applyLayers() {
@@ -161,10 +184,26 @@ function metadata(route, data) {
   set('meta[name="robots"]',"meta",{name:"robots",content:["search","literatureFilter"].includes(route.kind) ? "noindex,follow" : "index,follow"});
 }
 async function navigate(url, mode="push", options={}) {
-  const target=parseRoute(url); if (!target) return;
+  let target=parseRoute(url); if (!target) return;
   const version=++generation;
-  const next = await load(target);
+  let next = await load(target);
+  const choice = options.editionChoice;
   if (generation!==version) return;
+  if (!choice && (mode==="push" || options.preferEdition) && !new URL(url, location.href).hash) {
+    const preferred = await preferredEdition(target, next);
+    if (generation!==version) return;
+    if (preferred) {
+      const alternate = await load(preferred);
+      if (!alternate.missing) {
+        target=preferred;
+        next=alternate;
+        url=pathFor(target);
+        if (mode==="restore") mode="replace";
+      }
+    }
+  }
+  if (generation!==version) return;
+  if (choice && !next.missing) setPreference("reader-edition", choice.key, choice.value).catch(()=>{});
   if (mode==="push") saveScroll();
   const oldScroll=state.scroll;
   if (mode!=="restore") {
@@ -261,7 +300,8 @@ function handleReaderClick(event) {
   if (anchor.hasAttribute("data-detail")) { openDetail(route,anchor).catch(errorBox); return; }
   const lang=anchor.hasAttribute("data-language");
   if (lang) setPreference("reader","locale",route.locale).catch(()=>{});
-  navigate(anchor.href+(lang ? location.hash : ""), "push",{keepScroll:lang}).catch(errorBox);
+  navigate(anchor.href+(lang ? location.hash : ""), "push",
+    {keepScroll:lang,editionChoice:editionChoice(anchor,route)}).catch(errorBox);
 }
 document.addEventListener("click", handleReaderClick);
 document.addEventListener("submit",event=>{
@@ -292,8 +332,14 @@ async function start() {
     route={kind:"home",locale}; record("replaceState",pathFor(route));
   }
   const initial=route.kind === "search" && (route.q || route.scope !== "all") ? null : staticModel(document,route);
+  if (initial) {
+    cache.set(localized(route,route.locale),initial);
+    const preferred = location.hash ? null : await preferredEdition(route, initial);
+    if (generation) return;
+    if (preferred) return navigate(pathFor(preferred),"replace");
+  }
   if (initial && app.querySelector(":scope > main")) app.innerHTML=initial.html;
-  if (initial) { page=route;cache.set(localized(route,route.locale),initial); metadata(route,initial);record();await panels(); }
-  else await navigate(location.href,"restore");
+  if (initial) { page=route;metadata(route,initial);record();await panels(); }
+  else await navigate(location.href,"restore",{preferEdition:true});
 }
 start().catch(errorBox);

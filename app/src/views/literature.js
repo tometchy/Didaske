@@ -1,4 +1,4 @@
-import { localized } from "../routes.js";
+import { editionPreferenceKey, localized } from "../routes.js";
 import { catalog } from "../i18n/index.js";
 import { editionSwitcher, esc, grid, link, section } from "./html.js";
 import { pdfView } from "./pdf.js";
@@ -33,7 +33,8 @@ export async function literatureNavigation(read, {locale, author, work, legacyWo
     return link(route, editionLabel(row, editions, t));
   }));
   const label = editionLabel(selected, editions, t);
-  return {selected, divisions, label, picker:editionSwitcher(t.edition, label, links)};
+  const key = editionPreferenceKey(legacyWork ? {kind:"work", work:legacyWork} : {kind:"literaryWork", author, work});
+  return {selected, divisions, label, picker:editionSwitcher(t.edition, label, links, key)};
 }
 
 function credit(edition, t) {

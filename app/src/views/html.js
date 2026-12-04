@@ -9,10 +9,11 @@ export function link(route, text, options = {}) {
 }
 export const grid = (items, className = "") => `<ul class="grid ${className}">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
 export const section = (title, body) => `<section><h2>${esc(title)}</h2>${body}</section>`;
-export function editionSwitcher(label, selected, links) {
+export function editionSwitcher(label, selected, links, workKey) {
   const caption = esc(label + " · " + selected);
+  const work = workKey ? ` data-edition-work="${esc(workKey)}"` : "";
   return links.length
-    ? `<details class="edition-switcher"><summary>${caption}</summary><div>${links.join("")}</div></details>`
+    ? `<details class="edition-switcher"${work}><summary>${caption}</summary><div>${links.join("")}</div></details>`
     : `<p class="edition-line">${caption}</p>`;
 }
 export function chrome(route, model) {
