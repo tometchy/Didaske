@@ -3,13 +3,18 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import queries from "../../app/src/queries.json" with {type:"json"};
+import literatureQueries from "../../app/src/literature-queries.json" with {type:"json"};
 import { parseRoute, pathFor, localized } from "../../app/src/routes.js";
 import { view } from "../../app/src/views/reader.js";
 import { catalog, pendingCount } from "../../app/src/i18n/index.js";
 import { documentHtml } from "../../app/src/views/html.js";
 
 const db=new DatabaseSync(fileURLToPath(new URL("../../build/content.sqlite3",import.meta.url)),{readOnly:true});
-function read(name,params=[]) { return db.prepare(queries[name]).all(...params); }
+const literature=new DatabaseSync(fileURLToPath(new URL("../../build/literature.sqlite3",import.meta.url)),{readOnly:true});
+function read(name,params=[]) {
+  if (Object.hasOwn(literatureQueries, name)) return literature.prepare(literatureQueries[name]).all(...params);
+  return db.prepare(queries[name]).all(...params);
+}
 function render(path) { return view(parseRoute(path),read); }
 test("Public detail routes round trip across interface languages",()=>{
   for (const path of ["/pl/Study/TNP/Łk/3/16/notes/2/","/en/Biblia/Werset/J/3/16/","/pl/Ojcowie/Ignatius/Ef/0/","/en/Dictionary/ἐν/","/pl/Study/TR/J/1/1/words/4/"]) {
@@ -18,6 +23,52 @@ test("Public detail routes round trip across interface languages",()=>{
     assert.equal(parseRoute(localized(route,"en")).locale,"en");
   }
   for (const path of ["/pl/Biblia/TNP/J/-1/","/en/Study/TNP/J/0/16/notes/1/","/pl/Dictionary/a%2Fb/","/pl/%GG/"]) assert.equal(parseRoute(path),null);
+});
+for (const locale of ["en", "pl"]) {
+  test(`Literature discovery, original references and source notes in ${locale}`, async () => {
+    const root = "/" + locale + "/Teksty/";
+    const catalog = await render(root);
+    assert.match(catalog.body, /data-pdf/);
+    assert.ok(catalog.body.includes(root + "philo/"));
+    assert.ok(catalog.body.includes(root + "ignatius/"));
+    const christian = await render(root + "filters/christian/");
+    assert.ok(christian.body.includes(root + "ignatius/"));
+    assert.ok(!christian.body.includes(root + "philo/"));
+    const other = await render(root + "filters/non-christian/");
+    assert.ok(other.body.includes(root + "philo/"));
+    assert.ok(!other.body.includes(root + "ignatius/"));
+    assert.ok((await render(root + "ignatius/")).body.includes("/" + locale + "/Ojcowie/Ignatius/Ef/"));
+    const base = root + "philo/tlg001/";
+    const editions = await render(base);
+    assert.ok(editions.body.includes(base + "1st1K-eng1/"));
+    assert.ok(editions.body.includes(base + "1st1K-grc1/"));
+    assert.ok(!editions.body.includes(base + "1st1K-pol"));
+    const greekPath = base + "1st1K-grc1/1-25/";
+    const greek = await render(greekPath);
+    const english = await render(base + "1st1K-eng1/1-25/");
+    assert.match(english.body, /id="s-24"><small>24<\/small><span lang="en">And if any one/);
+    assert.match(greek.body, /id="s-24"><small>24<\/small><span lang="grc">εἰ δέ τις/);
+    const notePath = greekPath + "notes/1/1/";
+    assert.ok(greek.body.includes('href="' + notePath + '" data-detail'));
+    const note = await render(notePath);
+    assert.ok(note.body.includes("I p. 1 M."));
+    assert.ok(note.body.includes(greekPath + "#s-1"));
+    assert.ok(note.body.includes("creativecommons.org"));
+    assert.equal((await render(greekPath + "notes/1/999/")).missing, true);
+    assert.equal((await render(base + "unknown/")).missing, true);
+  });
+}
+test("Bible and literary search scopes retain their source and exact destination", async () => {
+  const uri = "/en/Search/?scope=literature&author=philo&work=tlg001&edition=1st1K-eng1&q=creation";
+  const route = parseRoute(uri);
+  assert.deepEqual(parseRoute(localized(route, "pl")), {...route, locale:"pl"});
+  const results = await view(route, read);
+  assert.match(results.body, /class="hits"/);
+  assert.match(results.body, /\/en\/Teksty\/philo\/tlg001\/1st1K-eng1\/[^/]+\/#s-/);
+  assert.doesNotMatch(results.body, /<li><a href="[^"]*Biblia/);
+  const bible = await render("/en/Search/?q=creation&scope=bible");
+  assert.match(bible.body, /<li><a href="\/en\/Biblia\//);
+  assert.doesNotMatch(bible.body, /<li><a href="[^"]*(?:Dictionary|Teksty)/);
 });
 test("Catalog parity and Polish plural categories",()=>{
   assert.deepEqual(Object.keys(catalog.pl).sort(),Object.keys(catalog.en).sort());

@@ -40,3 +40,10 @@ header{background:var(--primary);color:#fffaf0;border-bottom:4px solid #ac8050}.
 .tag-form select,.tag-form input{min-width:0;width:100%}
 .tag-form [role=status]{margin:.25rem 0;color:var(--primary)}
 .tag-reference-action{grid-column:2;justify-self:start;font:normal .8rem/1.5 system-ui}
+.catalog-filters{display:flex;flex-wrap:wrap;gap:.45rem;padding:0;margin:0 0 1.25rem}
+.catalog-filters a,.catalog-filters span{color:var(--primary);padding:.4rem .8rem;border:1px solid var(--rule);border-radius:.25rem;text-decoration:none}
+.catalog-filters a:hover{color:var(--ink);background:var(--sand)}
+.catalog-filters [aria-current]{background:var(--primary);color:white}
+.literary-passages .verse{grid-template-columns:minmax(2.5rem,auto) minmax(0,1fr)}
+.literary-passages .verse>small{overflow-wrap:anywhere;max-width:8rem}
+.search select{margin-bottom:1rem}

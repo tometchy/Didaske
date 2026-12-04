@@ -2,12 +2,16 @@ import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import queries from "./queries.json";
+import literatureQueries from "./literature-queries.json";
 import config from "./app-config.json";
 
 const dataUrl = new URL(config.basePath + "data/", self.location.origin);
-let context;
-let pool;
-let memory;
+// Each package owns its OPFS pool and memory fallback. The core retains its
+// established pool name so existing tabs and cached generations still work.
+const core = { queries, manifest: "manifest.json", file: "content.sqlite3.gz", poolName: "didaske-public", lock: "didaske-public-snapshot-v1" };
+const literature = { queries: literatureQueries, manifest: "literature-manifest.json", file: "literature.sqlite3.gz", poolName: "didaske-literature", lock: "didaske-literature-snapshot-v1" };
+let sqliteModule;
+
 
 async function fetchAsset(file) {
   const response = await fetch(new URL(file, dataUrl));
@@ -15,17 +19,28 @@ async function fetchAsset(file) {
   return response;
 }
 
-async function initialize() {
-  const manifest = await (await fetchAsset("manifest.json")).json();
+async function initialize(bundle) {
+  const url = new URL(bundle.manifest, dataUrl);
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    // When offline, use the manifest of a previously verified OPFS install.
+    response = await self.caches?.match(url);
+    if (!response) throw error;
+  }
+  if (!response.ok) throw new Error("DATA_UNAVAILABLE");
+  const manifest = await response.json();
   if (Number(manifest.schemaVersion) !== 1 || !/^[0-9a-f]{64}$/.test(manifest.sha256) ||
       !Number.isSafeInteger(manifest.bytes) || manifest.bytes <= 0) throw new Error("UNSUPPORTED_SCHEMA");
-  return { sqlite: await sqlite3InitModule(), manifest };
+  sqliteModule ??= sqlite3InitModule().catch(error => { sqliteModule = undefined; throw error; });
+  return { sqlite: await sqliteModule, manifest };
 }
 
 // OPFS accepts a pull callback. Verify each chunk while writing and expose the
 // immutable filename only when the final size and digest match the manifest.
-async function verifiedChunks(manifest) {
-  const response = await fetchAsset("content.sqlite3.gz");
+async function verifiedChunks(bundle, manifest) {
+  const response = await fetchAsset(bundle.file);
   const reader = response.body.getReader();
   let prefix = new Uint8Array(0);
   while (prefix.length < 2) {
@@ -66,10 +81,10 @@ async function verifiedChunks(manifest) {
   };
 }
 
-async function memoryDatabase(sqlite, manifest) {
-  if (memory) return memory;
+async function memoryDatabase(bundle, sqlite, manifest) {
+  if (bundle.memory) return bundle.memory;
   const bytes = new Uint8Array(manifest.bytes);
-  const next = await verifiedChunks(manifest);
+  const next = await verifiedChunks(bundle, manifest);
   for (let offset = 0, chunk; (chunk = await next()) !== undefined; offset += chunk.length) bytes.set(chunk, offset);
   const db = new sqlite.oo1.DB(":memory:", "c");
   const buffer = sqlite.wasm.allocFromTypedArray(bytes);
@@ -79,7 +94,7 @@ async function memoryDatabase(sqlite, manifest) {
       sqlite.capi.SQLITE_DESERIALIZE_FREEONCLOSE | sqlite.capi.SQLITE_DESERIALIZE_READONLY);
     db.checkRc(rc);
     db.exec("PRAGMA query_only=ON");
-    memory = db;
+    bundle.memory = db;
     return db;
   } catch (error) {
     db.close();
@@ -88,34 +103,42 @@ async function memoryDatabase(sqlite, manifest) {
 }
 
 async function read(name, params) {
-  if (!Object.hasOwn(queries, name) || !Array.isArray(params)) throw new Error("INVALID_QUERY");
-  context ??= initialize().catch(error => { context = undefined; throw error; });
-  const { sqlite, manifest } = await context;
-  if (navigator.locks && navigator.storage?.getDirectory && !memory) {
-    const result = await navigator.locks.request("didaske-public-snapshot-v1", async () => {
+  const bundle = Object.hasOwn(literatureQueries, name) ? literature : core;
+  if (!Object.hasOwn(bundle.queries, name) || !Array.isArray(params)) throw new Error("INVALID_QUERY");
+  bundle.context ??= initialize(bundle).catch(error => { bundle.context = undefined; throw error; });
+  const { sqlite, manifest } = await bundle.context;
+  if (navigator.locks && navigator.storage?.getDirectory && !bundle.memory) {
+    const result = await navigator.locks.request(bundle.lock, async () => {
       let db;
       try {
-        pool ??= await sqlite.installOpfsSAHPoolVfs({ name: "didaske-public", initialCapacity: 3, preserveOnInitFailure: true });
+        const pool = bundle.pool ??= await sqlite.installOpfsSAHPoolVfs({ name: bundle.poolName, initialCapacity: 3, preserveOnInitFailure: true });
         if (pool.isPaused()) await pool.unpauseVfs();
         const path = "/" + manifest.sha256 + ".sqlite3";
-        if (!pool.getFileNames().includes(path)) await pool.importDb(path, await verifiedChunks(manifest));
+        if (!pool.getFileNames().includes(path)) await pool.importDb(path, await verifiedChunks(bundle, manifest));
         db = new pool.OpfsSAHPoolDb(path, "r");
       } catch (error) {
-        if (pool && !pool.isPaused()) pool.pauseVfs();
+        if (bundle.pool && !bundle.pool.isPaused()) bundle.pool.pauseVfs();
         if (error.message === "SNAPSHOT_CHECKSUM" || error.message === "SNAPSHOT_SIZE") throw error;
         return null;
       }
       try {
-        return db.selectObjects(queries[name], params);
+        if (!bundle.remembered && self.caches) {
+          try {
+            const cache = await self.caches.open("didaske-installed-manifests-v1");
+            await cache.put(new URL(bundle.manifest, dataUrl), new Response(JSON.stringify(manifest)));
+          } catch { /* Storage restrictions can disable the offline manifest cache. */ }
+          bundle.remembered = true;
+        }
+        return db.selectObjects(bundle.queries[name], params);
       } finally {
         db.close();
-        pool.pauseVfs();
+        bundle.pool.pauseVfs();
       }
     });
     if (result !== null) return result;
   }
-  const db = await memoryDatabase(sqlite, manifest);
-  return db.selectObjects(queries[name], params);
+  const db = await memoryDatabase(bundle, sqlite, manifest);
+  return db.selectObjects(bundle.queries[name], params);
 }
 
 // Await one local request at a time, including on engines without Web Locks.

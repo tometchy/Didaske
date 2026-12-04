@@ -33,9 +33,7 @@
   "literature": "Literature",
   "pdf": "Open parallel PDF reader",
   "search": "Search",
-  "searchText": "Search the Bible",
-  "searchNote": "Enter a word or phrase to search the local Bible text.",
-  "searchDisabled": "Searching requires JavaScript. Browse the Bible by book and chapter.",
+  "searchDisabled": "Searching requires JavaScript. Browse the Bible or Literature catalogs.",
   "noHits": "No passages found.",
   "help": "Help",
   "helpBody": "Choose a translation, book and chapter to read. Select a verse number to compare its translations. Select a footnote marker or a Greek word to see its source details.",
@@ -52,7 +50,7 @@
   "study": "Study",
   "details": "Details",
   "startReading": "Read John 1",
-  "homeTitle": "Scripture and study",
+  "homeTitle": "Bible and Literature",
   "layers": "Greek annotations",
   "glossPl": "Polish gloss",
   "glossEn": "English gloss",
@@ -219,5 +217,25 @@
     "loading": "Opening the shared tag…",
     "retry": "Status unavailable • the last saved draft remains on this device.",
     "notes": "Notes"
-  }
+  },
+  "authors": "Authors",
+  "allAuthors": "All authors",
+  "christian": "Christian",
+  "non-christian": "Non-Christian",
+  "workList": "Works",
+  "editionList": "Editions",
+  "divisions": "Divisions",
+  "license": "License",
+  "languageNames": {
+    "grc": "Ancient Greek",
+    "en": "English",
+    "pl": "Polish"
+  },
+  "sourceEdition": "Source edition",
+  "editionCredit": "Full edition credits",
+  "searchLibrary": "Search the library",
+  "searchScope": "Search in",
+  "allSources": "Entire library",
+  "showAllSearch": "Search the entire library",
+  "searchUnavailable": "This search scope is currently unavailable."
 }

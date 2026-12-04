@@ -1,0 +1,234 @@
+[
+  {
+    "author_id": "ignatius",
+    "name_pl": "Ignacy Antiocheński",
+    "name_en": "Ignatius of Antioch",
+    "classification": "christian",
+    "description_pl": "Wczesnochrześcijański biskup Antiochii i autor listów.",
+    "description_en": "Early Christian bishop of Antioch and author of letters.",
+    "source": {
+      "format": "chapter-yaml",
+      "directory": "input/Fathers/Ignatius",
+      "edition_id": "grc",
+      "language": "grc",
+      "credit": "Ignatius of Antioch. Kirsopp Lake (1912), Perseus Digital Library, First1KGreek. Didaske chapter/section conversion. CC BY-SA 4.0.",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://github.com/OpenGreekAndLatin/First1KGreek/blob/a4ec7f8338dc553f76443375e52bb503cc884542/data/tlg1443/tlg001/tlg1443.tlg001.1st1K-grc1.xml"
+    },
+    "works": [
+      {
+        "work_id": "Ef",
+        "title_pl": "Do Efezjan",
+        "title_en": "To the Ephesians",
+        "legacy_work_id": "Ef"
+      },
+      {
+        "work_id": "Mag",
+        "title_pl": "Do Magnezjan",
+        "title_en": "To the Magnesians",
+        "legacy_work_id": "Mag"
+      },
+      {
+        "work_id": "Tral",
+        "title_pl": "Do Trallian",
+        "title_en": "To the Trallians",
+        "legacy_work_id": "Tral"
+      },
+      {
+        "work_id": "Rz",
+        "title_pl": "Do Rzymian",
+        "title_en": "To the Romans",
+        "legacy_work_id": "Rz"
+      },
+      {
+        "work_id": "Filad",
+        "title_pl": "Do Filadelfian",
+        "title_en": "To the Philadelphians",
+        "legacy_work_id": "Filad"
+      },
+      {
+        "work_id": "Smyr",
+        "title_pl": "Do Smyrneńczyków",
+        "title_en": "To the Smyrnaeans",
+        "legacy_work_id": "Smyr"
+      },
+      {
+        "work_id": "Pol",
+        "title_pl": "Do Polikarpa",
+        "title_en": "To Polycarp",
+        "legacy_work_id": "Pol"
+      }
+    ]
+  },
+  {
+    "author_id": "philo",
+    "name_pl": "Filon z Aleksandrii",
+    "name_en": "Philo of Alexandria",
+    "classification": "non-christian",
+    "description_pl": "Żydowski filozof z hellenistycznej Aleksandrii.",
+    "description_en": "Jewish philosopher of Hellenistic Alexandria.",
+    "source": {
+      "format": "cts-tei",
+      "archive": "input-raw/philo/first1k-tlg0018.zip",
+      "lock": "input-raw/philo/source-lock.json",
+      "group": "data/tlg0018"
+    },
+    "works": [
+      {
+        "work_id": "tlg001",
+        "title_pl": "O stworzeniu świata",
+        "title_en": "On the Creation of the World"
+      },
+      {
+        "work_id": "tlg002",
+        "title_pl": "Alegorie praw",
+        "title_en": "Allegorical Interpretation of the Laws"
+      },
+      {
+        "work_id": "tlg003",
+        "title_pl": "O cherubinach",
+        "title_en": "On the Cherubim"
+      },
+      {
+        "work_id": "tlg004",
+        "title_pl": "O ofiarach Abla i Kaina",
+        "title_en": "On the Sacrifices of Abel and Cain"
+      },
+      {
+        "work_id": "tlg005",
+        "title_pl": "O zasadzkach gorszego na lepszego",
+        "title_en": "The Worse Attacks the Better"
+      },
+      {
+        "work_id": "tlg006",
+        "title_pl": "O potomstwie Kaina",
+        "title_en": "On the Posterity of Cain"
+      },
+      {
+        "work_id": "tlg007",
+        "title_pl": "O gigantach",
+        "title_en": "On the Giants"
+      },
+      {
+        "work_id": "tlg008",
+        "title_pl": "O niezmienności Boga",
+        "title_en": "On the Unchangeableness of God"
+      },
+      {
+        "work_id": "tlg009",
+        "title_pl": "O uprawie roli",
+        "title_en": "On Agriculture"
+      },
+      {
+        "work_id": "tlg010",
+        "title_pl": "O sadzeniu",
+        "title_en": "On Planting"
+      },
+      {
+        "work_id": "tlg011",
+        "title_pl": "O pijaństwie",
+        "title_en": "On Drunkenness"
+      },
+      {
+        "work_id": "tlg012",
+        "title_pl": "O trzeźwości",
+        "title_en": "On Sobriety"
+      },
+      {
+        "work_id": "tlg013",
+        "title_pl": "O pomieszaniu języków",
+        "title_en": "On the Confusion of Tongues"
+      },
+      {
+        "work_id": "tlg014",
+        "title_pl": "O wędrówce Abrahama",
+        "title_en": "On the Migration of Abraham"
+      },
+      {
+        "work_id": "tlg015",
+        "title_pl": "Kto jest dziedzicem dóbr Bożych?",
+        "title_en": "Who Is the Heir of Divine Things?"
+      },
+      {
+        "work_id": "tlg016",
+        "title_pl": "O połączeniu dla zdobycia wykształcenia",
+        "title_en": "On the Preliminary Studies"
+      },
+      {
+        "work_id": "tlg017",
+        "title_pl": "O ucieczce i odnalezieniu",
+        "title_en": "On Flight and Finding"
+      },
+      {
+        "work_id": "tlg018",
+        "title_pl": "O zmianie imion",
+        "title_en": "On the Change of Names"
+      },
+      {
+        "work_id": "tlg019",
+        "title_pl": "O snach",
+        "title_en": "On Dreams"
+      },
+      {
+        "work_id": "tlg020",
+        "title_pl": "O Abrahamie",
+        "title_en": "On Abraham"
+      },
+      {
+        "work_id": "tlg021",
+        "title_pl": "O Józefie",
+        "title_en": "On Joseph"
+      },
+      {
+        "work_id": "tlg022",
+        "title_pl": "O życiu Mojżesza",
+        "title_en": "On the Life of Moses"
+      },
+      {
+        "work_id": "tlg023",
+        "title_pl": "O Dekalogu",
+        "title_en": "On the Decalogue"
+      },
+      {
+        "work_id": "tlg024",
+        "title_pl": "O prawach szczegółowych",
+        "title_en": "On the Special Laws"
+      },
+      {
+        "work_id": "tlg025",
+        "title_pl": "O cnotach",
+        "title_en": "On the Virtues"
+      },
+      {
+        "work_id": "tlg026",
+        "title_pl": "O nagrodach i karach",
+        "title_en": "On Rewards and Punishments"
+      },
+      {
+        "work_id": "tlg027",
+        "title_pl": "Każdy dobry człowiek jest wolny",
+        "title_en": "Every Good Man Is Free"
+      },
+      {
+        "work_id": "tlg028",
+        "title_pl": "O życiu kontemplacyjnym",
+        "title_en": "On the Contemplative Life"
+      },
+      {
+        "work_id": "tlg029",
+        "title_pl": "O wieczności świata",
+        "title_en": "On the Eternity of the World"
+      },
+      {
+        "work_id": "tlg030",
+        "title_pl": "Przeciw Flakkusowi",
+        "title_en": "Against Flaccus"
+      },
+      {
+        "work_id": "tlg031",
+        "title_pl": "Poselstwo do Gajusza",
+        "title_en": "Embassy to Gaius"
+      }
+    ]
+  }
+]

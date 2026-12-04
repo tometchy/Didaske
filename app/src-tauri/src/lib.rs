@@ -15,10 +15,47 @@ use std::{
 use tauri::Manager;
 use tempfile::NamedTempFile;
 
-const SNAPSHOT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/content.sqlite3.gz"));
-const MANIFEST: &str = include_str!("../../../build/manifest.json");
-const QUERIES: &str = include_str!("../../src/queries.json");
 type Failure = Box<dyn std::error::Error + Send + Sync>;
+
+struct Bundle {
+    name: &'static str,
+    bytes: &'static [u8],
+    manifest: &'static str,
+    queries: &'static str,
+    allowlist: OnceLock<BTreeMap<String, String>>,
+}
+
+impl Bundle {
+    fn statements(&self) -> &BTreeMap<String, String> {
+        self.allowlist.get_or_init(|| {
+            serde_json::from_str(self.queries).expect("Invalid built-in query definitions")
+        })
+    }
+}
+
+static CORE: Bundle = Bundle {
+    name: "core",
+    bytes: include_bytes!(concat!(env!("OUT_DIR"), "/content.sqlite3.gz")),
+    manifest: include_str!("../../../build/manifest.json"),
+    queries: include_str!("../../src/queries.json"),
+    allowlist: OnceLock::new(),
+};
+static LITERATURE: Bundle = Bundle {
+    name: "literature",
+    bytes: include_bytes!(concat!(env!("OUT_DIR"), "/literature.sqlite3.gz")),
+    manifest: include_str!("../../../build/literature-manifest.json"),
+    queries: include_str!("../../src/literature-queries.json"),
+    allowlist: OnceLock::new(),
+};
+
+fn resolve_query(name: &str) -> Result<(&'static Bundle, &'static str), Failure> {
+    for bundle in [&CORE, &LITERATURE] {
+        if let Some(sql) = bundle.statements().get(name) {
+            return Ok((bundle, sql.as_str()));
+        }
+    }
+    Err("Unknown public query".into())
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,8 +100,8 @@ fn validate_schema(path: &Path, manifest: &Manifest) -> Result<(), Failure> {
 
 /// Each binary opens the immutable file corresponding to its own embedded digest.
 /// The OS releases the installation lock if a process is interrupted.
-fn materialize(directory: &Path) -> Result<PathBuf, Failure> {
-    let manifest: Manifest = serde_json::from_str(MANIFEST)?;
+fn materialize(directory: &Path, bundle: &Bundle) -> Result<PathBuf, Failure> {
+    let manifest: Manifest = serde_json::from_str(bundle.manifest)?;
     if manifest.sha256.len() != 64 || !manifest.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("Invalid public snapshot digest".into());
     }
@@ -80,7 +117,7 @@ fn materialize(directory: &Path) -> Result<PathBuf, Failure> {
     if !matches_manifest(&path, &manifest)? {
         let mut staging = NamedTempFile::new_in(directory)?;
         let written = io::copy(
-            &mut GzDecoder::new(SNAPSHOT).take(manifest.bytes + 1),
+            &mut GzDecoder::new(bundle.bytes).take(manifest.bytes + 1),
             &mut staging,
         )?;
         if written != manifest.bytes || !matches_manifest(staging.path(), &manifest)? {
@@ -93,12 +130,7 @@ fn materialize(directory: &Path) -> Result<PathBuf, Failure> {
     Ok(path)
 }
 
-fn query(path: &Path, name: &str, params: Vec<Value>) -> Result<Vec<Value>, Failure> {
-    static ALLOWLIST: OnceLock<BTreeMap<String, String>> = OnceLock::new();
-    let sql = ALLOWLIST
-        .get_or_init(|| serde_json::from_str(QUERIES).expect("Invalid built-in query definitions"))
-        .get(name)
-        .ok_or("Unknown public query")?;
+fn query(path: &Path, sql: &str, params: Vec<Value>) -> Result<Vec<Value>, Failure> {
     if params.len() > 32 {
         return Err("Too many public query parameters".into());
     }
@@ -141,15 +173,19 @@ fn query(path: &Path, name: &str, params: Vec<Value>) -> Result<Vec<Value>, Fail
     Ok(output)
 }
 
-fn snapshot_path(app: &tauri::AppHandle) -> Result<PathBuf, Failure> {
-    let state = app.state::<Mutex<Option<PathBuf>>>();
-    let mut path = state
+type InstalledPaths = Mutex<BTreeMap<&'static str, PathBuf>>;
+
+fn snapshot_path(app: &tauri::AppHandle, bundle: &Bundle) -> Result<PathBuf, Failure> {
+    let state = app.state::<InstalledPaths>();
+    let mut paths = state
         .lock()
         .map_err(|_| "Snapshot initialization was interrupted")?;
-    if path.is_none() {
-        *path = Some(materialize(&app.path().app_data_dir()?.join("public"))?);
+    if let Some(path) = paths.get(bundle.name) {
+        return Ok(path.clone());
     }
-    Ok(path.as_ref().unwrap().clone())
+    let path = materialize(&app.path().app_data_dir()?.join("public"), bundle)?;
+    paths.insert(bundle.name, path.clone());
+    Ok(path)
 }
 
 #[tauri::command]
@@ -159,8 +195,9 @@ async fn read_public(
     params: Vec<Value>,
 ) -> Result<Vec<Value>, String> {
     tauri::async_runtime::spawn_blocking(move || -> Result<Vec<Value>, Failure> {
-        let path = snapshot_path(&app)?;
-        query(&path, &name, params)
+        let (bundle, sql) = resolve_query(&name)?;
+        let path = snapshot_path(&app, bundle)?;
+        query(&path, sql, params)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -169,35 +206,42 @@ async fn read_public(
 
 pub fn self_test() -> Result<(), Failure> {
     let scratch = tempfile::tempdir()?;
-    let path = materialize(scratch.path())?;
-    {
-        let db = open_snapshot(&path)?;
-        let count: u64 = db.query_row("SELECT count(*) FROM verses", [], |r| r.get(0))?;
-        if count == 0 {
-            return Err("The bundled snapshot contains no verses".into());
-        }
-        let queries: BTreeMap<String, String> = serde_json::from_str(QUERIES)?;
-        for (name, sql) in &queries {
-            if !db.prepare(sql)?.readonly() {
-                return Err(format!("Writable query: {name}").into());
-            }
-        }
-        if query(&path, "unknown public query", vec![]).is_ok() {
-            return Err("Unknown query was accepted".into());
-        }
-        println!(
-            "Verified {count} verses and {} named queries.",
-            queries.len()
-        );
+    if resolve_query("unknown public query").is_ok() {
+        return Err("Unknown query was accepted".into());
     }
-    // Simulate same-size corruption and verify the next launch repairs it.
-    use std::io::Write;
-    OpenOptions::new()
-        .write(true)
-        .open(&path)?
-        .write_all(b"corrupt")?;
-    let repaired = materialize(scratch.path())?;
-    validate_schema(&repaired, &serde_json::from_str(MANIFEST)?)?;
+    for bundle in [&CORE, &LITERATURE] {
+        let path = materialize(scratch.path(), bundle)?;
+        {
+            let db = open_snapshot(&path)?;
+            let table = if bundle.name == "core" {
+                "verses"
+            } else {
+                "passages"
+            };
+            let count: u64 =
+                db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))?;
+            if count == 0 {
+                return Err(format!("The bundled database contains no {table}").into());
+            }
+            for (name, sql) in bundle.statements() {
+                if !db.prepare(sql)?.readonly() {
+                    return Err(format!("Writable query: {name}").into());
+                }
+            }
+            println!(
+                "Verified {count} {table} and {} named queries.",
+                bundle.statements().len()
+            );
+        }
+        // Verify that a same-size corruption is repaired before this generation opens.
+        use std::io::Write;
+        OpenOptions::new()
+            .write(true)
+            .open(&path)?
+            .write_all(b"corrupt")?;
+        let repaired = materialize(scratch.path(), bundle)?;
+        validate_schema(&repaired, &serde_json::from_str(bundle.manifest)?)?;
+    }
     Ok(())
 }
 
@@ -206,7 +250,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(github::GitHub::new())
-        .manage(Mutex::new(Option::<PathBuf>::None))
+        .manage(InstalledPaths::default())
         .invoke_handler(tauri::generate_handler![
             read_public,
             github::github_status,

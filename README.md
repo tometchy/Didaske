@@ -1,6 +1,6 @@
 # Didaske
 
-Didaske is a Polish and English Bible reader built with Tauri 2, JavaScript and SQLite. The installed app bundles its texts and reads offline. The same views generate directly addressable HTML for the public website.
+Didaske is a Polish and English reader for the Bible and ancient literature, built with Tauri 2, JavaScript and SQLite. The installed app bundles its texts and reads offline. The same views generate directly addressable HTML for the public website.
 
 ## Run the Linux reader
 
@@ -10,14 +10,16 @@ On the migration laptop, launch the locally built executable from this checkout:
 ./build/native/didaske
 ```
 
-The tested GNOME 51 Flatpak is available locally at `build/native/Didaske.flatpak`. Install and open it with:
+Open **Literature** (**Literatura** in Polish) in the top menu to choose Ignatius of Antioch or Philo of Alexandria. For Philo, choose a work and then a Greek or English edition. The Polish interface labels the available languages. Edition sources and gaps are documented in the [Philo inventory](input-raw/philo/README.md).
+
+The earlier GNOME 51 development Flatpak is available locally at `build/native/Didaske.flatpak`. Install and open it with:
 
 ```sh
 flatpak install --user ./build/native/Didaske.flatpak
 flatpak run --branch=dev com.didaske.Didaske.Dev
 ```
 
-Use `./build/native/didaske --self-test` to check the embedded database. The executable uses the system GTK 3 and WebKitGTK 4.1 runtime. Local packages and build products live under the ignored `build/` directory.
+Use `./build/native/didaske --self-test` to check both embedded databases. The executable uses the system GTK 3 and WebKitGTK 4.1 runtime. Local packages and build products live under the ignored `build/` directory.
 
 ## Build from source
 

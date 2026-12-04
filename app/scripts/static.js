@@ -7,6 +7,8 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import "./build-literature.js";
+import literatureQueries from "../src/literature-queries.json" with {type:"json"};
 import queries from "../src/queries.json" with {type:"json"};
 import { view } from "../src/views/reader.js";
 import { documentHtml, standaloneHtml, esc } from "../src/views/html.js";
@@ -19,21 +21,39 @@ const appRoot=fileURLToPath(new URL("..",import.meta.url)), dir=join(appRoot,arc
 if (!sample && !archive && !process.argv.includes("--full-local-preview")) throw new Error("Select --sample or --full-local-preview. Source redistribution and device releases require review.");
 const dataDir=join(dir,"data");
 mkdirSync(dataDir,{recursive:true});
-const snapshot=join(build,"content.sqlite3"), sourceManifest=readFileSync(join(build,"manifest.json"));
-const expected=JSON.parse(sourceManifest), digest=createHash("sha256"), stream=createReadStream(snapshot);
-stream.on("data",chunk=>digest.update(chunk));
-await pipeline(stream,createGzip({level:9}),createWriteStream(join(dataDir,"content.sqlite3.gz")));
-if(digest.digest("hex")!==expected.sha256) throw new Error("Snapshot changed during static build; rerun with a stable snapshot");
-writeFileSync(join(dataDir,"manifest.json"),sourceManifest);
-const db=new DatabaseSync(snapshot,{readOnly:true});
-if (!sourceManifest.equals(readFileSync(join(build,"manifest.json")))) throw new Error("Snapshot changed before rendering");
+async function packageDatabase(filename, manifestName) {
+  const snapshot = join(build, filename);
+  const manifestPath = join(build, manifestName);
+  const sourceManifest = readFileSync(manifestPath);
+  const expected = JSON.parse(sourceManifest);
+  const digest = createHash("sha256");
+  const stream = createReadStream(snapshot);
+  stream.on("data", chunk => digest.update(chunk));
+  const compressed = join(dataDir, filename + ".gz");
+  await pipeline(stream, createGzip({level:9}), createWriteStream(compressed));
+  if (digest.digest("hex") !== expected.sha256) throw new Error("Snapshot changed during static build: " + filename);
+  writeFileSync(join(dataDir, manifestName), sourceManifest);
+  return {db:new DatabaseSync(snapshot, {readOnly:true}), sourceManifest, manifestPath, expected, gzipBytes:statSync(compressed).size};
+}
+const core = await packageDatabase("content.sqlite3", "manifest.json");
+const literature = await packageDatabase("literature.sqlite3", "literature-manifest.json");
+const {db, expected} = core;
+function checkGenerations() {
+  for (const pack of [core, literature]) {
+    if (!pack.sourceManifest.equals(readFileSync(pack.manifestPath))) throw new Error("Snapshot changed before rendering finished");
+  }
+}
+checkGenerations();
 
 const manifest=JSON.parse(readFileSync(join(dir,".vite/manifest.json"),"utf8"));
 const assets=Object.values(manifest).find(e=>e.isEntry && e.src==="index.html");
-const prepared=Object.fromEntries(Object.entries(queries).map(([name,sql])=>[name,db.prepare(sql)]));
+const prepared = Object.fromEntries([
+  ...Object.entries(queries).map(([name, sql]) => [name, db.prepare(sql)]),
+  ...Object.entries(literatureQueries).map(([name, sql]) => [name, literature.db.prepare(sql)]),
+]);
 const lookups=new Map(), perRoute=new Map();
 function read(name,params=[]) {
-  const cached=["lookupBook","chapters","works","workChapters"].includes(name);
+  const cached=["lookupBook","chapters","works","workChapters","literatureAuthors","literatureWorks","literatureEditions","literatureDivisions"].includes(name);
   const key=JSON.stringify([name,...params]);
   if (cached && lookups.has(key)) return lookups.get(key);
   if (perRoute.has(key)) return perRoute.get(key);
@@ -42,8 +62,33 @@ function read(name,params=[]) {
   else perRoute.set(key,rows);
   return rows;
 }
+function* literatureRoutes() {
+  for (const classification of ["christian", "non-christian"]) yield {kind:"literatureFilter", classification};
+  for (const {author_id:author} of read("literatureAuthors")) {
+    yield {kind:"literaryAuthor", author};
+    for (const {work_id:work, legacy_work_id} of read("literatureWorks", [author])) {
+      if (legacy_work_id) continue; // Already emitted at its original Ojcowie address.
+      yield {kind:"literaryWork", author, work};
+      for (const {edition_id:edition} of read("literatureEditions", [author, work])) {
+        yield {kind:"literaryEdition", author, work, edition};
+        for (const {division_id:division} of read("literatureDivisions", [author, work, edition])) {
+          yield {kind:"literaryDivision", author, work, edition, division};
+          for (const passage of read("literaturePassages", [author, work, edition, division])) {
+            let ordinal = 0;
+            for (const part of JSON.parse(passage.segments)) {
+              if (Object.hasOwn(part, "note")) {
+                yield {kind:"literaryNote", author, work, edition, division, section:passage.section_id, ordinal:++ordinal};
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
 function* inventory() {
   for (const kind of ["home","catalog","help","application","literature","fathers","author","tags","dictionary","search"]) yield {kind};
+  yield* literatureRoutes();
   for (const {slug} of read("tags")) yield {kind:"tag",slug};
   for (const {work_id:work} of read("works")) {
     yield {kind:"work",work};
@@ -104,10 +149,10 @@ for (const row of inventory()) {
     const route={...row,locale}, url=pathFor(route), rel=decodeURIComponent(url.slice(basePath.length));
     const model=await view(route,read);
     if (model.missing) throw new Error("Inventory references absent content: "+url);
-    const html=["word","note","entry","verse"].includes(route.kind) ? standaloneHtml(route,model,assets) : documentHtml(route,model,assets);
+    const html=["word","note","entry","verse","literaryNote"].includes(route.kind) ? standaloneHtml(route,model,assets) : documentHtml(route,model,assets);
     write(join(rel,"index.html"),html);
     groups[row.kind]=(groups[row.kind] ?? 0)+Buffer.byteLength(html);
-    if (!["literature","search"].includes(route.kind)) {
+    if (!["literatureFilter","search"].includes(route.kind)) {
       const alternate=lang=>new URL(pathFor({...route,locale:lang==="x-default" ? "pl" : lang}),publicOrigin).href;
       const links=["pl","en","x-default"].map(lang=>`<xhtml:link rel="alternate" hreflang="${lang}" href="${esc(alternate(lang))}"/>`).join("");
       urls.push(`<url><loc>${esc(new URL(url,publicOrigin).href)}</loc>${links}</url>`);
@@ -124,15 +169,15 @@ write("sitemap.xml",`<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="
 const home=pathFor({kind:"home",locale:"pl"});
 write("index.html",`<!doctype html><html lang="pl"><meta charset="utf-8"><title>Didaske</title><meta http-equiv="refresh" content="0;url=${home}"><a href="${home}">Polski</a> · <a href="${basePath}en/" lang="en">English</a></html>`);
 write("404.html",`<!doctype html><html lang="pl"><meta charset="utf-8"><title>404 · Didaske</title><h1>404</h1><a href="${home}">Wróć do biblioteki</a> · <a href="${basePath}en/" lang="en">Return to the library</a></html>`);
-if (!sourceManifest.equals(readFileSync(join(build,"manifest.json")))) throw new Error("Snapshot changed during rendering; rerun the build");
-const report={mode:archive ? "full-tar" : sample ? "sample" : "full-local-preview",documents:files,documentBytes:bytes,snapshotBytes:expected.bytes,snapshotGzipBytes:statSync(join(dataDir,"content.sqlite3.gz")).size,snapshotSha256:expected.sha256,elapsedSeconds:(Date.now()-started)/1000};
+checkGenerations();
+const report={mode:archive ? "full-tar" : sample ? "sample" : "full-local-preview",documents:files,documentBytes:bytes,snapshotBytes:expected.bytes,snapshotGzipBytes:core.gzipBytes,literatureBytes:literature.expected.bytes,literatureGzipBytes:literature.gzipBytes,snapshotSha256:expected.sha256,elapsedSeconds:(Date.now()-started)/1000};
 const assetDir=join(dir,"assets");
 const builtAssets=readdirSync(assetDir,{recursive:true,withFileTypes:true}).filter(e=>e.isFile());
 const assetBytes=builtAssets.reduce((sum,file)=>sum+statSync(join(file.parentPath,file.name)).size,0);
 const publicFiles=readdirSync(join(appRoot,"public"),{recursive:true,withFileTypes:true}).filter(e=>e.isFile());
 const publicBytes=publicFiles.reduce((sum,file)=>sum+statSync(join(file.parentPath,file.name)).size,0);
-report.siteFiles=files+builtAssets.length+publicFiles.length+3;
-report.siteBytes=bytes+report.snapshotGzipBytes+sourceManifest.length+assetBytes+publicBytes+statSync(join(dir,".vite/manifest.json")).size;
+report.siteFiles=files+builtAssets.length+publicFiles.length+5;
+report.siteBytes=bytes+core.gzipBytes+literature.gzipBytes+core.sourceManifest.length+literature.sourceManifest.length+assetBytes+publicBytes+statSync(join(dir,".vite/manifest.json")).size;
 report.sizeBudgetBytes=800_000_000;
 report.withinSizeBudget=report.siteBytes<=report.sizeBudgetBytes;
 report.documentBytesByKind=groups;
@@ -152,3 +197,4 @@ report.elapsedSeconds=(Date.now()-started)/1000;
 writeFileSync(join(build,sample ? "sample-site-report.json" : "full-site-report.json"),JSON.stringify(report,null,2)+"\n");
 console.log(JSON.stringify(report));
 db.close();
+literature.db.close();

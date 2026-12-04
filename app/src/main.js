@@ -61,16 +61,18 @@ function saveScroll() {
   state = {...state,scroll:position()}; record();
 }
 function staticModel(doc,route) {
-  const reader=doc.querySelector("#reader"), main=reader?.querySelector("main") ?? doc.querySelector("[data-standalone]");
-  if (!main) return null;
-  const model={title:main.querySelector("h1").textContent, body:main.querySelector("[data-body]").innerHTML,description:doc.querySelector('meta[name="description"]')?.content,group:route.kind==="entry" ? "dictionary" : "catalog"};
+  const reader=doc.querySelector("#reader"), main=reader?.querySelector("main") ?? doc.querySelector("#app > main");
+  const body = main?.querySelector("[data-body]");
+  if (!body) return null;
+  const group = {entry:"dictionary", literaryNote:"literature"}[route.kind] ?? "catalog";
+  const model={title:main.querySelector("h1").textContent, body:body.innerHTML,description:doc.querySelector('meta[name="description"]')?.content,group};
   return {...model,html:reader?.outerHTML ?? chrome(route,model)};
 }
 async function load(route) {
   const url = localized(route,route.locale);
   if (cache.has(url) && route.kind!=="search" && !(route.kind==="chapter" && route.source==="TR")) return cache.get(url);
   let data;
-  if (!native && !route.q) {
+  if (!native && !route.q && !(route.kind === "search" && route.scope !== "all")) {
     try {
       const response = await fetch(url);
       if (response.ok && response.headers.get("content-type")?.includes("text/html")) {
@@ -156,7 +158,7 @@ function metadata(route, data) {
   set('link[rel="canonical"]',"link",{rel:"canonical",href:new URL(pathFor(route),publicOrigin).href});
   for (const locale of ["pl","en","x-default"]) set(`link[hreflang="${locale}"]`,"link",{rel:"alternate",hreflang:locale,href:new URL(pathFor({...route,locale:locale==="x-default" ? "pl" : locale}),publicOrigin).href});
   set('meta[name="description"]',"meta",{name:"description",content:data.description ?? data.title});
-  set('meta[name="robots"]',"meta",{name:"robots",content:["search","literature"].includes(route.kind) ? "noindex,follow" : "index,follow"});
+  set('meta[name="robots"]',"meta",{name:"robots",content:["search","literatureFilter"].includes(route.kind) ? "noindex,follow" : "index,follow"});
 }
 async function navigate(url, mode="push", options={}) {
   const target=parseRoute(url); if (!target) return;
@@ -289,8 +291,8 @@ async function start() {
     const locale=["pl","en"].includes(saved) ? saved : ["pl","en"].includes(system) ? system : "pl";
     route={kind:"home",locale}; record("replaceState",pathFor(route));
   }
-  const initial=staticModel(document,route);
-  if (initial && app.querySelector("[data-standalone]")) app.innerHTML=initial.html;
+  const initial=route.kind === "search" && (route.q || route.scope !== "all") ? null : staticModel(document,route);
+  if (initial && app.querySelector(":scope > main")) app.innerHTML=initial.html;
   if (initial) { page=route;cache.set(localized(route,route.locale),initial); metadata(route,initial);record();await panels(); }
   else await navigate(location.href,"restore");
 }

@@ -7,7 +7,7 @@ import {align, describePassage, formKey, grammarDescription, greekChapter, morph
 import {catalog} from "../../app/src/i18n/index.js";
 
 const db=new DatabaseSync(fileURLToPath(new URL("../../build/content.sqlite3",import.meta.url)),{readOnly:true});
-const read=(name,args)=>db.prepare(queries[name]).all(...args);
+const read=(name,args=[])=>db.prepare(queries[name]).all(...args);
 
 test("lookup retains breathing, iota subscript and diaeresis while aligning repeated words in order",()=>{
   assert.equal(formKey("ΛΌΓΟΣ"),formKey("λὸγος".normalize("NFD")));

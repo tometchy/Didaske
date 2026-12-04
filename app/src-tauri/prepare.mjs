@@ -11,6 +11,7 @@ function run(command, args, cwd) {
 run(process.platform === 'win32' ? 'python' : 'python3', [
   'data/build/snapshot.py', '--repo', '.', '--output', 'build/content.sqlite3'
 ], repo);
+run(process.platform === 'win32' ? 'python' : 'python3', ['data/build/literature.py'], repo);
 if (process.env.npm_execpath) {
   run(process.execPath, [process.env.npm_execpath, 'run', 'build:native'], app);
 } else if (process.platform === 'win32') {

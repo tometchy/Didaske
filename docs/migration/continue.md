@@ -19,11 +19,11 @@ To start a fresh session with Sol xhigh, the owner can use this prompt:
    ```
 
 2. Compare the checkpoint's tested revision with the checkout. Inspect intervening changes in the files relevant to the task. On the laptop, integrate incoming commits on `master` and preserve other people's staged and unstaged work. In a hosted checkout, use the branch and PR workflow in AGENTS.md.
-3. If the owner asks for a particular feature or fix, follow that request. For a general request to continue, take the first unfinished task in the checkpoint whose inputs are available. The [completed growth inventory](corpus-growth-inventory.md) and [Pages and library design](pages-library-design.md) supply the evidence for the next local catalog task. It can proceed while GitHub App registration, physical devices and publication approvals are pending.
+3. If the owner asks for a particular feature or fix, follow that request. For a general request to continue, take the first unfinished task in the checkpoint whose inputs are available. The [growth inventory](corpus-growth-inventory.md) and [Pages and library design](pages-library-design.md) describe the long-term plan. The current Philo corpus, editions and gaps are documented in the [source inventory](../../input-raw/philo/README.md).
 
 ## Expansion work after the inventory
 
-Each row gives a reviewable result. Use the inventory to narrow the next change. Keep the results and unresolved decisions in the checkpoint so a successor can resume at the correct row.
+Each row gives acceptance criteria for part of the expansion. Check the latest results in the checkpoint before starting a row. The Literature implementation uses `data/build/literature-catalog.json`, `data/build/literature.py`, `app/src/literature-queries.json` and `app/src/views/literature.js`. For a quick end-to-end check, open Literature in the installed app, select either author, and for Philo open *On the Creation of the World* in Greek or English. The first division contains section 24 in both editions.
 
 | Work item | Starting point | Evidence needed to finish |
 | --- | --- | --- |

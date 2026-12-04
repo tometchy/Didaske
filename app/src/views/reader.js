@@ -1,10 +1,10 @@
-import { pdfView } from "./pdf.js";
+import { isLiteratureRoute, literatureView } from "./literature.js";
+import { searchView } from "./search.js";
 import { greekChapter, grammarDescription, knownForms, formKey, words } from "../greek.js";
 import { catalog, bookName } from "../i18n/index.js";
-import { basePath, pathFor } from "../routes.js";
+import { basePath, localized, pathFor } from "../routes.js";
 import { esc, grid, link, section } from "./html.js";
 
-const sourceLang = { TNP:"pl", UBG:"pl", KJV:"en", TR:"grc" };
 function groupByVerse(rows) {
   const verses=new Map();
   for (const row of rows) {
@@ -85,21 +85,29 @@ function pager(ids,current,anchor,t) {
 }
 export async function view(route, read, layers = {}) {
   const {locale,kind,source,chapter,verse} = route, t = catalog[locale];
+  if (isLiteratureRoute(kind)) return literatureView(route, read);
+  if (kind === "search") return searchView(route, read);
   const to = (kind,params={}) => ({...route,...params,kind});
   const a = (kind,title,params={},opts={}) => link(to(kind,params),title,opts);
-  const group = ({home:"catalog",translation:"catalog",book:"catalog",chapter:"catalog",verse:"catalog",note:"catalog",word:"catalog",entry:"dictionary",dictionaryLetter:"dictionary",author:"fathers",work:"fathers",passage:"fathers",tag:"tags"})[kind] ?? kind;
+  const group = ({home:"catalog",translation:"catalog",book:"catalog",chapter:"catalog",verse:"catalog",note:"catalog",word:"catalog",entry:"dictionary",dictionaryLetter:"dictionary",fathers:"literature",author:"literature",work:"literature",passage:"literature",tag:"tags"})[kind] ?? kind;
   const crumbs = kind !== "home" ? [a("home","Didaske")] : [];
   if (group!==kind && kind !== "home") crumbs.push(a(group,t[group]));
   const model = (title,body,description) => ({title,body,group,crumbs,description});
   const missing = () => ({...model(t.unavailable,a("catalog",t.catalog)),missing:true});
-  if (kind === "home" || kind === "catalog") {
+  if (kind === "home") {
+    return model(t.homeTitle, a("chapter",t.startReading,{source:"TNP",book:"J",chapter:1},{className:"read-link"}) +
+      section(t.library,grid(["catalog","literature","dictionary","tags"].map(k=>a(k,t[k])))));
+  }
+  if (kind === "catalog") {
     const sources = await read("translations");
     const cards = grid(sources.map(s => `<a class="edition" href="${pathFor(to("translation",{source:s.source_id}))}"><b>${esc(s.source_id)}</b><span>${esc(s.name)}</span><i aria-hidden="true">↗</i></a>`),"editions");
-    return model(kind==="home" ? t.homeTitle : t.catalog,(kind === "home" ? a("chapter",t.startReading,{source:"TNP",book:"J",chapter:1},{className:"read-link"}) : "") + section(t.translations,cards)+section(t.library,grid(["fathers","dictionary","tags","literature"].map(k=>a(k,t[k])))));
+    return model(t.catalog,section(t.translations,cards));
   }
   if (kind === "translation") {
     const books = await read("books",[source]);
-    return books.length ? model(source,section(t.books,grid(books.map(b=>a("book",bookName(locale,b),{book:b.abbr})), "books")) + sourceCredit(source,t)) : missing();
+    const search = localized({kind:"search", locale, scope:"bible", source}, locale);
+    return books.length ? model(source,section(t.books,grid(books.map(b=>a("book",bookName(locale,b),{book:b.abbr})), "books")) +
+      `<p><a href="${esc(search)}">${t.search} · ${esc(source)}</a></p>` + sourceCredit(source,t)) : missing();
   }
   if (route.book) {
     const [b] = await read("lookupBook",[route.book]);
@@ -119,7 +127,7 @@ export async function view(route, read, layers = {}) {
       const body = rows.map(v=>{
         const r = {...route,verse:v.verse};
         const text = source==="TR" ? trText(v.text,tokens.get(v.verse),r) : verseText(v.text,grouped.get(v.verse),r,t);
-        return `<p class="verse" id="v${v.verse}">${link({...r,kind:"verse"},v.verse,{detail:true,label:`${t.compare} · ${route.book} ${chapter},${v.verse}`,className:"verse-number"})}<span lang="${sourceLang[source]}">${text}${source==="TR" ? alignedText(id,chapter,v.verse) : ""}</span></p>`;
+        return `<p class="verse" id="v${v.verse}">${link({...r,kind:"verse"},v.verse,{detail:true,label:`${t.compare} · ${route.book} ${chapter},${v.verse}`,className:"verse-number"})}<span lang="${esc(v.language)}">${text}${source==="TR" ? alignedText(id,chapter,v.verse) : ""}</span></p>`;
       }).join("");
       return model(ref,`<div class="edition-line">${esc(source)} <span>·</span> ${t.chapter} ${chapter}</div>${source==="TR" ? layerSelector(t,layers) : ""}<div class="passage">${body}</div>`+pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t)+sourceCredit(source,t), rows[0]?.text);
     }
@@ -169,7 +177,7 @@ export async function view(route, read, layers = {}) {
     const rows = await read("senses",[route.key]);
     return rows.length ? model(rows[0].form,section(t.senses,senses(rows,t))+`<aside class="credit">${esc(t.interlinearCredit)}</aside>`) : missing();
   }
-  if (kind === "fathers") return model(t.fathers,grid([a("author",t.author)]));
+  if (kind === "fathers") return model(t.fathers,grid([a("literature",t.literature),a("author",t.author)]));
   if (kind === "author") return model(t.author,grid((await read("works")).map(w=>a("work",t.works[w.work_id] ?? w.work_id,{work:w.work_id}))));
   if (kind === "work" || kind === "passage") {
     const w = t.works[route.work] ?? route.work, chapters = (await read("workChapters",[route.work])).map(c=>c.chapter);
@@ -191,41 +199,22 @@ export async function view(route, read, layers = {}) {
       read("greekTagRuns",[route.slug]),read("greekTagWords",[route.slug]),read("greekTagFathers",[route.slug])]);
     const notes=byReference(runs), strong=byReference(tokens);
     let editions="";
-    for (const source of ["TNP","UBG","KJV","TR"]) {
+    for (const {source_id:source} of await read("translations")) {
       const selected=texts.filter(row=>row.source_id===source);
       if (!selected.length || selected.length!==refs.length) continue;
       const body=selected.map(row=>{
         const r={...route,book:row.abbr,chapter:row.chapter,verse:row.verse}, ref=[row.book_id,row.chapter,row.verse].join("/");
         const text=source==="TR" ? trText(row.text,strong.get(ref),r)+alignedText(row.book_id,row.chapter,row.verse)
           : verseText(row.text,source==="TNP" ? notes.get(ref) : [],r,t);
-        return `<p>${link({...r,kind:"verse"},row.abbr+" "+row.chapter+","+row.verse,{detail:true})} <span lang=${sourceLang[source]}>${text}</span></p>`;
+        return `<p>${link({...r,kind:"verse"},row.abbr+" "+row.chapter+","+row.verse,{detail:true})} <span lang="${esc(row.language)}">${text}</span></p>`;
       }).join("");
-      editions+=`<details name="tag-edition"${editions ? "" : " open"}><summary>${source}</summary>${body}${sourceCredit(source,t)}</details>`;
+      editions+=`<details name="tag-edition"${editions ? "" : " open"}><summary>${esc(source)}</summary>${body}${sourceCredit(source,t)}</details>`;
     }
     const known=await knownForms(read,fathers.map(f=>f.text));
     const fatherRows=fathers.map(f=>`<p>${a("passage",(t.works[f.work_id] ?? f.work_id)+" "+f.chapter+","+f.ordinal,{work:f.work_id,chapter:f.chapter},{fragment:"v"+f.ordinal})} ${fatherPassage(f,route,known)}</p>`).join("");
     return model(tag.title,`<p>${esc(tag.description)}</p><p>${ranges.map(r=>esc(r.fragment)).join(" · ")}</p>`+
       ((tokens.length || fathers.length) ? layerSelector(t,layers) : "")+section(t.references,editions+fatherRows));
   }
-  if (kind === "search") {
-    let body=`<form action="${pathFor(route)}" class="search"><label for="q">${t.searchText}</label><div><input id="q" type="search" name="q" value="${esc(route.q)}" maxlength="160"><button>${t.search}</button></div></form><noscript><p>${t.searchDisabled}</p>${a("catalog",t.catalog)}</noscript>`;
-    if (!route.q?.trim()) return model(t.search,body);
-    const expression = '"' + route.q.trim().slice(0,160).toLowerCase().normalize("NFD").replace(/\p{Mn}/gu,"").replaceAll("ł","l").replaceAll("ς","σ").replaceAll('"','""') + '"';
-    const hits = await read("search",[expression]);
-    body += hits.length ? '<ol class="hits">'+hits.map(hit=>{
-      let ref,lang;
-      if (hit.kind==="fathers") {
-        ref=a("passage",`${t.works[hit.target] ?? hit.target} ${hit.chapter},${hit.verse}`,{work:hit.target,chapter:hit.chapter},{fragment:"v"+hit.verse}); lang="grc";
-      } else if (hit.kind==="entry") {
-        ref=a("entry",hit.target,{key:hit.target},{detail:true}); lang="und";
-      } else {
-        ref=a("chapter",`${hit.source_id} · ${hit.target} ${hit.chapter},${hit.verse}`,{source:hit.source_id,book:hit.target,chapter:hit.chapter},{fragment:"v"+hit.verse}); lang=sourceLang[hit.source_id];
-      }
-      return `<li>${ref}<p lang="${lang}">${esc(hit.text.slice(0,400))}</p></li>`;
-    }).join("")+'</ol>' : `<p role="status">${t.noHits}</p>`;
-    return model(t.search,body);
-  }
-  if (kind === "literature") return model(t.literature,pdfView(locale));
   if (kind === "application") return model(t.application,`<p>${t.appBody}</p>`);
   if (kind === "help") return model(t.help,`<p>${t.helpBody}</p><p>${t.helpDock}</p>`);
   return missing();

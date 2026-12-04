@@ -53,7 +53,8 @@ def verify_archive(seen, locales):
     digest = hashlib.sha256()
     files, maps = set(), set()
     declared_maps = set()
-    db_digest = manifest = None
+    db_digests = {}
+    manifests = {}
     size = 0
     with tarfile.open(root / "build/pages.tar", "r|", bufsize=1024*1024) as archive:
         for member in archive:
@@ -71,17 +72,19 @@ def verify_archive(seen, locales):
             elif path.startswith("sitemap-") and path.endswith(".xml.gz"):
                 maps.add(path)
                 read_sitemap(payload, seen, locales)
-            elif path == "data/manifest.json":
-                manifest = json.loads(payload)
-            elif path == "data/content.sqlite3.gz":
+            elif path in ("data/manifest.json", "data/literature-manifest.json"):
+                manifests[path] = json.loads(payload)
+            elif path in ("data/content.sqlite3.gz", "data/literature.sqlite3.gz"):
                 with gzip.GzipFile(fileobj=io.BytesIO(payload)) as source:
-                    db_digest = hashlib.file_digest(source, "sha256").hexdigest()
+                    db_digests[path] = hashlib.file_digest(source, "sha256").hexdigest()
     if size != report["siteBytes"] or len(files) != report["siteFiles"] or digest.hexdigest() != report["memberSha256"]:
         raise ValueError("Archived paths, byte counts or contents differ from the renderer's original payloads")
     if not maps or maps != declared_maps:
         raise ValueError("Sitemap index disagrees with included chunks")
-    if db_digest != manifest["sha256"] or manifest != json.loads((root / "build/manifest.json").read_bytes()):
-        raise ValueError("Archived database or manifest differs from the verified project snapshot")
+    for filename, database in (("manifest.json", "content"), ("literature-manifest.json", "literature")):
+        expected = json.loads((root / "build" / filename).read_bytes())
+        if manifests.get("data/" + filename) != expected or db_digests.get(f"data/{database}.sqlite3.gz") != expected["sha256"]:
+            raise ValueError(f"Archived {database} database or manifest differs from the local snapshot")
     return lambda path: path + "index.html" in files
 
 def verify(use_tar):
@@ -105,6 +108,28 @@ def verify(use_tar):
                     if path not in seen:
                         raise ValueError("Missing expected corpus route: " + path)
                     counts[kind] += 1
+    with sqlite3.connect(f"file:{root / 'build/literature.sqlite3'}?mode=ro", uri=True) as db:
+        sections = ["Teksty/"]
+        sections.extend(f"Teksty/{author}/" for (author,) in db.execute("SELECT author_id FROM authors"))
+        for author, work, edition, division in db.execute("""
+            SELECT d.author_id, d.work_id, d.edition_id, d.division_id
+            FROM divisions d JOIN works w USING(author_id,work_id) WHERE w.legacy_work_id IS NULL
+        """):
+            work_path = f"Teksty/{author}/{work}/"
+            edition_path = work_path + edition + "/"
+            sections.extend((work_path, edition_path, edition_path + division + "/"))
+        for author, work, edition, division, ref, number in db.execute("""
+            SELECT p.author_id, p.work_id, p.edition_id, p.division_id, p.ref, COUNT(*)
+            FROM passages p JOIN works w USING(author_id,work_id), json_each(p.segments) s
+            WHERE w.legacy_work_id IS NULL AND json_type(s.value, '$.note') IS NOT NULL GROUP BY p.rowid
+        """):
+            sections.extend(f"Teksty/{author}/{work}/{edition}/{division}/notes/{ref}/{i}/" for i in range(1, number+1))
+        for section in set(sections):
+            for locale in ("pl", "en"):
+                path = f"{locale}/{section}"
+                if path not in seen:
+                    raise ValueError("Missing expected literature route: " + path)
+                counts["literature"] += 1
     if not seen or locales["pl"] != locales["en"]:
         raise ValueError("Unequal or absent locale coverage")
     print(json.dumps({"verifiedSitemapPages": len(seen), "coreRouteCounts": counts, "locales": locales}))

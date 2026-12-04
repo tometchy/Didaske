@@ -11,6 +11,7 @@
     "build:pages:preview": "vite build --outDir dist-preview && node scripts/static.js --full-local-preview",
     "build:native": "vite build --mode native --outDir dist-native",
     "dev": "vite --host 127.0.0.1",
+    "pretest": "node scripts/build-literature.js",
     "test": "node --test ../tests/reader/*.test.mjs",
     "tauri": "tauri",
     "build:pages:tar": "vite build --outDir dist-tar-assets && node scripts/static.js --tar"

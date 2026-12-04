@@ -1,0 +1,8 @@
+{
+  "literatureAuthors": "SELECT author_id,name_pl,name_en,description_pl,description_en,classification FROM authors ORDER BY position,author_id",
+  "literatureWorks": "SELECT work_id,title_pl,title_en,legacy_work_id FROM works WHERE author_id=? ORDER BY position,work_id",
+  "literatureEditions": "SELECT edition_id,language,credit AS attribution,source_url,license_url FROM editions WHERE author_id=? AND work_id=? ORDER BY position,edition_id",
+  "literatureDivisions": "SELECT division_id,label FROM divisions WHERE author_id=? AND work_id=? AND edition_id=? ORDER BY position,division_id",
+  "literaturePassages": "SELECT ref AS section_id,ref AS reference,text,segments FROM passages WHERE author_id=? AND work_id=? AND edition_id=? AND division_id=? ORDER BY position,ref",
+  "literatureSearch": "SELECT p.author_id,p.work_id,p.edition_id,p.division_id,p.ref AS section_id,p.ref AS reference,p.text,e.language,w.legacy_work_id,w.title_pl,w.title_en,a.name_pl AS author_name_pl,a.name_en AS author_name_en FROM literature_fts JOIN passages p ON p.rowid=literature_fts.rowid JOIN editions e USING(author_id,work_id,edition_id) JOIN works w USING(author_id,work_id) JOIN authors a USING(author_id) WHERE literature_fts MATCH ?1 AND (?2 IS NULL OR p.author_id=?2) AND (?3 IS NULL OR p.work_id=?3) AND (?4 IS NULL OR p.edition_id=?4) ORDER BY rank,p.author_id,p.work_id,p.edition_id,p.division_id,p.position LIMIT 50"
+}

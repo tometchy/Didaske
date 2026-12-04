@@ -950,7 +950,7 @@ pub async fn github_put_tag(
     let old_text = base.tag.as_ref().map(|v| v.markdown.clone());
     let name = tag_name(&path)?.to_owned();
     tauri::async_runtime::spawn_blocking(move || {
-        let path = crate::snapshot_path(&app).map_err(|_| "SNAPSHOT_UNAVAILABLE")?;
+        let path = crate::snapshot_path(&app, &crate::CORE).map_err(|_| "SNAPSHOT_UNAVAILABLE")?;
         let db = crate::open_snapshot(&path).map_err(|_| "SNAPSHOT_UNAVAILABLE")?;
         validate_change(&db, &name, old_text.as_deref(), &new_text, &fragments)
     })

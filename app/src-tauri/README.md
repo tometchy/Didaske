@@ -1,6 +1,6 @@
 # Didaske installed reader
 
-From the repository root, launch the local Linux build with `./build/native/didaske`. This x86-64 executable uses the laptop's GTK 3 and WebKitGTK 4.1 runtime libraries. Its frontend, fonts used by the bundled styles, and public SQLite snapshot load from the package or the local system. On first use, the reader verifies the snapshot and extracts it into its application data directory. Startup on subsequent launches rechecks the file digest. The development package uses the application ID `com.didaske.Didaske.Dev`.
+From the repository root, launch the local Linux build with `./build/native/didaske`. This x86-64 executable uses the laptop's GTK 3 and WebKitGTK 4.1 runtime libraries. The executable bundles the frontend, the core Bible database and the literature database. Each database opens on its first query in a session. The reader verifies the database digest and extracts a local copy into its application data directory when needed. The Literature catalog, Ignatius and the included Greek and English editions of Philo can be read offline. The development package uses the application ID `com.didaske.Didaske.Dev`.
 
 ## Build and check
 
@@ -12,7 +12,7 @@ npm --prefix app ci
 app/src-tauri/target/release/didaske --self-test
 ```
 
-The build hook prepares `build/content.sqlite3` from the inputs and compiles the native Vite entry point. The self-test extracts the binary's own snapshot into a temporary directory, verifies its digest, SQLite schema and read-only queries, then damages the first bytes and verifies repair. For Linux UI checks, install WebKitWebDriver, Xvfb, xauth and D-Bus. Run:
+The build hook regenerates `build/content.sqlite3` and `build/literature.sqlite3` from the local sources and compiles the native Vite entry point. The self-test extracts both embedded databases into a temporary directory, verifies their digests, schemas and read-only query definitions, then damages each copy and checks that the reader repairs it. For Linux UI checks, install WebKitWebDriver, Xvfb, xauth and D-Bus. Run:
 
 ```sh
 xvfb-run -a dbus-run-session -- node app/src-tauri/smoke.mjs app/src-tauri/target/release/didaske tests/visual/reports/native

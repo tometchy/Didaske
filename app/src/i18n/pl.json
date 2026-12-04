@@ -33,9 +33,7 @@
   "literature": "Literatura",
   "pdf": "Otwórz równoległy czytnik PDF",
   "search": "Szukaj",
-  "searchText": "Szukaj w Biblii",
-  "searchNote": "Wpisz słowo lub frazę, aby przeszukać lokalny tekst Biblii.",
-  "searchDisabled": "Wyszukiwanie wymaga JavaScript. Biblię można przeglądać według księgi i rozdziału.",
+  "searchDisabled": "Wyszukiwanie wymaga JavaScript. Przeglądaj katalogi Biblii lub literatury.",
   "noHits": "Nie znaleziono fragmentów.",
   "help": "Pomoc",
   "helpBody": "Wybierz przekład, księgę i rozdział. Wybierz numer wersetu, aby porównać jego przekłady. Wybierz znak przypisu lub greckie słowo, aby otworzyć szczegóły źródłowe.",
@@ -52,7 +50,7 @@
   "study": "Studium",
   "details": "Szczegóły",
   "startReading": "Czytaj Jana 1",
-  "homeTitle": "Pismo Święte i studium",
+  "homeTitle": "Biblia i literatura",
   "layers": "Adnotacje greckie",
   "glossPl": "Znaczenie polskie",
   "glossEn": "Znaczenie angielskie",
@@ -221,5 +219,25 @@
     "loading": "Otwieranie wspólnego tagu…",
     "retry": "Status niedostępny • ostatni zapisany szkic pozostaje na urządzeniu.",
     "notes": "Notatki"
-  }
+  },
+  "authors": "Autorzy",
+  "allAuthors": "Wszyscy autorzy",
+  "christian": "Chrześcijańscy",
+  "non-christian": "Niechrześcijańscy",
+  "workList": "Dzieła",
+  "editionList": "Wydania",
+  "divisions": "Części",
+  "license": "Licencja",
+  "languageNames": {
+    "grc": "Starogrecki",
+    "en": "Angielski",
+    "pl": "Polski"
+  },
+  "sourceEdition": "Wydanie źródłowe",
+  "editionCredit": "Pełne informacje o wydaniu",
+  "searchLibrary": "Szukaj w bibliotece",
+  "searchScope": "Zakres wyszukiwania",
+  "allSources": "Cała biblioteka",
+  "showAllSearch": "Szukaj w całej bibliotece",
+  "searchUnavailable": "Ten zakres wyszukiwania jest teraz niedostępny."
 }

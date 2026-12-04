@@ -53,13 +53,56 @@ async function waitForReader(paths, selector) {
     }
   });
 }
+async function follow(currentPath, targetPath) {
+  const selector = '#main-content a[href="' + targetPath + '"]';
+  await waitForReader([currentPath], selector);
+  await execute('document.querySelector(arguments[0]).click()', [selector]);
+}
+
+async function checkLiterature(origin, locale) {
+  const catalog = '/' + locale + '/Teksty/';
+  const ignatius = catalog + 'ignatius/';
+  const ephesians = '/' + locale + '/Ojcowie/Ignatius/Ef/';
+  const home = '/' + locale + '/';
+  const menuSelector = 'header nav a[href="' + catalog + '"]';
+  await request('/session/' + session + '/url', {url: origin + home});
+  await waitForReader([home], menuSelector);
+  const menuLabel = await execute('return document.querySelector(arguments[0]).textContent.trim()', [menuSelector]);
+  assert.equal(menuLabel, locale === 'pl' ? 'Literatura' : 'Literature');
+  await execute('document.querySelector(arguments[0]).click()', [menuSelector]);
+  await waitForReader([catalog], '#main-content a[href="' + ignatius + '"]');
+  assert.equal(await execute('return !!document.querySelector(arguments[0])', ['#main-content a[href="' + catalog + 'philo/"]']), true);
+  const catalogImage = await request('/session/' + session + '/screenshot', undefined, 'GET');
+  await writeFile(join(output, locale + '-literature.png'), Buffer.from(catalogImage, 'base64'));
+  await follow(catalog, ignatius);
+  await follow(ignatius, ephesians);
+  await follow(ephesians, ephesians + '0/');
+  await waitForReader([ephesians + '0/'], '#v1');
+  assert.match(await execute("return document.querySelector('#v1').textContent"), /Θεοφόρος/);
+
+  await request('/session/' + session + '/url', {url: origin + catalog});
+  const filter = catalog + 'filters/non-christian/';
+  const philo = catalog + 'philo/';
+  const creation = philo + 'tlg001/';
+  await follow(catalog, filter);
+  await follow(filter, philo);
+  await follow(philo, creation);
+  const edition = creation + '1st1K-' + (locale === 'pl' ? 'grc' : 'eng') + '1/';
+  const division = edition + '1-25/';
+  await follow(creation, edition);
+  await follow(edition, division);
+  await waitForReader([division], '#s-24');
+  const section = await execute("return document.querySelector('#s-24 span[lang]').textContent");
+  assert.match(section, locale === 'pl' ? /γυμνοτέροις/ : /more undisguised terms/);
+}
+
 try {
   await mkdir(output, {recursive:true});
   await until(() => fetch(url + '/status').then(r => r.ok, () => false));
   ({sessionId: session} = await request('/session', {capabilities:{alwaysMatch:{
     'webkitgtk:browserOptions':{binary}
   }}}));
-  await waitForReader(['/pl/', '/en/'], '#main-content .editions a.edition');
+  await waitForReader(['/pl/', '/en/'], '#main-content a[href$="/Teksty/"]');
   assert.equal(await execute("return typeof window.__TAURI__?.core.invoke"), 'function');
   await request('/session/' + session + '/timeouts', { script:120000 });
   const auth = await request('/session/' + session + '/execute/async', {
@@ -74,16 +117,17 @@ try {
     await request('/session/' + session + '/url', {url: origin + path});
     await waitForReader([path], selector);
     const diagnostics = await request('/session/' + session + '/execute/async', {
-      script: "const done=arguments[0]; window.__TAURI__.core.invoke('read_public',{name:'translations',params:[]}).then(rows=>done({count:rows.length}),e=>done({error:String(e)}))", args:[]
+      script: "const done=arguments[0]; window.__TAURI__.core.invoke('read_public',{name:'translations',params:[]}).then(rows=>done(rows.map(row=>row.source_id)),e=>done({error:String(e)}))", args:[]
     });
-    assert.equal(diagnostics.count, 4, JSON.stringify(diagnostics));
+    for (const id of ['TNP', 'UBG', 'KJV', 'TR']) assert.ok(diagnostics.includes(id), JSON.stringify(diagnostics));
     await execute('document.querySelector(arguments[0]).click()', [selector]);
     await until(() => execute("return !!document.querySelector('dialog[open] a[data-full]')"));
     assert.equal(await execute("return document.querySelector('dialog[open] a[data-full]').textContent"), label);
     const screenshot = await request('/session/' + session + '/screenshot', undefined, 'GET');
     await writeFile(join(output, locale + '-footnote.png'), Buffer.from(screenshot, 'base64'));
+    await checkLiterature(origin, locale);
   }
-  console.log('Verified native offline chapter, modal and full-page link in PL and EN.');
+  console.log('Verified offline Bible chapter and footnote, Ignatius and Philo navigation and original/translated passages in PL and EN.');
 } finally {
   if (session) await request('/session/' + session, undefined, 'DELETE').catch(() => {});
   driver.kill();

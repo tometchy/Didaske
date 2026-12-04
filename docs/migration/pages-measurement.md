@@ -44,3 +44,11 @@ The 25 November 2026 laptop run of `npm --prefix app run build:pages:tar` genera
 | Other files | 28,973,990 |
 
 The SHA-256 digest of the decompressed 150,618,112-byte SQLite snapshot was `293a8dcfa9da3b61790cc9052c12b55752436fc342c20a2173cd0cded7a6848c`. The framed digest of all rendered paths, sizes and contents was `35b368fef69dc74140f68473d2bf4174322b9cdad682e23b35f11e74cd19c2bc`.
+
+## Expanded local build with Philo, 4 December 2026
+
+The bilingual author catalog, 31 Philo works and their 62 editions fit in the existing single-site output. Repeated static detail pages use compact HTML, keep visible language links and expose the edition credits from Philo's notes. The browser downloads the 8,024,259-byte compressed literature package when its queries need it. The original compressed core uses 40,676,118 bytes.
+
+`npm --prefix app run build:pages:tar` produced 501,091 files totaling 796,165,995 served bytes in 327.12 seconds including Vite. The generator took 301.854 seconds. The 1,203,198,464-byte tar includes per-file headers and padding. `python3 app/scripts/check-pages.py --tar` verified both database digests, the rendered member digest `ccff4d2f71102d18ec2f40795cc24fd60576351f7d132c2786094b8c0a76df5c` and 466,370 sitemap URLs, including 12,952 Literature URLs. Each locale has 233,185 indexed pages.
+
+The local artifact leaves 3,834,005 bytes of headroom under the 800,000,000-byte budget. Remeasure the full deliverable before adding further editions. Staging upload, deployment time and public HTTP behavior remain open under M15. [Next delivery experiment](pages-library-design.md)

@@ -10,6 +10,10 @@ const patterns = {
   word: "Study/TR/:book/:chapter/:verse/words/:ordinal",
   dictionary: "Dictionary", dictionaryLetter: "Dictionary/letters/:initial", entry: "Dictionary/:key",
   fathers: "Ojcowie", author: "Ojcowie/Ignatius", work: "Ojcowie/Ignatius/:work", passage: "Ojcowie/Ignatius/:work/:chapter",
+  literatureFilter: "Teksty/filters/:classification", literaryAuthor: "Teksty/:author",
+  literaryWork: "Teksty/:author/:work", literaryEdition: "Teksty/:author/:work/:edition",
+  literaryDivision: "Teksty/:author/:work/:edition/:division",
+  literaryNote: "Teksty/:author/:work/:edition/:division/notes/:section/:ordinal",
   tags: "Tag", tag: "Tag/:slug", literature: "Teksty", search: "Search", help: "Help", application: "App"
 };
 const segments = Object.entries(patterns).map(([kind, pattern]) => [kind, pattern.split("/").filter(Boolean)]);
@@ -18,7 +22,7 @@ export function pathFor(route) {
   if (!pattern || !locales.includes(route.locale)) throw new Error("Unknown route");
   const parts = pattern[1].map(bit => {
     if (!bit.startsWith(":")) return bit;
-    const value = String(route[bit.slice(1)]);
+    const value = String(route[bit.slice(1)] ?? "");
     if (!value || value === "." || value === ".." || /[/\\\u0000]/.test(value)) throw new Error("Invalid segment");
     return encodeURIComponent(value);
   });
@@ -45,12 +49,32 @@ export function parseRoute(url) {
       return true;
     });
     if (matches) {
-      if (kind === "search") route.q = searchParams.get("q")?.slice(0, 160) ?? "";
+      if (kind === "search") {
+        route.q = searchParams.get("q")?.slice(0, 160) ?? "";
+        route.scope = ["bible","literature"].includes(searchParams.get("scope")) ? searchParams.get("scope") : "all";
+        if (route.scope === "bible" && searchParams.get("source")) route.source = searchParams.get("source");
+        if (route.scope === "literature") {
+          for (const key of ["author","work","edition"]) {
+            const value = searchParams.get(key);
+            if (!value) break;
+            route[key] = value;
+          }
+        }
+      }
       return route;
     }
   }
   return null;
 }
 export function localized(route, locale) {
-  return pathFor({ ...route, locale }) + (route.kind === "search" && route.q ? "?q=" + encodeURIComponent(route.q) : "");
+  const path = pathFor({ ...route, locale });
+  if (route.kind !== "search") return path;
+  const params = new URLSearchParams();
+  if (route.q) params.set("q", route.q);
+  if (route.scope && route.scope !== "all") params.set("scope", route.scope);
+  if (route.scope === "bible" && route.source) params.set("source", route.source);
+  if (route.scope === "literature") {
+    for (const key of ["author","work","edition"]) if (route[key]) params.set(key, route[key]);
+  }
+  return params.size ? path + "?" + params : path;
 }
