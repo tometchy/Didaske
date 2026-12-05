@@ -14,6 +14,14 @@ WebKit smoke confirmed that a Bible translation and the edition of Ignatius sele
 
 `npm --prefix app run build:pages:tar` generated 501,599 files with 799,246,729 served bytes, leaving 753,271 bytes under the site budget. The last verification, `python3 app/scripts/check-pages.py --tar`, checked both databases, every archive member and 466,878 sitemap pages, including 13,460 Literature pages. Hosted staging and channel release gates remain pending. For the next migration task, start with `rg -n 'SOURCES|load_sources|translations' data/build/snapshot.py app/src/queries.json tests` and follow the fixture-only Bible registry step in the [library design](pages-library-design.md).
 
+## KDZJ icon in Didaske, 5 December 2026
+
+The icon change is on `codex/kdzj-app-icon`, based on remote master `1333964`. The browser favicon is the byte-identical KDZJ asset from `fbfd59d5042fcc7c00f99993d7d919172fa4dade`. Its SHA-256 is `224a06d98f74984084a8023d50132b3669f1d543cd0a05b5cff77d18196cfe86`. Windows retains the original 16, 32, 48 and 64 px frames and adds 24 and 128 px frames. The native PNG is the same 128 px image, resized from the original 64 px frame with Lanczos resampling.
+
+The fresh `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` run with the laptop browser cache passed two CodeceptJS scenarios and all 56 Playwright tests. The release executable built offline and passed `--self-test` for 84,357 verses and 16,259 literary passages. In an isolated X11 session the running window's `_NET_WM_ICON` matched all pixels of the new PNG. The favicon also matched the original in the web and native frontend builds.
+
+The full Pages build produced 501,600 files and 799,252,195 served bytes. `python3 app/scripts/check-pages.py --tar` verified every member and 466,878 sitemap pages. The last check, `tar -xOf build/pages.tar favicon.ico | cmp - app/public/favicon.ico`, confirmed the packaged favicon still matches the source. Publish the validated branch through a separate pull request. The migration release gates remain in force.
+
 ## Chapter-first navigation and English Ignatius, 4 December 2026
 
 Local changes on `311a30c` use a shared edition picker above Bible and literature contents and passages. Bible opens on chapters grouped by book with UBG as the Polish default and KJV as the English default. The seven [Ignatius translations by Kirsopp Lake](../../input-raw/ignatius/README.md) align to the Greek chapter addresses, including the salutations. Each edition retains its own section numbering. The original Greek links still serve the Greek study view.
