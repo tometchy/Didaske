@@ -210,7 +210,10 @@ async function navigate(url, mode="push", options={}) {
     }
   }
   if (generation!==version) return;
-  if (choice && !next.missing) setPreference("reader-edition", choice.key, choice.value).catch(()=>{});
+  if (choice && !next.missing) {
+    await setPreference("reader-edition", choice.key, choice.value).catch(()=>{});
+    if (generation!==version) return;
+  }
   if (mode==="push") saveScroll();
   const oldScroll=state.scroll;
   if (mode!=="restore") {

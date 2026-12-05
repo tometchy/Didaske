@@ -30,6 +30,9 @@ jobs:
           - runner: windows-2022
             platform: windows-x86_64
             bundle: nsis
+          - runner: windows-11-arm
+            platform: windows-aarch64
+            bundle: preview
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     env:
@@ -49,7 +52,14 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: app/package-lock.json
-      - run: rustup default 1.100.0
+      - name: Select Rust
+        shell: bash
+        run: |
+          if [[ '${{ matrix.platform }}' == windows-aarch64 ]]; then
+            rustup default 1.100.0-aarch64-pc-windows-msvc
+          else
+            rustup default 1.100.0
+          fi
       - name: Install Linux packaging dependencies
         if: runner.os == 'Linux'
         run: |
@@ -57,7 +67,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: npm ci
         working-directory: app
-      - name: Build standalone installer
+      - name: Build the preview executable and standalone installer
         working-directory: app
         shell: bash
         env:
@@ -68,10 +78,32 @@ jobs:
         run: |
           python src-tauri/desktop-release.py config "$DIDASKE_VERSION" "$RUNNER_TEMP/desktop.json"
           CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path src-tauri/Cargo.toml
-          npm run tauri -- build --features standalone-updates --bundles ${{ matrix.bundle }} --config "$RUNNER_TEMP/desktop.json" -- --locked
+          npm run tauri -- build --no-bundle --config "$RUNNER_TEMP/desktop.json" -- --locked
+          suffix=''
+          if [[ "$RUNNER_OS" == Windows ]]; then suffix='.exe'; fi
+          mkdir -p ../release
+          cp "src-tauri/target/release/didaske$suffix" "../release/Didaske-${{ matrix.platform }}-preview$suffix"
+          if [[ '${{ matrix.bundle }}' != preview ]]; then
+            npm run tauri -- build --features standalone-updates --bundles ${{ matrix.bundle }} --config "$RUNNER_TEMP/desktop.json" -- --locked
+          fi
+      - name: Test the Linux preview executable
+        if: runner.os == 'Linux'
+        run: ./release/Didaske-${{ matrix.platform }}-preview --self-test
+      - name: Test the Windows preview executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $preview = 'release/Didaske-${{ matrix.platform }}-preview.exe'
+          $expected = if ('${{ matrix.platform }}' -eq 'windows-aarch64') { 0xAA64 } else { 0x8664 }
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $preview))
+          $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne $expected) { throw 'Unexpected CPU architecture.' }
+          $app = Start-Process $preview -ArgumentList '--self-test' -Wait -PassThru
+          if ($app.ExitCode -ne 0) { throw 'Preview reader self-test failed.' }
       - name: Test release code
         run: cargo test --locked --manifest-path app/src-tauri/Cargo.toml --features standalone-updates --lib
       - name: Sign release bundle
+        if: matrix.bundle != 'preview'
         shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -83,7 +115,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: '1'
         run: ./release/Didaske-${{ matrix.platform }}.AppImage --self-test-standalone
       - name: Install and test the packaged Windows reader
-        if: runner.os == 'Windows'
+        if: matrix.bundle == 'nsis'
         shell: pwsh
         run: |
           $destination = Join-Path $env:RUNNER_TEMP Didaske

@@ -1,0 +1,53 @@
+name: Build postmarketOS ARM64 preview
+
+on:
+  pull_request:
+    paths: ['.github/workflows/postmarketos.yml']
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  musl-preview:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --prefix app
+      - run: node app/src-tauri/prepare.mjs
+      - name: Build and verify a dynamic musl executable in Alpine
+        run: |
+          output="$RUNNER_TEMP/musl-preview"
+          mkdir -p "$output"
+          docker run --rm --platform linux/arm64 \
+            -v "$GITHUB_WORKSPACE:/src" -w /src -v "$output:/out" \
+            alpine:3.24 sh -euc '
+              apk add --no-cache build-base cargo rust pkgconf cmake perl file ca-certificates \
+                webkit2gtk-4.1-dev xdotool-dev libayatana-appindicator-dev librsvg-dev
+              export CARGO_TARGET_DIR=/out/target
+              export RUSTFLAGS="-C target-feature=-crt-static"
+              cargo build --locked --release --manifest-path app/src-tauri/Cargo.toml
+              binary=/out/target/release/didaske
+              file "$binary" | grep -E "ARM aarch64.*ld-musl-aarch64"
+              "$binary" --self-test
+              install -m755 "$binary" /out/Didaske-linux-aarch64-musl-preview
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: didaske-linux-aarch64-musl-${{ github.sha }}
+          path: ${{ runner.temp }}/musl-preview/Didaske-linux-aarch64-musl-preview
+          retention-days: 7
+          if-no-files-found: error

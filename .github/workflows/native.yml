@@ -13,7 +13,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, windows-2022]
+        include:
+          - runner: ubuntu-24.04
+            platform: linux-x86_64
+          - runner: ubuntu-24.04-arm
+            platform: linux-aarch64
+          - runner: windows-2022
+            platform: windows-x86_64
+          - runner: windows-11-arm
+            platform: windows-aarch64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     env:
@@ -29,12 +37,18 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - name: Select Rust
-        run: rustup default 1.100.0
+        shell: bash
+        run: |
+          if [[ '${{ matrix.platform }}' == windows-aarch64 ]]; then
+            rustup default 1.100.0-aarch64-pc-windows-msvc
+          else
+            rustup default 1.100.0
+          fi
       - name: Install native build dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev flatpak webkit2gtk-driver xvfb xauth dbus-x11
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf flatpak webkit2gtk-driver xvfb xauth dbus-x11
       - run: npm ci
         working-directory: app
       - name: Build Linux reader
@@ -51,16 +65,51 @@ jobs:
           app/src-tauri/flatpak/package.sh app/src-tauri/target/release/didaske "$RUNNER_TEMP/Didaske.flatpak"
           flatpak install --user -y --noninteractive --bundle "$RUNNER_TEMP/Didaske.flatpak"
           flatpak run --branch=dev com.didaske.Didaske.Dev --self-test
+          mkdir -p build/desktop-check
+          cp app/src-tauri/target/release/didaske build/desktop-check/Didaske-${{ matrix.platform }}-preview
+          cp "$RUNNER_TEMP/Didaske.flatpak" build/desktop-check/Didaske-${{ matrix.platform }}.flatpak
+      - name: Build and verify a development AppImage
+        if: runner.os == 'Linux'
+        working-directory: app
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          npm run tauri -- bundle --bundles appimage
+          shopt -s nullglob
+          images=(src-tauri/target/release/bundle/appimage/*.AppImage)
+          test "${#images[@]}" -eq 1
+          "./${images[0]}" --self-test
+          cp "${images[0]}" ../build/desktop-check/Didaske-${{ matrix.platform }}-development.AppImage
       - name: Build development NSIS installer
-        if: runner.os == 'Windows'
+        if: matrix.platform == 'windows-x86_64'
         working-directory: app
         run: npm run tauri -- build --bundles nsis
-      - name: Check Windows binary and installer
+      - name: Build the native Windows ARM64 executable
+        if: matrix.platform == 'windows-aarch64'
+        working-directory: app
+        run: npm run tauri -- build --no-bundle
+      - name: Check and stage the Windows builds
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $program = Start-Process app/src-tauri/target/release/didaske.exe -ArgumentList '--self-test' -Wait -PassThru
           if ($program.ExitCode -ne 0) { throw 'Native snapshot self-test failed.' }
-          if (!(Get-ChildItem app/src-tauri/target/release/bundle/nsis/*.exe)) { throw 'NSIS installer missing.' }
+          $expected = if ('${{ matrix.platform }}' -eq 'windows-aarch64') { 0xAA64 } else { 0x8664 }
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path 'app/src-tauri/target/release/didaske.exe'))
+          $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne $expected) { throw 'Unexpected CPU architecture.' }
+          New-Item -ItemType Directory -Force build/desktop-check | Out-Null
+          Copy-Item app/src-tauri/target/release/didaske.exe build/desktop-check/Didaske-${{ matrix.platform }}-preview.exe
+          if ('${{ matrix.platform }}' -eq 'windows-x86_64') {
+            $installers = @(Get-ChildItem app/src-tauri/target/release/bundle/nsis/*.exe)
+            if ($installers.Count -ne 1) { throw 'Expected one NSIS installer.' }
+            Copy-Item $installers[0].FullName build/desktop-check/Didaske-windows-x86_64-development-setup.exe
+          }
       - name: Check native account and note privacy contracts
         run: cargo test --locked --manifest-path app/src-tauri/Cargo.toml --lib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: didaske-${{ matrix.platform }}-${{ github.sha }}
+          path: build/desktop-check/
+          retention-days: 7
+          if-no-files-found: error

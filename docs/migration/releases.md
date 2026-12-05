@@ -53,13 +53,30 @@ Only after a demonstrated Flatpak blocker, propose the smallest musl updater: a 
 
 ### GitHub release workflow
 
-The [desktop release workflow](../../.github/workflows/desktop-release.yml) uses the source revision of every successful **Verify reader and corpus** run for a push to `master`. It assigns version `0.1.<verification run number>`, builds both AppImages and the Windows NSIS installer, signs the three files, tests the packaged snapshots and publishes all assets together. Uploading and checking the draft's SHA-256 digests precedes marking it latest. Older runs cannot replace a newer release. The top of the README uses fixed asset names across releases.
+The [desktop release workflow](../../.github/workflows/desktop-release.yml) uses the source revision of every successful **Verify reader and corpus** run for a push to `master`. It assigns version `0.1.<verification run number>`, builds both AppImages and the Windows x86-64 NSIS installer, signs the three packages, tests the packaged snapshots and publishes them with optional preview executables. The release includes bare Linux glibc and Windows executables for ARM64 and x86-64 as individual GitHub Release assets. They use the release's version and contain its snapshots. Each executable is tested before upload. The signed update catalog lists the three self-updating packages. Uploading and checking the draft's SHA-256 digests precedes marking it latest. Older runs cannot replace a newer release. The top of the README uses fixed asset names across releases.
 
 The workflow is off until the owner sets the repository variable `DIDASKE_PUBLISH_DESKTOP=true`. Before enabling it, complete M02–M03 distribution review and the desktop installation, signed upgrade and recovery gates. Configure the `desktop-release` Actions environment for `master`, with an owner-controlled offline backup of the Tauri signing key. Set its `DIDASKE_UPDATER_PUBLIC_KEY` variable and `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets. Use `npm --prefix app run tauri -- signer generate --write-keys <path-outside-checkout>` to create an owner-controlled key. Keep it separate from Authenticode credentials. Rerunning the successful verification for a `master` push can start the release workflow after activation. Review the current [checkpoint](progress.md) for missing evidence.
 
 After the distribution review, set only `DIDASKE_BUILD_DESKTOP=true` and rerun verification for a `master` push to prepare signed Actions artifacts for device and profile checks. Authorize GitHub Releases after reviewing that evidence.
 
 Standalone testing keeps the existing `com.didaske.Didaske.Dev` identifier and WebView origin so a subsequent install uses the existing profile. The release workflow leaves Notes sign-in disabled until both public identifiers, `DIDASKE_GITHUB_APP_ID` and `DIDASKE_GITHUB_CLIENT_ID`, are set in the release environment. Add them after the writable Notes gates pass. User authorization runs through Device Flow on the device. The updater is compiled into the standalone build only and checks that it is running from an actual AppImage or a packaged NSIS install. The reader checks on startup and at approximately 15-minute intervals while active. **Application** offers an immediate check. The signed catalog and package signatures bind each platform, version, URL, size and digest to the same release. A new version appears in the reader with **Install and restart** and **Later**. The reader defers installation while an editor has open changes or a save is in progress. Existing versions remain available in GitHub Releases for recovery.
+
+### Development build artifacts
+
+Each default-branch push prepares unsigned development AppImages, development Flatpaks and standalone executables for both Linux glibc architectures. The same workflow verifies the bare Windows ARM64 and x86-64 executables and prepares a development NSIS installer for x86-64. The bare Linux files use the host GTK 3 and WebKitGTK 4.1, and the Windows files use WebView2. Select a successful workflow run by commit to download its development build. These builds are updated by downloading another revision. Release downloads and the in-app updater use the separate protected workflow.
+
+The mobile workflow retains the Android ARM64 development APK and AAB, and installs and runs the iOS development app on an iPhone Simulator before retaining the simulator bundle. Device and store signing continue through the existing channel gates. The Pages workflow builds and verifies the full static archive after each default-branch push and retains `didaske-www`. When the domain and Pages are ready, the owner can dispatch a verified build with publication enabled. The existing opt-in tag publishing path still checks for a tag change and the current default revision.
+
+### Testing the ARM64 executable on postmarketOS
+
+The experimental [postmarketOS build](../../.github/workflows/postmarketos.yml) compiles and runs the snapshot self-test on an ARM64 Alpine 3.24 runner image. Download the successful run's `didaske-linux-aarch64-musl` artifact and extract it. It requires the device's GTK 3 and WebKitGTK 4.1 runtime libraries. On a matching postmarketOS system with those libraries installed, run the file directly.
+
+```sh
+chmod +x ./Didaske-linux-aarch64-musl-preview
+./Didaske-linux-aarch64-musl-preview
+```
+
+Phone launch, rendering and compatibility with other postmarketOS versions still need device checks. Download another build when you want to test a different revision.
 
 ### Testing the ARM64 AppImage on postmarketOS
 

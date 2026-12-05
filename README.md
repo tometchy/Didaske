@@ -15,6 +15,22 @@ The download links become live with the first [signed desktop release](https://g
 
 Open **Application** → **Check for updates** to check immediately. Didaske also checks when opened and periodically while running. An available version offers **Install and restart**.
 
+### Test a specific build
+
+After the first desktop release, its optional bare executables will also be available as individual downloads for [Linux x86‑64](https://github.com/tometchy/Didaske/releases/latest/download/Didaske-linux-x86_64-preview), [Linux ARM64](https://github.com/tometchy/Didaske/releases/latest/download/Didaske-linux-aarch64-preview), [Windows x86‑64](https://github.com/tometchy/Didaske/releases/latest/download/Didaske-windows-x86_64-preview.exe) and [Windows ARM64](https://github.com/tometchy/Didaske/releases/latest/download/Didaske-windows-aarch64-preview.exe). Choose an older tag in [Releases](https://github.com/tometchy/Didaske/releases) to run that version.
+
+Open the successful run for the commit you want, then download its artifact from **Artifacts**. GitHub requires sign-in for these downloads. Development artifacts stay available for seven days.
+
+| Target | Build artifacts |
+| --- | --- |
+| Linux x86‑64 and ARM64, glibc | Bare executable, development AppImage and Flatpak from [Verify installed reader](https://github.com/tometchy/Didaske/actions/workflows/native.yml) |
+| Linux ARM64, musl | Bare executable from [Build postmarketOS ARM64 preview](https://github.com/tometchy/Didaske/actions/workflows/postmarketos.yml) |
+| Windows x86‑64 and ARM64 | Bare `.exe` for both architectures and a development NSIS installer for x86‑64 from [Verify installed reader](https://github.com/tometchy/Didaske/actions/workflows/native.yml) |
+| Android and iOS | Debug APK and AAB for Android ARM64, and an iPhone Simulator app, from [Verify mobile development packages](https://github.com/tometchy/Didaske/actions/workflows/mobile.yml) |
+| Web | Verified `didaske-www` site archive from [Build Didaske Pages](https://github.com/tometchy/Didaske/actions/workflows/pages.yml) |
+
+The bare files run without an installer. Linux requires GTK 3 and WebKitGTK 4.1 for the matching libc. Windows requires WebView2. Enable the Linux executable bit after extracting the Actions ZIP. The [release guide](docs/migration/releases.md#development-build-artifacts) documents the preview and publication paths.
+
 ## Run the Linux reader
 
 On the migration laptop, launch the locally built executable from this checkout:

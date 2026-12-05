@@ -4,6 +4,16 @@
 
 Work in tometchy/Didaske on a task branch based on remote master and hand off through a pull request. Check `git status --short --branch` and the latest commit first. Preserve the separate KazdyDzienZJezusem checkout and its running service. Build and test commands are in the [project README](../../README.md). The [roadmap](migration-roadmap.md) records acceptance and release gates. Record new results here before context compaction or an expected rate limit.
 
+## CI repair and development build coverage, 5 December 2026
+
+The owner authorized merging PR #4 after validation and configuring desktop signing after merge. The [failed reader job](https://github.com/tometchy/Didaske/actions/runs/47562379937/job/145806372160) reproduced a reload race on both viewports. It displayed the selected literary edition before IndexedDB finished saving the preference. The reader now awaits the transaction before showing the selected edition and checks that the navigation is still current. No baseline changes are needed for that fix.
+
+The PR also prepares downloadable test builds for Linux and Windows on x86-64 and ARM64, including a separate Alpine/musl ARM64 job for postmarketOS. Official AppImage, NSIS and Flathub paths stay available under their existing release gates. The protected desktop workflow attaches the optional bare files alongside the signed packages. The mobile jobs retain the Android APK and AAB and the tested iOS Simulator app. The Pages workflow stages the verified static archive on default-branch pushes and preserves the approved publication path. No Pages deployment or public package release has been requested yet.
+
+The normal `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` run passed both CodeceptJS scenarios and all 66 Playwright tests without baseline edits. The Python and Node tests, original corpus verifier and native frontend build passed. The full site build produced 501,600 files and 799,272,835 served bytes in 282.92 seconds of generation. The last local check, `python3 app/scripts/check-pages.py --tar`, verified every archive member, both databases and 466,878 sitemap pages. Actionlint checked the five changed workflows with only the documented `concurrency.queue` syntax excluded. The official Alpine ARM64 package index confirmed all listed dependencies and Rust 1.96.1.
+
+Next, push the validated PR updates, check the hosted jobs at the exact head, and merge the verified revision. The protected signing configuration still needs the owner's authenticated GitHub CLI session. Keep signing keys and the recovery backup outside the checkout. The domain, Pages deployment and public package publication remain separately gated.
+
 ## Standalone desktop updates and visual PR review, 5 December 2026
 
 Started `codex/standalone-updates` from verified remote master `0bbe3d4509af4b9800897d44ad4cc17e9dbf907f`. The owner requested inline screenshots in every applicable PR description, Windows NSIS and Linux ARM64/x86-64 AppImage with Tauri updates, and links to the latest packages at the top of the README. Flathub and the standalone channel have separate update paths. The desktop workflow uses successful verification of pushes to master and an owner-controlled release gate. The ARM64 AppImage uses the Ubuntu 24.04 glibc baseline and needs physical validation in a postmarketOS glibc environment.
