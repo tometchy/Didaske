@@ -26,7 +26,7 @@ Read `AGENTS.md`, `docs/migration/progress.md`, `docs/migration/migration-roadma
 
 The migration agent must assess the architecture implication now, even if the full Philo import is scheduled after other migration work. Record a concrete decision, owner-requested requirements, evidence, remaining tasks and blockers. Do not treat scalability as an optional future feature or silently close the migration without documenting the dependency and agreed resolution. A source acquisition or UI task can be split into independently testable PRs; an architectural incompatibility with corpus growth must be addressed as part of the migration design.
 
-- Work from the current Didaske default branch on an isolated `codex/...` branch in hosted environments. Follow the laptop workflow only on the actual laptop checkout. Do not merge or deploy without authorization.
+- Work from the current Didaske default branch on a `codex/...` branch and submit a pull request from any environment. Do not merge or deploy without authorization.
 - Preserve the original source checkout and production service, existing migration baselines, source integrity evidence and release gates. Do not modify DNS, Cloudflared, store/signing setup, publishing workflows or private Notes merely to add literature.
 - Do not overwrite concurrent migration edits. Integrate documentation references carefully; keep historical measurements as historical measurements, not claims about the expanded build.
 

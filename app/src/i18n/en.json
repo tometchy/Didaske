@@ -51,8 +51,6 @@
   "library": "Library",
   "study": "Study",
   "details": "Details",
-  "startReading": "Read John 1",
-  "homeTitle": "Bible and Literature",
   "layers": "Greek annotations",
   "glossPl": "Polish gloss",
   "glossEn": "English gloss",
@@ -239,5 +237,14 @@
   "searchScope": "Search in",
   "allSources": "Entire library",
   "showAllSearch": "Search the entire library",
-  "searchUnavailable": "This search scope is currently unavailable."
+  "searchUnavailable": "This search scope is currently unavailable.",
+  "searchBack": "Back to search suggestions",
+  "searchLoading": "Loading…",
+  "searchBook": "Bible book",
+  "searchGreekWord": "Greek word",
+  "searchPolishPhrase": "Polish phrase",
+  "searchEnglishPhrase": "English phrase",
+  "searchOperators": "Combine terms with AND, OR or NOT. Group with parentheses.",
+  "searchSyntax": "Check the search syntax. Use quotes for phrases and place AND, OR or NOT between terms.",
+  "searchEnterText": "Enter the word or phrase to search for."
 }

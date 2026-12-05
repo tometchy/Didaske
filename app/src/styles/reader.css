@@ -55,3 +55,32 @@ header{background:var(--primary);color:#fffaf0;border-bottom:4px solid #ac8050}.
 .testament + .testament{border-top:1px solid var(--rule);margin-top:1.75rem;padding-top:1.4rem}
 .testament .books{grid-template-columns:repeat(auto-fill,minmax(min(9.25rem,100%),1fr))}
 .testament .books a{height:100%;align-content:center}
+
+#reader > header { position:sticky; top:0; z-index:2; }
+html, body[data-edge] #app { scroll-padding-top:var(--reader-header-height, 0px); }
+.top { flex-wrap:wrap; }
+.header-search { flex:0 1 24rem; width:100%; min-width:0; margin-inline-start:auto; }
+.header-search input { width:100%; }
+.header-search button svg { display:block; }
+.search .search-input-row { position:relative; }
+.search-suggestions {
+  position:absolute; inset:calc(100% + .35rem) 0 auto; z-index:3; max-height:min(24rem, 52vh);
+  overflow:auto; padding:.45rem; color:var(--ink); background:var(--paper);
+  border:1px solid var(--rule); border-radius:.35rem; box-shadow:0 .4rem 1.2rem #17283e33;
+  font-size:.88rem;
+}
+.search-suggestions > button {
+  display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
+  column-gap:1rem; width:100%; padding-block:.35rem; text-align:start; border-color:transparent;
+}
+.search-suggestions > button code { color:var(--muted); }
+.search-suggestions small { display:block; margin:.45rem .7rem; }
+.search-suggestions button:focus-visible { outline-offset:-3px; }
+.search-suggestions p { margin:.4rem .7rem; }
+.search-operators { display:flex; flex-wrap:wrap; gap:.3rem; padding:0 .4rem .3rem; }
+@media(max-width:50rem) {
+  .header-search { flex-basis:100%; order:1; }
+  .top:has(.header-search) { gap:.6rem; padding-block-end:.35rem; }
+}
+body:is([data-edge="left"], [data-edge="right"]) .header-search { flex-basis:100%; order:1; }
+body:is([data-edge="top"], [data-edge="bottom"]) .search-suggestions { max-height:min(15rem, 26vh); }

@@ -1,3 +1,4 @@
+import { maxSearchLength } from "./search-query.js";
 import config from "./app-config.json" with { type: "json" };
 
 export const locales = ["pl", "en"];
@@ -50,7 +51,7 @@ export function parseRoute(url) {
     });
     if (matches) {
       if (kind === "search") {
-        route.q = searchParams.get("q")?.slice(0, 160) ?? "";
+        route.q = searchParams.get("q")?.slice(0, maxSearchLength) ?? "";
         route.scope = ["bible","literature"].includes(searchParams.get("scope")) ? searchParams.get("scope") : "all";
         if (route.scope === "bible" && searchParams.get("source")) route.source = searchParams.get("source");
         if (route.scope === "literature") {
@@ -80,6 +81,6 @@ export function localized(route, locale) {
 }
 
 export function editionPreferenceKey(route) {
-  if (route.kind === "catalog") return "bible";
+  if (route.kind === "home" || route.kind === "catalog") return "bible";
   if (route.kind === "work" || route.kind === "literaryWork") return localized(route, "en");
 }

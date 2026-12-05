@@ -5,7 +5,6 @@ for (const locale of ['en', 'pl']) {
   const preferred = locale === 'pl' ? 'UBG' : 'KJV';
   test('Bible groups books by testament and remembers its translation in ' + locale, async ({ page }) => {
     await page.goto(root + '/');
-    await page.locator('header a[href="' + root + '/Biblia/"]').click();
     const book = root + '/Biblia/' + preferred + '/J/';
     const chapter = book + '3/';
     const testaments = page.locator('.testament');
