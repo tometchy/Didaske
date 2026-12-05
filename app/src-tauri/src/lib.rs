@@ -1,4 +1,5 @@
 mod github;
+mod updates;
 use flate2::read::GzDecoder;
 use fs2::FileExt;
 use rusqlite::{params_from_iter, types::Value as SqlValue, Connection, OpenFlags};
@@ -245,14 +246,27 @@ pub fn self_test() -> Result<(), Failure> {
     Ok(())
 }
 
+pub fn standalone_self_test() -> Result<(), Failure> {
+    if updates::desktop_update_channel() {
+        return self_test();
+    }
+    Err("No standalone update channel for this package".into())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(all(feature = "standalone-updates", any(target_os = "linux", target_os = "windows")))]
+    let builder = updates::standalone::configure(builder);
+    builder
         .plugin(tauri_plugin_opener::init())
         .manage(github::GitHub::new())
         .manage(InstalledPaths::default())
         .invoke_handler(tauri::generate_handler![
             read_public,
+            updates::desktop_update_channel,
+            updates::check_desktop_update,
+            updates::install_desktop_update,
             github::github_status,
             github::github_start,
             github::github_poll,

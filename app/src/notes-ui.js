@@ -63,6 +63,12 @@ export function mountNotes(parent, locale) {
   panel.append(node("h2",t.title),content,status);
   (parent.querySelector(".page") ?? parent).append(panel);
   let session, binding, connected = false, pollGeneration = 0, editor;
+  let editedText, savedText, activeActions = 0;
+  const guard = event => {
+    if (activeActions || (editedText?.isConnected && editedText.value !== savedText)) event.preventDefault();
+    if (!activeActions && !panel.isConnected) window.removeEventListener("didaske:prepare-update", guard);
+  };
+  window.addEventListener("didaske:prepare-update", guard);
   const invoke = (cmd,args) => window.__TAURI__.core.invoke(cmd,args);
   const get = args => invoke("github_get_note", args);
   const put = args => invoke("github_put_note", args);
@@ -71,10 +77,11 @@ export function mountNotes(parent, locale) {
     const b = node("button",label);
     b.type = "button";
     b.addEventListener("click", async () => {
+      activeActions++;
       b.disabled = true;
       try { await action(); }
       catch (error) { status.textContent = t.failed + " " + String(error?.message ?? error) + " " + t.retry; }
-      finally { b.disabled = false; }
+      finally { activeActions--; b.disabled = false; }
     });
     container.append(b);
   }
@@ -88,6 +95,8 @@ export function mountNotes(parent, locale) {
     const text = node("textarea");
     text.rows = 12;
     text.value = row.markdown;
+    editedText = text;
+    savedText = text.value;
     label.append(text);
     editor.append(label);
     if (row.state === "conflict") {
@@ -100,13 +109,19 @@ export function mountNotes(parent, locale) {
       }
     }
     button(row.state === "conflict" ? t.resolve : t.save, async () => {
-      if (row.state === "conflict") {
-        const remote = Object.hasOwn(row,"remote") ? row.remote : {blobSha:row.baseSha,markdown:row.baseMarkdown};
-        await resolveNote(row,text.value,remote);
-      } else {
-        await saveNote({...row,markdown:text.value},row.revision);
+      text.readOnly = true;
+      try {
+        if (row.state === "conflict") {
+          const remote = Object.hasOwn(row,"remote") ? row.remote : {blobSha:row.baseSha,markdown:row.baseMarkdown};
+          await resolveNote(row,text.value,remote);
+        } else {
+          await saveNote({...row,markdown:text.value},row.revision);
+        }
+        if (editedText === text) savedText = text.value;
+        await show(); status.textContent = t.saved;
+      } finally {
+        text.readOnly = false;
       }
-      await show(); status.textContent = t.saved;
     },editor);
     button(t.exportText, () => download(text.value,row.path.split("/").pop(),"text/markdown;charset=utf-8"),editor);
     text.focus();

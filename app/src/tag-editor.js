@@ -377,6 +377,7 @@ export function mountTags(parent,route,read) {
   window.addEventListener("focus",refresh,{signal});
   window.addEventListener(sessionEvent,()=>{clear();dirty=false;recheck().catch(()=>{});},{signal});
   window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue="";}},{signal});
+  window.addEventListener("didaske:prepare-update",event=>{if(dirty || busy) event.preventDefault();},{signal});
   document.addEventListener("click",event=>{
     const a=event.target.closest("a[href]"); if (!dirty || !a || a.target || event.metaKey || event.ctrlKey || a.hasAttribute("download")) return;
     if (!changed()) {event.preventDefault();event.stopImmediatePropagation();}

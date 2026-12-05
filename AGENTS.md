@@ -13,6 +13,7 @@ Read `docs/migration/literature-expansion.md` as an owner-approved requirement b
 # Agent Guidelines
 
 - Publish all repository changes through a pull request and give the owner its direct URL. Preserve unrelated staged and unstaged work.
+- Embed every changed screenshot directly in the pull request description. Put the new capture beside the previous capture from the PR base when available, and identify the view, language and viewport. Include new and removed captures and label any unavailable side. Use GitHub attachments or image URLs pinned to the reviewed commits so the description renders the images without opening an artifact or leaving the PR. State when there are no visual changes.
 - Do not treat sudden changes in staged files or commits as an agent error. The user may stage or commit files while a session is still in progress.
 - Keep repository content in English, even when the conversation is in Polish.
 

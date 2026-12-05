@@ -30,9 +30,17 @@ url = "2"
 regex = "1"
 unicode-normalization = "0.1"
 
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
+tauri-plugin-updater = { version = "=2.14.1", optional = true, default-features = false, features = ["rustls-tls"] }
+minisign-verify = { version = "0.3", optional = true }
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+standalone-updates = ["dep:tauri-plugin-updater", "dep:minisign-verify"]
 
 [profile.release]
 strip = true

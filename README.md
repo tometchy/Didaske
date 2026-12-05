@@ -2,6 +2,19 @@
 
 Didaske is a Polish and English reader for the Bible and ancient literature, built with Tauri 2, JavaScript and SQLite. The installed app bundles its texts and reads offline. The same views generate directly addressable HTML for the public website.
 
+## Downloads
+
+| Package | Latest download | Updates |
+| --- | --- | --- |
+| Linux ARM64 | [AppImage](https://github.com/tometchy/Didaske/releases/latest/download/Didaske-linux-aarch64.AppImage) | In Didaske |
+| Linux x86‑64 | [AppImage](https://github.com/tometchy/Didaske/releases/latest/download/Didaske-linux-x86_64.AppImage) | In Didaske |
+| Windows x86‑64 | [NSIS installer (.exe)](https://github.com/tometchy/Didaske/releases/latest/download/Didaske-windows-x86_64-setup.exe) | In Didaske |
+| Linux Flatpak | Flathub publication pending | Flatpak |
+
+The download links become live with the first [signed desktop release](https://github.com/tometchy/Didaske/releases). For an AppImage, make the downloaded file executable and run it from a writable location. On ARM64 postmarketOS, the AppImage needs an ARM64 glibc environment. See the [postmarketOS test procedure](docs/migration/releases.md#testing-the-arm64-appimage-on-postmarketos).
+
+Open **Application** → **Check for updates** to check immediately. Didaske also checks when opened and periodically while running. An available version offers **Install and restart**.
+
 ## Run the Linux reader
 
 On the migration laptop, launch the locally built executable from this checkout:
