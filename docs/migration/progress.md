@@ -20,6 +20,12 @@ The release executable passed `--self-test` for 84,357 Bible verses, 41 named co
 
 Publish the validated branch through a pull request. The next available migration task is the fixture-only Bible registry in the [library design](pages-library-design.md). Start with `rg -n 'SOURCES|load_sources|translations' data/build/snapshot.py app/src/queries.json tests`. The migration release gates remain in force.
 
+### Windows checkout follow-up for search
+
+The Windows NSIS build for PR #2 failed in job 145636470771 because the checkout converted the pinned English Ignatius XML to CRLF. Updated the search branch from remote master `791ae9d` to incorporate the previously verified raw-source attributes from PR #3.
+
+Every raw file retained its original bytes in a fresh checkout with `git -c core.autocrlf=true checkout-index`. Both snapshots matched their previous digests and the independent core verifier passed. The last local command, `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh`, rebuilt the app and passed both CodeceptJS scenarios and all 62 Playwright tests. Follow the [PR #2 checks](https://github.com/tometchy/Didaske/pull/2/checks) for the Windows NSIS build and executable self-test on the updated revision.
+
 ## Bible book lists and remembered editions, 4 December 2026
 
 The implementation based on `c5a89e4` groups the selected Bible translation's books under the Old and New Testaments and opens chapter lists from the book links. Edition picker selections use the reader profile's existing preference store. Bible uses one translation preference and literature uses one per work, including the original Ignatius work addresses. Explicit edition and passage addresses keep their own editions.
@@ -29,6 +35,22 @@ The implementation based on `c5a89e4` groups the selected Bible translation's bo
 WebKit smoke confirmed that a Bible translation and the edition of Ignatius selected in the Polish reader were remembered in the English reader. The refreshed `./build/native/didaske --self-test` passed for 84,357 verses and 16,259 literary passages. Its SHA-256 is `3da9c3f33eb595f88d4342cb845ba4e14acd500b8679caa4eaabb3a6b512d409`. The independent core verifier matched the original corpus digest.
 
 `npm --prefix app run build:pages:tar` generated 501,599 files with 799,246,729 served bytes, leaving 753,271 bytes under the site budget. The last verification, `python3 app/scripts/check-pages.py --tar`, checked both databases, every archive member and 466,878 sitemap pages, including 13,460 Literature pages. Hosted staging and channel release gates remain pending. For the next migration task, start with `rg -n 'SOURCES|load_sources|translations' data/build/snapshot.py app/src/queries.json tests` and follow the fixture-only Bible registry step in the [library design](pages-library-design.md).
+
+## KDZJ icon in Didaske, 5 December 2026
+
+The icon change is on `codex/kdzj-app-icon`, based on remote master `1333964`. The browser favicon is the byte-identical KDZJ asset from `fbfd59d5042fcc7c00f99993d7d919172fa4dade`. Its SHA-256 is `224a06d98f74984084a8023d50132b3669f1d543cd0a05b5cff77d18196cfe86`. Windows retains the original 16, 32, 48 and 64 px frames and adds 24 and 128 px frames. The native PNG is the same 128 px image, resized from the original 64 px frame with Lanczos resampling.
+
+The fresh `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` run with the laptop browser cache passed two CodeceptJS scenarios and all 56 Playwright tests. The release executable built offline and passed `--self-test` for 84,357 verses and 16,259 literary passages. In an isolated X11 session the running window's `_NET_WM_ICON` matched all pixels of the new PNG. The favicon also matched the original in the web and native frontend builds.
+
+The full Pages build produced 501,600 files and 799,252,195 served bytes. `python3 app/scripts/check-pages.py --tar` verified every member and 466,878 sitemap pages. The last check, `tar -xOf build/pages.tar favicon.ico | cmp - app/public/favicon.ico`, confirmed the packaged favicon still matches the source. Publish the validated branch through a separate pull request. The migration release gates remain in force.
+
+### Windows checkout follow-up
+
+GitHub Actions job 145652875100 for PR #3 failed at the native build preparation step. Git autocrlf converted the pinned English Ignatius XML to CRLF during checkout. An isolated checkout with `git -c core.autocrlf=true checkout-index` reproduced the importer error. The LF file matches the pinned SHA-256 `49af667d09c49394a5db5c9a95fb6d7a262138b9800f2f3018842c28737a27cc`. The converted copy has SHA-256 `7e5d4783982352dd01628e0d6abdb821d3e546e617b496bd581af67d3e5b98cd`.
+
+Git attributes now preserve the committed bytes under `input-raw/`. Every raw file matched its original in a second isolated autocrlf checkout. Both snapshot builders produced their existing Linux digests from that checkout. The independent corpus verifier and its corruption tests passed there. The 20 Python tests and five Node reader test files also passed.
+
+The last local check, `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh`, rebuilt the app and passed both CodeceptJS scenarios and all 56 Playwright tests. Follow the [PR #3 checks](https://github.com/tometchy/Didaske/pull/3/checks) for the Windows NSIS build and executable self-test on the corrected revision.
 
 ## Chapter-first navigation and English Ignatius, 4 December 2026
 

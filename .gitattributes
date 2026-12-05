@@ -1,2 +1,4 @@
 *.verified.html text eol=lf working-tree-encoding=UTF-8
+# Corpus checksums cover the original bytes on every platform.
+input-raw/** -text
 tags/*.md -text
