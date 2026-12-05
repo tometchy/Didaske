@@ -1,0 +1,165 @@
+name: Release standalone desktop packages
+
+on:
+  workflow_run:
+    workflows: [Verify reader and corpus]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: >-
+      (vars.DIDASKE_BUILD_DESKTOP == 'true' || vars.DIDASKE_PUBLISH_DESKTOP == 'true') &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    environment: desktop-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux-x86_64
+            bundle: appimage
+          - runner: ubuntu-24.04-arm
+            platform: linux-aarch64
+            bundle: appimage
+          - runner: windows-2022
+            platform: windows-x86_64
+            bundle: nsis
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    env:
+      PYTHONUTF8: '1'
+      DIDASKE_VERSION: 0.1.${{ github.event.workflow_run.run_number }}
+      DIDASKE_UPDATER_PUBLIC_KEY: ${{ vars.DIDASKE_UPDATER_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: rustup default 1.100.0
+      - name: Install Linux packaging dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+        working-directory: app
+      - name: Build standalone installer
+        working-directory: app
+        shell: bash
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          CARGO_NET_OFFLINE: 'true'
+          DIDASKE_GITHUB_APP_ID: ${{ vars.DIDASKE_GITHUB_APP_ID }}
+          DIDASKE_GITHUB_CLIENT_ID: ${{ vars.DIDASKE_GITHUB_CLIENT_ID }}
+        run: |
+          python src-tauri/desktop-release.py config "$DIDASKE_VERSION" "$RUNNER_TEMP/desktop.json"
+          CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+          npm run tauri -- build --features standalone-updates --bundles ${{ matrix.bundle }} --config "$RUNNER_TEMP/desktop.json" -- --locked
+      - name: Test release code
+        run: cargo test --locked --manifest-path app/src-tauri/Cargo.toml --features standalone-updates --lib
+      - name: Sign release bundle
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: python app/src-tauri/desktop-release.py bundle "$DIDASKE_VERSION" release --platform ${{ matrix.platform }}
+      - name: Test packaged AppImage
+        if: runner.os == 'Linux'
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: ./release/Didaske-${{ matrix.platform }}.AppImage --self-test-standalone
+      - name: Install and test the packaged Windows reader
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP Didaske
+          $installer = Start-Process release/Didaske-windows-x86_64-setup.exe -ArgumentList "/S /D=$destination" -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw 'NSIS installation failed.' }
+          $app = Start-Process "$destination/didaske.exe" -ArgumentList '--self-test-standalone' -Wait -PassThru
+          if ($app.ExitCode -ne 0) { throw 'Packaged reader self-test failed.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: package
+    if: vars.DIDASKE_PUBLISH_DESKTOP == 'true'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: desktop-release-publication
+      queue: max
+    environment: desktop-release
+    permissions:
+      contents: write
+    env:
+      DIDASKE_VERSION: 0.1.${{ github.event.workflow_run.run_number }}
+      DIDASKE_UPDATER_PUBLIC_KEY: ${{ vars.DIDASKE_UPDATER_PUBLIC_KEY }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Sign the update catalog
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: python3 app/src-tauri/desktop-release.py catalog "$DIDASKE_VERSION" release
+      - name: Verify the catalog and package signatures against the embedded key
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends minisign
+          python3 app/src-tauri/desktop-release.py verify "$DIDASKE_VERSION" release
+      - name: Upload a complete release before marking it latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="v$DIDASKE_VERSION"
+          latest=$(gh release list --limit 100 --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
+          if [[ -n "$latest" && $(printf '%s\n' "$latest" "$tag" | sort -V | tail -1) == "$latest" ]]; then
+            echo "The same or a newer release is already available."
+            exit 0
+          fi
+          if draft=$(gh release view "$tag" --json isDraft,targetCommitish 2>/dev/null); then
+            jq -e --arg sha "$RELEASE_SHA" '.isDraft and .targetCommitish == $sha' <<< "$draft"
+            gh release upload "$tag" release/* --clobber
+          else
+            gh release create "$tag" release/* --draft --target "$RELEASE_SHA" --title "Didaske $DIDASKE_VERSION" --generate-notes
+          fi
+          release_id=$(gh release view "$tag" --json databaseId --jq '.databaseId')
+          gh api "repos/$GH_REPO/releases/$release_id/assets" \
+            --jq '.[] | [.name, .digest] | @tsv' | sort > "$RUNNER_TEMP/uploaded"
+          for asset in release/*; do
+            digest=$(sha256sum "$asset" | cut -d' ' -f1)
+            printf '%s\tsha256:%s\n' "${asset##*/}" "$digest"
+          done | sort | diff -u "$RUNNER_TEMP/uploaded" -
+          gh release edit "$tag" --draft=false --latest

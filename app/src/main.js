@@ -10,6 +10,7 @@ import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
 import { view } from "./views/reader.js";
 import { mountSearch } from "./search-ui.js";
+import { mountDesktopUpdater } from "./desktop-updater.js";
 
 const app = document.getElementById("app");
 const native = isNative();
@@ -172,7 +173,11 @@ function metadata(route, data) {
     const root=app.querySelector("[data-pdf]");
     void import("./pdf-reader.js").then(module=>module.mountPdf(root,route.locale)).catch(errorBox);
   }
-  if (native && route.kind==="application") mountNotes(app.querySelector("#main-content"),route.locale);
+  if (native) {
+    const application = route.kind === "application" ? app.querySelector("#main-content") : null;
+    if (application) mountNotes(application, route.locale);
+    mountDesktopUpdater(route.locale, application);
+  }
   document.documentElement.lang = route.locale;
   document.title = data.title + " · Didaske";
   function set(selector, tag, attrs) {
