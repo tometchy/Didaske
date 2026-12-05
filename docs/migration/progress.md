@@ -22,6 +22,14 @@ The fresh `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` run with
 
 The full Pages build produced 501,600 files and 799,252,195 served bytes. `python3 app/scripts/check-pages.py --tar` verified every member and 466,878 sitemap pages. The last check, `tar -xOf build/pages.tar favicon.ico | cmp - app/public/favicon.ico`, confirmed the packaged favicon still matches the source. Publish the validated branch through a separate pull request. The migration release gates remain in force.
 
+### Windows checkout follow-up
+
+GitHub Actions job 145652875100 for PR #3 failed at the native build preparation step. Git autocrlf converted the pinned English Ignatius XML to CRLF during checkout. An isolated checkout with `git -c core.autocrlf=true checkout-index` reproduced the importer error. The LF file matches the pinned SHA-256 `49af667d09c49394a5db5c9a95fb6d7a262138b9800f2f3018842c28737a27cc`. The converted copy has SHA-256 `7e5d4783982352dd01628e0d6abdb821d3e546e617b496bd581af67d3e5b98cd`.
+
+Git attributes now preserve the committed bytes under `input-raw/`. Every raw file matched its original in a second isolated autocrlf checkout. Both snapshot builders produced their existing Linux digests from that checkout. The independent corpus verifier and its corruption tests passed there. The 20 Python tests and five Node reader test files also passed.
+
+The last local check, `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh`, rebuilt the app and passed both CodeceptJS scenarios and all 56 Playwright tests. Follow the [PR #3 checks](https://github.com/tometchy/Didaske/pull/3/checks) for the Windows NSIS build and executable self-test on the corrected revision.
+
 ## Chapter-first navigation and English Ignatius, 4 December 2026
 
 Local changes on `311a30c` use a shared edition picker above Bible and literature contents and passages. Bible opens on chapters grouped by book with UBG as the Polish default and KJV as the English default. The seven [Ignatius translations by Kirsopp Lake](../../input-raw/ignatius/README.md) align to the Greek chapter addresses, including the salutations. Each edition retains its own section numbering. The original Greek links still serve the Greek study view.
