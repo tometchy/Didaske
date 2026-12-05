@@ -1,9 +1,9 @@
 name: Build Didaske Pages
 on:
+  pull_request:
+    paths: ['.github/workflows/pages.yml']
   push:
     branches: [master]
-    paths:
-      - 'tags/*.md'
   workflow_dispatch:
     inputs:
       publish:
@@ -23,8 +23,6 @@ jobs:
       publish: ${{ steps.release.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'push' && github.ref || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -49,25 +47,26 @@ jobs:
         id: release
         if: github.ref == 'refs/heads/master' && (inputs.publish || (github.event_name == 'push' && vars.DIDASKE_PUBLISH_TAGS == 'true'))
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            before=$(jq -er .before "$GITHUB_EVENT_PATH")
+            git fetch --no-tags --depth=1 origin "$before"
+            changed_tags=$(git diff --name-only "$before" HEAD -- 'tags/*.md')
+            [[ -n "$changed_tags" ]] || exit 0
+          fi
           git fetch --no-tags --depth=1 origin master
           echo "Built source commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]] || exit 0
-          fi
-          if git diff --quiet HEAD FETCH_HEAD -- tags; then
+          if [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
           else
             echo "A newer master revision supersedes this build."
           fi
       - name: Prepare verified Pages artifact
-        if: steps.release.outputs.publish == 'true'
         run: mv build/pages.tar "$RUNNER_TEMP/artifact.tar"
       - uses: actions/upload-artifact@v4
-        if: steps.release.outputs.publish == 'true'
         with:
-          name: github-pages
+          name: ${{ steps.release.outputs.publish == 'true' && 'github-pages' || 'didaske-www' }}
           path: ${{ runner.temp }}/artifact.tar
-          retention-days: 1
+          retention-days: 7
           if-no-files-found: error
   publish:
     if: needs.site.outputs.publish == 'true'

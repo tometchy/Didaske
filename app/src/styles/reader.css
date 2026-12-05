@@ -84,3 +84,17 @@ html, body[data-edge] #app { scroll-padding-top:var(--reader-header-height, 0px)
 }
 body:is([data-edge="left"], [data-edge="right"]) .header-search { flex-basis:100%; order:1; }
 body:is([data-edge="top"], [data-edge="bottom"]) .search-suggestions { max-height:min(15rem, 26vh); }
+#desktop-update-notice {
+  position: fixed;
+  z-index: 4;
+  inset: auto .75rem .75rem auto;
+  width: min(28rem, calc(100% - 1.5rem));
+  padding: .8rem 1rem;
+  color: var(--ink);
+  background: #fffdf7;
+  border: 1px solid var(--rule);
+  border-radius: .4rem;
+  box-shadow: 0 .4rem 1.2rem #17283e33;
+}
+#desktop-update-notice p { margin: 0 0 .6rem; }
+#desktop-update-notice button { margin: 0 .45rem .25rem 0; }

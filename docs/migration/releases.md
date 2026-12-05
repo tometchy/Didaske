@@ -1,6 +1,6 @@
 # Distribution, updates and repository identity
 
-Platform builds below are proposals. The packaging and distribution references were checked on 19 November 2026. The only native evidence in this checkout concerns the benchmark.
+The target matrix records the evidence required for each channel. Current implementation and device evidence are tracked in the [checkpoint](progress.md).
 
 ## Existing evidence and its limits
 
@@ -20,7 +20,7 @@ All build runners are GitHub-hosted. No owner laptop or phone compiles the produ
 | Linux Mint x86_64/glibc, required | Flatpak first; GNOME runtime with WebKitGTK; `ubuntu-24.04` + pinned Flatpak SDK | CodeceptJS WebDriver through `tauri-driver`/WebKitWebDriver under Xvfb; installed Flatpak sandbox smoke; actual Mint check | Flathub signing/distribution; updates by Flatpak | Runtime version, sandbox/portal and IDB update evidence |
 | X13s Ubuntu aarch64/glibc, required | Same Flatpak manifest, architecture-specific dependencies; `ubuntu-24.04-arm` | Same CodeceptJS driver where ARM WebKitWebDriver is available; actual X13s screenshots and touch/scale check | Flathub | ARM build does not establish hardware GPU or window behavior |
 | Pixel 3a XL postmarketOS/Alpine aarch64/musl host, required | Prefer aarch64 Flatpak with its glibc runtime; `ubuntu-24.04-arm` + Flatpak SDK | Hosted sandbox smoke; physical Phosh/Wayland/touch screenshots and durability test | Flathub; app never runs Tauri updater inside Flatpak | Real Pixel performance, portals, disk/RAM, profile sharing, device login and upgrade |
-| Mint/X13s standalone, secondary channel | AppImage x86_64/aarch64 glibc; native `ubuntu-22.04` / `ubuntu-22.04-arm` build for a declared compatible baseline | CodeceptJS native driver + installer/update OS harness; both arch packages actually launched | Tauri updater signatures; optional distribution signature for first download | ABI/WebKitGTK/FUSE compatibility and version 1→2 on supported distro |
+| Linux standalone, including early ARM64 testing | AppImage x86_64/aarch64 glibc; native `ubuntu-24.04` / `ubuntu-24.04-arm` builds | Packaged snapshot self-test; installed UI and update harness on supported targets | Tauri updater signatures and signed release catalog | ABI/WebKitGTK/FUSE compatibility and version 1→2 on Mint/X13s and in the Pixel glibc environment |
 | Pixel native musl, conditional fallback | Alpine AArch64 archive initially; signed Alpine `.apk` only if a maintained package is justified; `ubuntu-24.04-arm` + pinned Alpine image | Existing self-test retained; CodeceptJS driver feasibility and physical device test separately | Signed static archive manifest and explicit restart/rollback, described below | Activated only after measured Flatpak failure; no glibc AppImage offered as musl package |
 | Windows x86_64, required | WebView2, per-user NSIS EXE; `windows-2022`, Rust MSVC/C++ tools | CodeceptJS WebDriver through `tauri-driver` + matching Edge WebDriver; installed-app screenshots and upgrade harness | Tauri updater signature; Authenticode identity separately | Signing budget/identity, clean WebView2 install and multi-process IDB |
 | Windows ARM64, conditional | WebView2 ARM64, NSIS; `windows-11-arm`, MSVC ARM64 tools | Native ARM64 install/driver probe then CodeceptJS; do not replace with x64 emulation evidence | Separate ARM64 signed asset/manifest entry | Native driver and installer availability; promote to required only after probe |
@@ -51,11 +51,52 @@ Only after a demonstrated Flatpak blocker, propose the smallest musl updater: a 
 
 ## Desktop updates and recovery
 
+### GitHub release workflow
+
+The [desktop release workflow](../../.github/workflows/desktop-release.yml) uses the source revision of every successful **Verify reader and corpus** run for a push to `master`. It assigns version `0.1.<verification run number>`, builds both AppImages and the Windows x86-64 NSIS installer, signs the three packages, tests the packaged snapshots and publishes them with optional preview executables. The release includes bare Linux glibc and Windows executables for ARM64 and x86-64 as individual GitHub Release assets. They use the release's version and contain its snapshots. Each executable is tested before upload. The signed update catalog lists the three self-updating packages. Uploading and checking the draft's SHA-256 digests precedes marking it latest. Older runs cannot replace a newer release. The top of the README uses fixed asset names across releases.
+
+The workflow is off until the owner sets the repository variable `DIDASKE_PUBLISH_DESKTOP=true`. Before enabling it, complete M02–M03 distribution review and the desktop installation, signed upgrade and recovery gates. Configure the `desktop-release` Actions environment for `master`, with an owner-controlled offline backup of the Tauri signing key. Set its `DIDASKE_UPDATER_PUBLIC_KEY` variable and `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets. Use `npm --prefix app run tauri -- signer generate --write-keys <path-outside-checkout>` to create an owner-controlled key. Keep it separate from Authenticode credentials. Rerunning the successful verification for a `master` push can start the release workflow after activation. Review the current [checkpoint](progress.md) for missing evidence.
+
+After the distribution review, set only `DIDASKE_BUILD_DESKTOP=true` and rerun verification for a `master` push to prepare signed Actions artifacts for device and profile checks. Authorize GitHub Releases after reviewing that evidence.
+
+Standalone testing keeps the existing `com.didaske.Didaske.Dev` identifier and WebView origin so a subsequent install uses the existing profile. The release workflow leaves Notes sign-in disabled until both public identifiers, `DIDASKE_GITHUB_APP_ID` and `DIDASKE_GITHUB_CLIENT_ID`, are set in the release environment. Add them after the writable Notes gates pass. User authorization runs through Device Flow on the device. The updater is compiled into the standalone build only and checks that it is running from an actual AppImage or a packaged NSIS install. The reader checks on startup and at approximately 15-minute intervals while active. **Application** offers an immediate check. The signed catalog and package signatures bind each platform, version, URL, size and digest to the same release. A new version appears in the reader with **Install and restart** and **Later**. The reader defers installation while an editor has open changes or a save is in progress. Existing versions remain available in GitHub Releases for recovery.
+
+### Development build artifacts
+
+Each default-branch push prepares unsigned development AppImages, development Flatpaks and standalone executables for both Linux glibc architectures. The same workflow verifies the bare Windows ARM64 and x86-64 executables and prepares a development NSIS installer for x86-64. The bare Linux files use the host GTK 3 and WebKitGTK 4.1, and the Windows files use WebView2. Select a successful workflow run by commit to download its development build. These builds are updated by downloading another revision. Release downloads and the in-app updater use the separate protected workflow.
+
+The mobile workflow retains the Android ARM64 development APK and AAB, and installs and runs the iOS development app on an iPhone Simulator before retaining the simulator bundle. Device and store signing continue through the existing channel gates. The Pages workflow builds and verifies the full static archive after each default-branch push and retains `didaske-www`. When the domain and Pages are ready, the owner can dispatch a verified build with publication enabled. The existing opt-in tag publishing path still checks for a tag change and the current default revision.
+
+### Testing the ARM64 executable on postmarketOS
+
+The experimental [postmarketOS build](../../.github/workflows/postmarketos.yml) compiles and runs the snapshot self-test on an ARM64 Alpine 3.24 runner image. Download the successful run's `didaske-linux-aarch64-musl` artifact and extract it. It requires the device's GTK 3 and WebKitGTK 4.1 runtime libraries. On a matching postmarketOS system with those libraries installed, run the file directly.
+
+```sh
+chmod +x ./Didaske-linux-aarch64-musl-preview
+./Didaske-linux-aarch64-musl-preview
+```
+
+Phone launch, rendering and compatibility with other postmarketOS versions still need device checks. Download another build when you want to test a different revision.
+
+### Testing the ARM64 AppImage on postmarketOS
+
+The ARM64 AppImage targets Ubuntu 24.04's glibc baseline. On musl-based postmarketOS, test it from a persistent ARM64 Ubuntu 24.04 environment that can access the desktop session and your Downloads folder. If [Distrobox with Podman](https://distrobox.it/compatibility/) works on your device, create the environment once, then launch the AppImage you downloaded to `~/Downloads`.
+
+```sh
+distrobox create --name didaske --image docker.io/library/ubuntu:24.04
+chmod +x ~/Downloads/Didaske-linux-aarch64.AppImage
+distrobox enter didaske -- env APPIMAGE_EXTRACT_AND_RUN=1 "$HOME/Downloads/Didaske-linux-aarch64.AppImage"
+```
+
+The extract-and-run option avoids mounting the AppImage through FUSE. Use the same environment and writable file for two successive releases. Check touch, rendering, update installation and restart in that environment, then record the OS, device and versions in the checkpoint. Physical-device compatibility and update behavior remain to be verified.
+
+### Updater contract
+
 Use the official Tauri updater for standalone NSIS and AppImage only. It verifies signatures using a public key bundled with the application; build jobs create signatures using a protected private key. A static HTTPS JSON contains `version` and `platforms[target].url` / `.signature` (the signature text, not its URL). Tauri's default version comparison accepts newer versions, and Windows installation exits the running application. [Updater reference](https://v2.tauri.app/plugin/updater/).
 
 The native packaging step embeds the install channel and target in trusted build metadata. For standalone bundles, cross-check the detected NSIS/AppImage bundle type. For Flatpak, test the packaged channel and sandbox identity in the installed build. Register the updater capability only in the standalone build. Expose the resolved channel to the common Application view. A missing or inconsistent identity leaves manual instructions available and disables automatic installation. [Tauri bundle type API](https://v2.tauri.app/reference/javascript/api/namespaceapp/#getbundletype).
 
-On launch and when the app returns to the foreground, the standalone client checks in the background if the last successful check is at least 24 hours old. A “Check for updates” action checks immediately. Coordinate one check for all windows, respect offline/backoff and let readers dismiss a version until the next manual check or newer release. Show installed → available version, bytes, PL/EN release notes and “Install and restart” / “Later”. Report downloading, verifying, waiting for another window, installing and recovery. For store builds the same action opens the package manager/store. Before Play publication the APK row opens the signed download and hands installation to Android. The manual link always points to the matching platform/architecture and remains available when an automatic check fails.
+Release acceptance also covers coordinated checks across multiple windows, detailed progress and recovery, navigation to localized release notes, and working package-manager links for store builds. Before Play publication the APK row opens the signed download and hands installation to Android. The manual link always points to the matching platform and architecture and remains available when an automatic check fails.
 
 Our release policy:
 
@@ -72,6 +113,8 @@ Flatpak installation displays “Updates are managed by Flathub/Flatpak” and o
 ## Public-content update is a separate operation
 
 App SemVer, `publicSchemaVersion`, `publicContentVersion` and `minAppVersion` are distinct. A tag/source change can publish a new public snapshot without a new executable. A code change may require an executable and a compatible snapshot. No runtime `ALTER TABLE` or `schema_migrations` exists.
+
+The Didaske repository is authoritative for public texts. Each standalone build bundles freshly generated Bible and literature SQLite files from its verified commit. On restart it selects and verifies the files for the new build's content hashes, materializing whole files when needed. The old generation can remain on disk for recovery and processes still using it. The private GitHub `Notes` repository is authoritative for synchronized notes. Reconnecting after an upgrade loads the remote Markdown again. Pending unsynchronized edits remain in the existing WebView IndexedDB outbox and reconcile against GitHub after reconnection. Neither private content nor the outbox belongs in the corpus snapshots or release build.
 
 Download a content-addressed snapshot to staging, verify the trusted manifest, size, SHA-256, schema and quick-check, then activate an atomic pointer. Keep the last compatible snapshot until all readers release it. Never overwrite a SQLite file open in another process. On incompatible schema, continue the prior version and explain which app update is needed. Old browser JS keeps a compatible content generation rather than mixing a new DB with old SQL contracts. The stable IndexedDB Outbox is outside this replacement and survives all cache resets. See [data and synchronization](data-and-sync.md).
 

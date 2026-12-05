@@ -1,4 +1,17 @@
 {
+  "updates": {
+    "title": "Aktualizacje aplikacji",
+    "check": "Sprawdź dostępność aktualizacji",
+    "checking": "Sprawdzanie aktualizacji…",
+    "current": "Masz najnowszą wersję Didaske.",
+    "available": "Didaske {version} jest dostępne (zainstalowano {current}, {size}).",
+    "install": "Zainstaluj i uruchom ponownie",
+    "later": "Później",
+    "installing": "Pobieranie i weryfikowanie aktualizacji…",
+    "checkFailed": "Nie udało się sprawdzić aktualizacji. Spróbuj ponownie po połączeniu z internetem.",
+    "installFailed": "Nie udało się zainstalować aktualizacji. Spróbuj ponownie lub pobierz ją z GitHub Releases.",
+    "saveFirst": "Przed instalacją zapisz zmiany i poczekaj na zakończenie synchronizacji."
+  },
   "catalog": "Biblia",
   "home": "Start",
   "read": "Czytaj",

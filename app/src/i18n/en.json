@@ -1,4 +1,17 @@
 {
+  "updates": {
+    "title": "Desktop updates",
+    "check": "Check for updates",
+    "checking": "Checking for updates…",
+    "current": "Didaske is up to date.",
+    "available": "Didaske {version} is available ({current} installed, {size}).",
+    "install": "Install and restart",
+    "later": "Later",
+    "installing": "Downloading and verifying the update…",
+    "checkFailed": "The update check failed. Try again when online.",
+    "installFailed": "The update could not be installed. Try again or download it from GitHub Releases.",
+    "saveFirst": "Save your edits and let any sync finish before installing the update."
+  },
   "catalog": "Bible",
   "home": "Start",
   "read": "Read",
