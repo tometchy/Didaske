@@ -6,8 +6,8 @@ test('Three independent search tabs query the verified SQLite snapshot', async (
   for (const page of pages) await page.goto(baseURL+'/en/Search/');
   await Promise.all(pages.map(async (page,i) => {
     const term = phrases[i];
-    await page.locator('form.search input[name=q]').fill(term);
-    await page.locator('form.search input[name=q]').press('Enter');
+    await page.locator('main input[name=q]').fill(term);
+    await page.locator('main input[name=q]').press('Enter');
     await expect(page).toHaveURL(new RegExp('q=' + term), {timeout:55000});
     if (term === 'logos') return; // The query may legitimately have zero exact matches.
     await expect(page.locator('#main-content .hits a').first()).toBeVisible();

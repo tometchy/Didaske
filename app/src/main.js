@@ -9,6 +9,7 @@ import { greekChapter, patristicReadings } from "./greek.js";
 import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
 import { view } from "./views/reader.js";
+import { mountSearch } from "./search-ui.js";
 
 const app = document.getElementById("app");
 const native = isNative();
@@ -165,6 +166,7 @@ function tagTools(root,route,page) {
   }).catch(errorBox);
 }
 function metadata(route, data) {
+  mountSearch(app, route, read);
   tagTools(app.querySelector("#main-content"),route,true);
   if (route.kind==="literature") {
     const root=app.querySelector("[data-pdf]");

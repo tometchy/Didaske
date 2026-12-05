@@ -1,10 +1,11 @@
 import { catalog } from "../i18n/index.js";
 import { localized, pathFor } from "../routes.js";
+import { maxSearchLength, searchExpression, searchParts } from "../search-query.js";
 import { editionLanguage } from "./literature.js";
 import { esc, link, section } from "./html.js";
 
 export async function searchView(route, read) {
-  const {locale, q, author, work, edition} = route, scope = route.scope ?? "all";
+  const {locale, q = "", author, work, edition} = route, scope = route.scope ?? "all";
   const t = catalog[locale], to = (kind, properties = {}) => ({kind, locale, ...properties});
   const searchForm = {kind:"search", locale};
   const restricted = (scope === "literature" && author) || (scope === "bible" && route.source);
@@ -30,21 +31,38 @@ export async function searchView(route, read) {
       options.map(([value, name]) => `<option value="${value}"${scope === value ? " selected" : ""}>${esc(name)}</option>`).join("") + "</select>";
   }
   let body = `<form action="${pathFor(searchForm)}" class="search">${selector}<label for="q">${esc(t.searchLibrary)}</label>` +
-    `<div><input id="q" type="search" name="q" value="${esc(q)}" maxlength="160"><button>${t.search}</button></div></form>` +
+    `<div><input id="q" type="search" name="q" value="${esc(q)}" maxlength="${maxSearchLength}"><button>${t.search}</button></div></form>` +
     `<noscript><p>${t.searchDisabled}</p>${link(to("catalog"), t.catalog)} · ${link(to("literature"), t.literature)}</noscript>`;
-  if (q?.trim()) {
-    const normalized = q.trim().slice(0,160).toLowerCase().normalize("NFD").replace(/\p{Mn}/gu,"")
-      .replaceAll("ł","l").replaceAll("ς","σ").replaceAll('"','""');
-    const expression = '"' + normalized + '"';
+  const {filters, text} = searchParts(q);
+  const language = filters.lang?.toLowerCase() ?? null, book = filters.book ?? null;
+  const source = filters.translation ?? route.source ?? null;
+  const collection = filters.in?.toLowerCase();
+  const validCollection = !collection || ["bible", "literature"].includes(collection);
+  const matchesScope = scope === "all" || !collection || scope === collection;
+  const wantsBibleOnly = Boolean(source || book);
+  const bible = validCollection && matchesScope && scope !== "literature" && collection !== "literature" &&
+    (!route.source || route.source.toLowerCase() === source.toLowerCase());
+  const literature = validCollection && matchesScope && !wantsBibleOnly && scope !== "bible" && collection !== "bible";
+  const coreOnly = wantsBibleOnly || scope === "bible" || collection === "bible" || Boolean(language);
+  let expression;
+  try {
+    expression = searchExpression(text);
+    if (!validCollection) throw new SyntaxError();
+  } catch {
+    body += `<p role="status">${esc(t.searchSyntax)}</p>`;
+  }
+  if (expression === "" && q.trim()) body += `<p role="status">${esc(t.searchEnterText)}</p>`;
+  if (expression) {
     const [coreResult, literaryResult] = await Promise.allSettled([
-      scope === "literature" ? [] : route.source ? read("bibleEditionSearch", [expression, route.source]) :
-        read(scope === "bible" ? "bibleSearch" : "search", [expression]),
-      scope === "bible" ? [] : read("literatureSearch", [expression, author ?? null, work ?? null, edition ?? null])
+      !bible ? [] : coreOnly ? read("filteredBibleSearch", [expression, source, book, language]) :
+        read("search", [expression]),
+      !literature ? [] : language ? read("filteredLiteratureSearch", [expression, author ?? null, work ?? null, edition ?? null, language]) :
+        read("literatureSearch", [expression, author ?? null, work ?? null, edition ?? null])
     ]);
     const core = coreResult.status === "fulfilled" ? coreResult.value : [];
     const literary = literaryResult.status === "fulfilled" ? literaryResult.value : [];
     const unavailable = [];
-    if (coreResult.status === "rejected") unavailable.push(scope === "bible" ? t.catalog : t.catalog + " · " + t.dictionary);
+    if (coreResult.status === "rejected") unavailable.push(coreOnly ? t.catalog : t.catalog + " · " + t.dictionary);
     if (literaryResult.status === "rejected") unavailable.push(t.literature);
     if (unavailable.length) body += `<p role="status">${esc(unavailable.join(" · "))} — ${esc(t.searchUnavailable)}</p>`;
     const result = (anchor, text, language) =>
@@ -65,7 +83,7 @@ export async function searchView(route, read) {
       return result(anchor, hit.text, hit.language);
     });
     const list = items => '<ol class="hits">' + items.join("") + '</ol>';
-    if (coreItems.length) body += scope === "all" ? section(t.catalog + " · " + t.dictionary, list(coreItems)) : list(coreItems);
+    if (coreItems.length) body += scope === "all" ? section(coreOnly ? t.catalog : t.catalog + " · " + t.dictionary, list(coreItems)) : list(coreItems);
     if (litItems.length) body += scope === "all" ? section(t.literature, list(litItems)) : list(litItems);
     if (!coreItems.length && !litItems.length && !unavailable.length) body += `<p role="status">${t.noHits}</p>`;
   }

@@ -18,7 +18,7 @@ To start a fresh session with Sol xhigh, the owner can use this prompt:
    ps -eo pid,etime,comm | rg 'python|node|cargo|WebKit|chrom'
    ```
 
-2. Compare the checkpoint's tested revision with the checkout. Inspect intervening changes in the files relevant to the task. On the laptop, integrate incoming commits on `master` and preserve other people's staged and unstaged work. In a hosted checkout, use the branch and PR workflow in AGENTS.md.
+2. Compare the checkpoint's tested revision with the checkout. Inspect intervening changes in the files relevant to the task. Use the branch and pull request workflow in AGENTS.md in every checkout. Preserve other people's staged and unstaged work.
 3. If the owner asks for a particular feature or fix, follow that request. For a general request to continue, take the first unfinished task in the checkpoint whose inputs are available. The [growth inventory](corpus-growth-inventory.md) and [Pages and library design](pages-library-design.md) describe the long-term plan. The current Philo corpus, editions and gaps are documented in the [source inventory](../../input-raw/philo/README.md).
 
 ## Expansion work after the inventory
@@ -54,7 +54,7 @@ PLAYWRIGHT_BROWSERS_PATH="$(realpath ../KazdyDzienZJezusem/artifacts/playwright)
   env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh
 ```
 
-For static output, build the full archive with `npm --prefix app run build:pages:tar`, then run `python3 app/scripts/check-pages.py --tar`. For installed-reader changes, build and test the current binary using the [native reader checks](../../app/src-tauri/README.md#build-and-check). Keep generated outputs under their ignored build paths. Use the laptop Git or hosted PR handoff in AGENTS.md after the applicable checks pass.
+For static output, build the full archive with `npm --prefix app run build:pages:tar`, then run `python3 app/scripts/check-pages.py --tar`. For installed-reader changes, build and test the current binary using the [native reader checks](../../app/src-tauri/README.md#build-and-check). Keep generated outputs under their ignored build paths. Open and verify the pull request as described in AGENTS.md after the applicable checks pass.
 
 At each milestone and before interruption, update [progress.md](progress.md) with the following information. Keep historical results attributed to their revision.
 

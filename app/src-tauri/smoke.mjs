@@ -67,10 +67,7 @@ async function checkLiterature(origin, locale) {
   const bible = home + 'Biblia/';
   const menuSelector = 'header nav a[href="' + catalog + '"]';
   await request('/session/' + session + '/url', {url: origin + home});
-  const bibleMenu = 'header nav a[href="' + bible + '"]';
-  await waitForReader([home], bibleMenu);
-  await execute('document.querySelector(arguments[0]).click()', [bibleMenu]);
-  const books = locale === 'pl' ? bible : bible + 'TNP/';
+  const books = locale === 'pl' ? home : bible + 'TNP/';
   const book = bible + (locale === 'pl' ? 'UBG' : 'TNP') + '/J/';
   const john = book + '3/';
   await follow(books, book);
@@ -83,7 +80,7 @@ async function checkLiterature(origin, locale) {
   }
   await waitForReader([tnp], '#v16 a[data-detail][href*="notes"]');
   await request('/session/' + session + '/url', {url: origin + home});
-  await waitForReader([home], menuSelector);
+  await waitForReader([bible + 'TNP/'], menuSelector);
   const menuLabel = await execute('return document.querySelector(arguments[0]).textContent.trim()', [menuSelector]);
   assert.equal(menuLabel, locale === 'pl' ? 'Literatura' : 'Literature');
   await execute('document.querySelector(arguments[0]).click()', [menuSelector]);
@@ -133,7 +130,7 @@ try {
   ({sessionId: session} = await request('/session', {capabilities:{alwaysMatch:{
     'webkitgtk:browserOptions':{binary}
   }}}));
-  await waitForReader(['/pl/', '/en/'], '#main-content a[href$="/Teksty/"]');
+  await waitForReader(['/pl/', '/en/'], '.testament .books a');
   assert.equal(await execute("return typeof window.__TAURI__?.core.invoke"), 'function');
   await request('/session/' + session + '/timeouts', { script:120000 });
   const auth = await request('/session/' + session + '/execute/async', {
@@ -157,8 +154,20 @@ try {
     const screenshot = await request('/session/' + session + '/screenshot', undefined, 'GET');
     await writeFile(join(output, locale + '-footnote.png'), Buffer.from(screenshot, 'base64'));
     await checkLiterature(origin, locale);
+    const showSuggestions = await execute(`
+      const input = document.querySelector('header input[name=q]');
+      input.focus();
+      return !input.parentElement.querySelector('.search-suggestions').hidden;
+    `);
+    assert.equal(showSuggestions, true);
+    await execute(`
+      const form = document.querySelector('header form.search');
+      form.elements.q.value = 'translation:TR book:J lang:grc λόγος AND θεός';
+      form.requestSubmit();
+    `);
+    await waitForReader(['/' + locale + '/Search/'], '.hits a[href*="/Biblia/TR/J/"]');
   }
-  console.log('Verified offline Bible chapter and footnote, Ignatius and Philo navigation and original/translated passages in PL and EN.');
+  console.log('Verified offline Bible startup, chapter and footnote, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
 } finally {
   if (session) await request('/session/' + session, undefined, 'DELETE').catch(() => {});
   driver.kill();

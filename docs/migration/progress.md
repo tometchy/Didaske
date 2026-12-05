@@ -2,7 +2,29 @@
 
 ## Start here after an interruption
 
-Work in tometchy/Didaske on master. Check `git status --short --branch` and the latest commit first. Preserve the separate KazdyDzienZJezusem checkout and its running service. Build and test commands are in the [project README](../../README.md). The [roadmap](migration-roadmap.md) records acceptance and release gates. Record new results here before context compaction or an expected rate limit.
+Work in tometchy/Didaske on a task branch based on remote master and hand off through a pull request. Check `git status --short --branch` and the latest commit first. Preserve the separate KazdyDzienZJezusem checkout and its running service. Build and test commands are in the [project README](../../README.md). The [roadmap](migration-roadmap.md) records acceptance and release gates. Record new results here before context compaction or an expected rate limit.
+
+## Global search and Bible startup, 5 December 2026
+
+Started from `13339640e3247313d6405c144bcadd7934be2b33`, verified as remote master by the GitHub API and `git fetch origin`. The current branch is `codex/global-search`. The owner requested a permanent search field, selectable filters and Boolean queries, Bible at startup and a pull request for all changes.
+
+The shared reader opens the Bible catalog and mounts a sticky search field with suggestions. Translation and book options come from SQLite. The search compiler supports language and scope filters, phrases, AND, OR, NOT and parentheses through both read-only SQLite adapters.
+
+`python3 -m unittest discover -s tests` passed 20 tests. `python3 tests/data/check-content-integrity.py` and `node --test tests/data/integrity.test.mjs` passed with the original snapshot digest. `npm --prefix app test` passed five reader test files and `npm --prefix app run build:native` compiled the native-target frontend. The cached toolchain in `/tmp/didaske-native-tools` built the release executable with `cargo build --offline --locked --release --manifest-path app/src-tauri/Cargo.toml`. The reviewed Polish and English desktop and phone baselines capture the search field and suggestions.
+
+The first visual run verified both CodeceptJS scenarios and exposed a focus issue in the picker. The correction ran in the reviewed capture build. The search test now waits for the selected passage URL before using Back. The full archive build generated 501,599 files with 799,262,881 served bytes. The last successful command, `python3 app/scripts/check-pages.py --tar`, verified both databases, every archive member and 466,878 sitemap pages.
+
+The required normal `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` run with the laptop browser cache passed two CodeceptJS scenarios and all 62 Playwright tests. It rebuilt the current checkout and compared the reviewed baselines without updating them.
+
+The release executable passed `--self-test` for 84,357 Bible verses, 41 named core queries, 16,259 literary passages and eight named literary queries. Its SHA-256 is `8f9eaf5a356efc6914274a849b26f5d9a02c5f637ab719d57c5365499c13e0cf`. The last successful check was `xvfb-run -a dbus-run-session -- node app/src-tauri/smoke.mjs /tmp/didaske-native-tools/target/release/didaske build/ui-review/global-search-native` with the cached WebKitWebDriver. It verified that the application opens in Bible and ran a scoped Greek search in both interface languages.
+
+Publish the validated branch through a pull request. The next available migration task is the fixture-only Bible registry in the [library design](pages-library-design.md). Start with `rg -n 'SOURCES|load_sources|translations' data/build/snapshot.py app/src/queries.json tests`. The migration release gates remain in force.
+
+### Windows checkout follow-up for search
+
+The Windows NSIS build for PR #2 failed in job 145636470771 because the checkout converted the pinned English Ignatius XML to CRLF. Updated the search branch from remote master `791ae9d` to incorporate the previously verified raw-source attributes from PR #3.
+
+Every raw file retained its original bytes in a fresh checkout with `git -c core.autocrlf=true checkout-index`. Both snapshots matched their previous digests and the independent core verifier passed. The last local command, `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh`, rebuilt the app and passed both CodeceptJS scenarios and all 62 Playwright tests. Follow the [PR #2 checks](https://github.com/tometchy/Didaske/pull/2/checks) for the Windows NSIS build and executable self-test on the updated revision.
 
 ## Bible book lists and remembered editions, 4 December 2026
 

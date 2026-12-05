@@ -55,6 +55,8 @@ for(const [locale,t] of Object.entries(locales)) {
     await editor.getByRole('button',{name:t.stageAdd}).click();
     await expect(editor.getByRole('status')).toHaveText(t.saved);
     await expect(editor.getByLabel(t.markdown)).toHaveValue(sample.replace('  - Mt1,18-25\n','  - Mt1,18-25\n  - J3,16\n'));
+    // Keep the sticky header out of the editor-only captures.
+    await page.addStyleTag({content:'#reader > header { position: static; } html { scroll-padding-top:0; }'});
     await expect(editor).toHaveScreenshot('tag-editor-'+locale+'-pending.png');
     await page.evaluate(()=>{window.tagFixture.allow=false;});
     await editor.getByRole('button',{name:t.send}).click();

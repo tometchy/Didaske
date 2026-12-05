@@ -51,8 +51,6 @@
   "library": "Biblioteka",
   "study": "Studium",
   "details": "Szczegóły",
-  "startReading": "Czytaj Jana 1",
-  "homeTitle": "Biblia i literatura",
   "layers": "Adnotacje greckie",
   "glossPl": "Znaczenie polskie",
   "glossEn": "Znaczenie angielskie",
@@ -241,5 +239,14 @@
   "searchScope": "Zakres wyszukiwania",
   "allSources": "Cała biblioteka",
   "showAllSearch": "Szukaj w całej bibliotece",
-  "searchUnavailable": "Ten zakres wyszukiwania jest teraz niedostępny."
+  "searchUnavailable": "Ten zakres wyszukiwania jest teraz niedostępny.",
+  "searchBack": "Wróć do podpowiedzi",
+  "searchLoading": "Wczytywanie…",
+  "searchBook": "Księga biblijna",
+  "searchGreekWord": "Greckie słowo",
+  "searchPolishPhrase": "Polska fraza",
+  "searchEnglishPhrase": "Angielska fraza",
+  "searchOperators": "Łącz wyrażenia przez AND, OR lub NOT. Grupuj je nawiasami.",
+  "searchSyntax": "Sprawdź składnię zapytania. Frazy ujmij w cudzysłów, a między wyrażeniami wpisz AND, OR lub NOT.",
+  "searchEnterText": "Wpisz słowo lub frazę, której szukasz."
 }

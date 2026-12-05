@@ -98,11 +98,7 @@ export async function view(route, read, layers = {}) {
   if (group!==kind && kind !== "home") crumbs.push(a(group,t[group]));
   const model = (title,body,description) => ({title,body,group,crumbs,description});
   const missing = () => ({...model(t.unavailable,a("catalog",t.catalog)),missing:true});
-  if (kind === "home") {
-    return model(t.homeTitle, a("chapter",t.startReading,{source:"TNP",book:"J",chapter:1},{className:"read-link"}) +
-      section(t.library,grid(["catalog","literature","dictionary","tags"].map(k=>a(k,t[k])))));
-  }
-  if (kind === "catalog" || kind === "translation") {
+  if (["home", "catalog", "translation"].includes(kind)) {
     const sources = await read("translations");
     const preferred = locale === "pl" ? "UBG" : "KJV";
     const selected = source ?? (sources.find(row => row.source_id === preferred) ?? sources[0])?.source_id;
