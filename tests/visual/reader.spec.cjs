@@ -1,5 +1,9 @@
 const { test, expect } = require('../../app/node_modules/@playwright/test');
 
+const { browserReader } = require('../drivers/browser.cjs');
+const { checkSourceNotes } = require('../dsl/reader.cjs');
+const examples = require('../fixtures/tnp-notes.cjs');
+
 for (const locale of ['pl','en']) {
   test(`TNP note and dock in ${locale}`, async ({ page }) => {
     await page.goto('/' + locale + '/Biblia/TNP/J/3/');
@@ -42,17 +46,10 @@ for (const locale of ['pl','en']) {
       const verse = page.locator('#v38');
       await expect(verse.locator('strong').first()).toBeVisible();
       expect((await verse.locator('strong').allTextContents()).join('')).toEqual('Czego szukacie?');
-      await page.goto('/' + locale + '/Biblia/TNP/J/3/');
-      const markers = page.locator('#v16 sup a');
-      const links = await markers.evaluateAll(items => items.map(a => a.href));
-      expect(links[0]).not.toEqual(links[1]);
-      const bodies = [];
-      for (const href of links) {
-        expect((await page.goto(href)).status()).toBe(200);
-        bodies.push(await page.locator('blockquote').innerText());
+      const reader = browserReader(page, baseURL, { staticPages: true });
+      for (const { passage, notes } of examples) {
+        await checkSourceNotes(reader, { ...passage, locale }, notes);
       }
-      expect(bodies[0]).not.toEqual(bodies[1]);
-      expect(bodies.every(body => body.trim())).toBeTruthy();
     } finally { await ctx.close(); }
   });
 }

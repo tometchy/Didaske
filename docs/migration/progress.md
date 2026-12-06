@@ -4,6 +4,14 @@
 
 Work in tometchy/Didaske on a task branch based on remote master and hand off through a pull request. Check `git status --short --branch` and the latest commit first. Preserve the separate KazdyDzienZJezusem checkout and its running service. Build and test commands are in the [project README](../../README.md). The [roadmap](migration-roadmap.md) records acceptance and release gates. Record new results here before context compaction or an expected rate limit.
 
+## Reader acceptance tests and architecture, 6 December 2026
+
+Started `codex/atdd-reader-architecture` at remote master `7bbac43`. Reviewed the current reader specifications, browser and installed-reader checks against CD.Training's upstream ATDD review command at `83e4dacca48555ab32b28542e2cfc913dc1df133` and its authenticated lessons on specifications, drivers, isolation and intermittency. Project configuration points to the upstream commands. The browser acceptance examples now use the printed notes in John 3:16 and 1:42. The multi-tab search test checks the result in its empty tab as well as both populated tabs.
+
+The [README architecture overview](../../README.md#architecture) traces the source editions through both reading channels and the separate native editing path. A fresh Codex client discovered the repository skill and retrieved course lessons from the registered server. The Claude Code settings matched the marketplace schema and upstream plugin ID. Claude Code itself was unavailable on the laptop.
+
+`python3 -m unittest discover -s tests` passed 20 tests and `npm --prefix app test` passed five reader test files. The independent corpus verifier passed in 18.75 seconds with the original snapshot digest, and `node --test tests/data/integrity.test.mjs` passed its source and corruption checks. A local server that swapped the two John 3:16 note bodies made the new assertion fail in both languages. The normal `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` rebuilt the checkout and passed four CodeceptJS scenarios and all 66 Playwright cases with the existing baselines. Both viewports exercised the no-JavaScript note examples. The next step is PR review on `master`. To inspect the implementation, run `git diff origin/master...codex/atdd-reader-architecture -- tests`. The next corpus task remains the fixture-only Bible registry in the [continuation guide](continue.md).
+
 ## CI repair and development build coverage, 5 December 2026
 
 The owner authorized merging PR #4 after validation and configuring desktop signing after merge. The [failed reader job](https://github.com/tometchy/Didaske/actions/runs/47562379937/job/145806372160) reproduced a reload race on both viewports. It displayed the selected literary edition before IndexedDB finished saving the preference. The reader now awaits the transaction before showing the selected edition and checks that the navigation is still current. No baseline changes are needed for that fix.

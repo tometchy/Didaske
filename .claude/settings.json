@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "cd-training": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/cd-training-courses/claude-skills.git"
+      },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "msec@cd-training": true
+  }
+}

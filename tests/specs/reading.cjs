@@ -1,7 +1,11 @@
-Feature('Read the TNP edition');
+const examples = require('../fixtures/tnp-notes.cjs');
+
+Feature('Read the printed notes in the TNP edition');
+
 for (const locale of ['en', 'pl']) {
-  Scenario(`John 3:16 retains its two source notes in the ${locale} interface`, ({ reader }) => {
-    reader.openJohnThreeInTnp(locale);
-    reader.seeSourceNotesForVerseSixteen();
-  });
+  for (const { description, passage, notes } of examples) {
+    Scenario(`${description} (${locale})`, ({ reader }) => {
+      reader.checkSourceNotes({ ...passage, locale }, notes);
+    });
+  }
 }
