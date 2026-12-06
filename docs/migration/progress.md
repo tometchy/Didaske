@@ -4,6 +4,20 @@
 
 Work in tometchy/Didaske on a task branch based on remote master and hand off through a pull request. Check `git status --short --branch` and the latest commit first. Preserve the separate KazdyDzienZJezusem checkout and its running service. Build and test commands are in the [project README](../../README.md). The [roadmap](migration-roadmap.md) records acceptance and release gates. Record new results here before context compaction or an expected rate limit.
 
+## Automatic standalone desktop releases, 6 December 2026
+
+Fetched `origin/master` at `18382f8` and started `codex/desktop-release-per-merge` in `/tmp/didaske-desktop-release`. The owner requested an updateable release after each merge. The current workflow already builds signed NSIS and AppImage packages after successful push verification when enabled. Its publisher currently discards older versions that finish after a newer version. The GitHub release list returned no published releases. The existing rights, signing and installed upgrade gates still apply.
+
+The release workflow now publishes out-of-order versions and leaves an already published version intact on retry. Only a higher version advances the update feed. GitHub reports a successful verify run for `18382f8` and a skipped release run. The local dependency lockfile matches the main checkout and its installed modules are available to the worktree.
+
+`env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` rebuilt SQLite and Vite with the installed Chromium cache. Four CodeceptJS scenarios and all 72 Playwright cases passed with the existing baselines. The log is `/tmp/didaske-desktop-release-visual.log`.
+
+The workflow's publication step passed eight simulated GitHub CLI cases in `/tmp/didaske-desktop-release-publication.log`, including first publication, ordered and out-of-order versions, draft recovery, idempotency, conflicting revisions and verification failures. `python3 -m unittest discover -s tests` passed 20 tests and `npm --prefix app test` passed five reader test files. Actionlint 1.7.12 passed with its documented `concurrency.queue` syntax exception. The protected GitHub environment allows `master` and contains the expected signing setting names. Both repository release flags are unset.
+
+A disposable Tauri key verified the signed catalog and all three platform signatures. Verification rejected an altered ARM64 AppImage fixture. The first fixture used a key path where the signer expects the key contents in the environment. The retry used the contents and passed. The last validation ran `python3 tests/data/check-content-integrity.py` in 18.95 seconds with the original snapshot digest, then passed `node --test tests/data/integrity.test.mjs` including the deliberate corruption checks. See `/tmp/didaske-desktop-release-data.log`. The second fetch confirmed `origin/master` at `18382f8`.
+
+Publish the validated task branch and use `gh pr view codex/desktop-release-per-merge --repo tometchy/Didaske` to verify the handoff. Public activation remains gated by distribution review and installed upgrade/recovery evidence. No live release was published.
+
 ## Split reading panels, 6 December 2026
 
 Started `codex/reader-panes` at `e4fd9ca` (remote master). The task adds touch-operable row and column placement to the shared reader and documents the local Linux x86-64 executable build. The main passage keeps its canonical address. Additional panels reuse the route views and each has a scroll position and a local Back action. A single study panel uses the existing modal details. The layout belongs to the current tab.

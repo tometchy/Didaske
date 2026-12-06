@@ -170,19 +170,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends minisign
           python3 app/src-tauri/desktop-release.py verify "$DIDASKE_VERSION" release
-      - name: Upload a complete release before marking it latest
+      - name: Publish the verified release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           tag="v$DIDASKE_VERSION"
-          latest=$(gh release list --limit 100 --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
-          if [[ -n "$latest" && $(printf '%s\n' "$latest" "$tag" | sort -V | tail -1) == "$latest" ]]; then
-            echo "The same or a newer release is already available."
-            exit 0
-          fi
-          if draft=$(gh release view "$tag" --json isDraft,targetCommitish 2>/dev/null); then
-            jq -e --arg sha "$RELEASE_SHA" '.isDraft and .targetCommitish == $sha' <<< "$draft"
+          if release=$(gh release view "$tag" --json isDraft,targetCommitish 2>/dev/null); then
+            jq -e --arg sha "$RELEASE_SHA" '.targetCommitish == $sha' <<< "$release" >/dev/null
+            if jq -e '.isDraft == false' <<< "$release" >/dev/null; then
+              echo "$tag has already been published for $RELEASE_SHA."
+              exit 0
+            fi
             gh release upload "$tag" release/* --clobber
           else
             gh release create "$tag" release/* --draft --target "$RELEASE_SHA" --title "Didaske $DIDASKE_VERSION" --generate-notes
@@ -194,4 +194,15 @@ jobs:
             digest=$(sha256sum "$asset" | cut -d' ' -f1)
             printf '%s\tsha256:%s\n' "${asset##*/}" "$digest"
           done | sort | diff -u "$RUNNER_TEMP/uploaded" -
-          gh release edit "$tag" --draft=false --latest
+          # Builds can finish out of order. Publish every verified version and
+          # advance the updater only when this version is higher.
+          mark_latest=true
+          stable_count=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq 'length')
+          if [[ "$stable_count" != 0 ]]; then
+            latest=$(gh release view --json tagName --jq '.tagName')
+            highest=$(printf '%s\n' "$tag" "$latest" | sort -V | tail -1)
+            if [[ "$highest" != "$tag" ]]; then
+              mark_latest=false
+            fi
+          fi
+          gh release edit "$tag" --draft=false --latest="$mark_latest"
