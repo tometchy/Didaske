@@ -98,3 +98,88 @@ body:is([data-edge="top"], [data-edge="bottom"]) .search-suggestions { max-heigh
 }
 #desktop-update-notice p { margin: 0 0 .6rem; }
 #desktop-update-notice button { margin: 0 .45rem .25rem 0; }
+
+.panel-menu-button {
+  min-height: 2rem;
+  padding: .2rem .5rem;
+  background: transparent;
+  color: inherit;
+  border-color: var(--rule);
+}
+.tools .panel-menu-button { border-color: #8895a2; }
+.tools .panel-menu-button:hover { background: #46596f; }
+.panel-menu form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .6rem;
+  padding-block: .8rem;
+  border-top: 1px solid var(--rule);
+}
+.panel-menu form label { display: grid; min-width: 0; gap: .25rem; }
+.panel-menu select { max-width: 100%; }
+.panel-menu button:disabled { opacity: .6; cursor: default; }
+.panel-menu button, .panel-menu select { min-height: 2.75rem; }
+.panel-menu .actions button { min-height: 2.75rem; }
+.panel-menu .actions { margin-bottom: 0; }
+
+.reading-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: auto;
+  background: var(--rule);
+  gap: 1px;
+}
+.reading-row {
+  display: flex;
+  flex: 1 0 16rem;
+  min-height: 0;
+  overflow: auto hidden;
+  gap: 1px;
+}
+.reading-row > [data-pane] {
+  flex: 1 0 17rem;
+  min-width: 0;
+  background: var(--paper);
+}
+.reading-row > #app {
+  overflow: auto;
+  scroll-padding-top: var(--reader-header-height, 0px);
+  overscroll-behavior-y: contain;
+}
+.reading-layout #reader .top,
+.reading-layout #reader nav { padding: .3rem .65rem; gap: .2rem .65rem; }
+.reading-layout #reader .brand { font-size: 1.65rem; }
+.reading-layout .page { padding: .85rem clamp(.8rem, 2vw, 2rem) 2rem; }
+.reading-layout .page h1 { font-size: clamp(1.7rem, 3vw, 3rem); margin-block: .35rem 1rem; }
+.reading-layout main { min-height: 0; }
+.reading-layout .header-search { flex-basis: 100%; order: 1; }
+.reading-layout .tools { gap: .35rem; }
+.reading-pane {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.reading-pane-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  padding: .25rem .65rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: .85rem;
+}
+.reading-pane-tools button { min-height: 2.5rem; }
+.reading-pane-body {
+  flex: auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+}
+.reading-pane-body.detail-panel { border: 0; }
+.reading-pane-body .actions select { max-width: 100%; }
+.reading-pane-body .verse.pane-fragment { background: #f2ecd4; }
+@media (pointer: coarse) {
+  .panel-menu-button, .reading-pane-tools button { min-height: 2.75rem; }
+}

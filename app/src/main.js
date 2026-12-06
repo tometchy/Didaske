@@ -11,6 +11,7 @@ import { chrome, esc } from "./views/html.js";
 import { view } from "./views/reader.js";
 import { mountSearch } from "./search-ui.js";
 import { mountDesktopUpdater } from "./desktop-updater.js";
+import { createReadingPanes } from "./reading-panes.js";
 
 const app = document.getElementById("app");
 const native = isNative();
@@ -22,13 +23,40 @@ const cache = new Map();
 const layers = {};
 
 const read = native ? nativeRead : webRead;
+const workspace = createReadingPanes(app, {
+  load,
+  mountPage(root, route, detail) {
+    mountSearch(root, route, read);
+    tagTools(root, route, false);
+    if (route.kind === "literature" && !detail) {
+      const pdf = root.querySelector("[data-pdf]");
+      void import("./pdf-reader.js").then(module => module.mountPdf(pdf, route.locale)).catch(errorBox);
+    }
+    applyLayers();
+  },
+  detailHtml: (route, data) => panelHtml(route, data, true),
+  beforeLayout: rememberVerse,
+  afterLayout(anchor) {
+    restoreVerse(anchor);
+    saveScroll();
+  },
+  takeDock() {
+    const dock = state.dock && {...state.dock, scroll:document.getElementById("dock")?.scrollTop};
+    state = {...state, dock: null};
+    document.getElementById("dock")?.remove();
+    delete document.body.dataset.edge;
+    return dock;
+  },
+  openPrimary: url => navigate(url).catch(errorBox)
+});
 function record(method="replaceState", url=location.href) {
   history[method]({ ...history.state, didaske:state },"",url);
 }
-function position() { return state.dock ? app.scrollTop : window.scrollY; }
-function restore(y) { (state.dock ? app : window).scrollTo(0,y ?? 0); }
+function scrollsInApp() { return workspace.active() || Boolean(state.dock); }
+function position() { return scrollsInApp() ? app.scrollTop : window.scrollY; }
+function restore(y) { (scrollsInApp() ? app : window).scrollTo(0,y ?? 0); }
 function readerViewport() {
-  return state.dock ? app.getBoundingClientRect() : {top:0,bottom:innerHeight};
+  return scrollsInApp() ? app.getBoundingClientRect() : {top:0,bottom:innerHeight};
 }
 function rememberVerse() {
   const viewport=readerViewport();
@@ -68,6 +96,7 @@ function staticModel(doc,route) {
   if (!body) return null;
   const group = {entry:"dictionary", literaryNote:"literature"}[route.kind] ?? "catalog";
   const model={title:main.querySelector("h1").textContent, body:body.innerHTML,description:doc.querySelector('meta[name="description"]')?.content,group};
+  model.crumbs=[...main.querySelectorAll(".crumbs a")].map(anchor=>anchor.outerHTML);
   return {...model,html:reader?.outerHTML ?? chrome(route,model)};
 }
 async function load(route) {
@@ -168,6 +197,7 @@ function tagTools(root,route,page) {
 }
 function metadata(route, data) {
   mountSearch(app, route, read);
+  workspace.mount(route);
   tagTools(app.querySelector("#main-content"),route,true);
   if (route.kind==="literature") {
     const root=app.querySelector("[data-pdf]");
@@ -236,12 +266,13 @@ async function navigate(url, mode="push", options={}) {
 }
 function panelHtml(route, data, dock) {
   const t=catalog[route.locale],edge=state.dock?.edge ?? "right";
+  const studyAction = !dock && workspace.study() ? `<button type="button" data-study>${esc(t.showInStudy)}</button>` : "";
   return `<h2 id="${dock ? "dock" : "modal"}-title">${esc(data.title)}</h2><a class="full" data-full href="${esc(pathFor(route))}">${t.open}</a>
-    <div class="actions"><label>${t.dock}<select data-edge-select>${edges.map(e=>`<option value="${e}"${e===edge ? " selected" : ""}>${t[e]}</option>`).join("")}</select></label><button type="button" data-place>${t.dock}</button>${dock ? `<button data-undock>${t.undock}</button>` : ""}<button type="button" data-close>${t.close}</button></div><div class="panel-content">${data.body}</div>`;
+    <div class="actions"><label>${t.dock}<select data-edge-select>${edges.map(e=>`<option value="${e}"${e===edge ? " selected" : ""}>${t[e]}</option>`).join("")}</select></label><button type="button" data-place>${t.dock}</button>${studyAction}${dock ? `<button data-undock>${t.undock}</button>` : ""}<button type="button" data-close>${t.close}</button></div><div class="panel-content">${data.body}</div>`;
 }
 async function panels() {
   const version=++panelGeneration;
-  const [dockData,modalData]=await Promise.all([state.dock ? load(state.dock.route) : null,state.modal ? load(state.modal) : null]);
+  const [dockData,modalData]=await Promise.all([state.dock && !workspace.active() ? load(state.dock.route) : null,state.modal ? load(state.modal) : null]);
   if (version!==panelGeneration) return;
   let dock=document.querySelector("#dock");
   if (dockData) {
@@ -269,7 +300,7 @@ async function panels() {
   applyLayers();
 }
 async function openDetail(route,anchor) {
-  saveScroll(); trigger=anchor; state={...state,modal:route,fromDock:false};
+  saveScroll(); trigger=anchor; state={...state,modal:route,fromDock:false,modalPane:anchor.closest(".reading-pane")?.dataset.pane};
   record("pushState"); await panels();
 }
 function closeModal() {
@@ -279,6 +310,20 @@ function closeModal() {
   panels().then(focusPassage).catch(errorBox);
 }
 async function movePanel(action,node) {
+  const study = node.closest("[data-workspace-detail]");
+  if (workspace.active() && (study || action === "place" || action === "study")) {
+    const route = study ? parseRoute(workspace.study().url) : state.modal;
+    const where = state.modalPane;
+    const edge = node.closest(".detail-panel").querySelector("[data-edge-select]")?.value;
+    state = {...state, dock:null, modal:action === "undock" ? route : null, fromDock:action === "undock"};
+    record();
+    // Release modal focus before moving or focusing a pane.
+    await panels();
+    if (action === "place") workspace.addStudy(route, edge, where);
+    if (action === "study") await workspace.updateStudy(route);
+    if (action === "close" || action === "undock") workspace.closeStudy();
+    return;
+  }
   const dock=node.closest("#dock"), route=dock ? state.dock.route : state.modal;
   const place=rememberVerse();
   if (action==="close" && !dock) { closeModal();return; }
@@ -299,7 +344,7 @@ function handleReaderClick(event) {
   const button=event.target.closest("button");
   if (button?.hasAttribute("data-retry")) { location.reload();return; }
   if (button?.closest(".detail-panel")) {
-    for (const action of ["close","undock","place"]) if (button.hasAttribute("data-"+action)) {
+    for (const action of ["close","undock","place","study"]) if (button.hasAttribute("data-"+action)) {
       event.preventDefault();movePanel(action,button).catch(errorBox);return;
     }
   }
@@ -308,6 +353,15 @@ function handleReaderClick(event) {
   const route=parseRoute(anchor.href); if (!route) return;
   event.preventDefault();
   if (anchor.hasAttribute("data-detail")) { openDetail(route,anchor).catch(errorBox); return; }
+  const pane = anchor.closest(".reading-pane")?.dataset.pane ?? (anchor.closest("#detail-modal") ? state.modalPane : null);
+  if (!anchor.hasAttribute("data-full") && workspace.go(pane,anchor.href)) {
+    if (state.modal) {
+      state = {...state, modal:null};
+      record();
+      panels().catch(errorBox);
+    }
+    return;
+  }
   const lang=anchor.hasAttribute("data-language");
   if (lang) setPreference("reader","locale",route.locale).catch(()=>{});
   navigate(anchor.href+(lang ? location.hash : ""), "push",
@@ -319,6 +373,7 @@ document.addEventListener("submit",event=>{
   event.preventDefault();
   const url=new URL(event.target.action);
   url.search=new URLSearchParams(new FormData(event.target));
+  if (workspace.go(event.target.closest(".reading-pane")?.dataset.pane,url)) return;
   navigate(url).catch(errorBox);
 });
 // The reader restores its own snapshot-backed history, including while offline.
@@ -326,6 +381,7 @@ document.addEventListener("up:location:restore",event=>event.preventDefault());
 window.addEventListener("popstate",event=>{
   const previous=state;
   state=event.state?.didaske ?? {modal:null,dock:null,scroll:0};
+  if (workspace.active() && state.dock) state={...state,dock:null};
   const next=parseRoute(location.href);
   if (page && next && localized(page,page.locale)===localized(next,next.locale)) {
     panels().then(()=>{restore(state.scroll); if (previous.modal&&!state.modal) focusPassage();}).catch(errorBox);
@@ -349,7 +405,11 @@ async function start() {
     if (preferred) return navigate(pathFor(preferred),"replace");
   }
   if (initial && app.querySelector(":scope > main")) app.innerHTML=initial.html;
-  if (initial) { page=route;metadata(route,initial);record();await panels(); }
+  if (initial) {
+    const startingScroll=state.scroll;
+    page=route;metadata(route,initial);record();await panels();
+    if (workspace.active()) restore(startingScroll);
+  }
   else await navigate(location.href,"restore",{preferEdition:true});
 }
 start().catch(errorBox);

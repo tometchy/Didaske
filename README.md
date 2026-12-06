@@ -33,15 +33,22 @@ The bare files run without an installer. Linux requires GTK 3 and WebKitGTK 4.1 
 
 ## Run the Linux reader
 
-On the migration laptop, launch the locally built executable from this checkout:
+From the repository root on x86-64 Linux, run these commands to rebuild the local test executable. Install Node 24+, Python 3.11+ with SQLite FTS5, Rust and the [Tauri 2 Linux prerequisites](https://v2.tauri.app/start/prerequisites/#linux) first. On Debian, Ubuntu and Linux Mint, those system packages include GTK 3 and WebKitGTK 4.1 development libraries.
 
 ```sh
-./build/native/didaske
+npm --prefix app ci &&
+  (cd app && CARGO_TARGET_DIR="$PWD/src-tauri/target" npm run tauri -- build --no-bundle) &&
+  app/src-tauri/target/release/didaske --self-test &&
+  install -D -m 755 app/src-tauri/target/release/didaske build/native/didaske
 ```
+
+The build uses the host architecture, regenerates both embedded databases, and builds the native frontend. Once dependencies are installed, repeat the build, self-test and install commands after changing the checkout. Launch the development executable with `./build/native/didaske`.
 
 Didaske opens in **Bible**, with books grouped by testament and the translation picker at the top. Select a book to see its chapters. Open **Literature** to choose Ignatius of Antioch or Philo of Alexandria. A work opens its chapter list, and the edition picker switches between Greek and English on the list or while reading. Didaske remembers your Bible translation and the edition you select for each work in the current app or browser profile. Edition sources and coverage are documented in the [Ignatius source notes](input-raw/ignatius/README.md) and [Philo inventory](input-raw/philo/README.md).
 
 Start a search from the header anywhere in the reader. Choose a Bible translation, book, collection or text language from the suggestions. For example, `translation:UBG book:J lang:pl ("życie wieczne" OR świat) AND Jezus` searches Polish text in that translation of John. Put phrases in quotes, group expressions with parentheses, and use `NOT` between terms to exclude a match.
+
+**Panels** adds a column to either side or a new row above or below. Choose **Current page** to copy a passage into a second panel, then switch its edition. Each panel has its own page and scroll position. Use **Move panel** to choose a destination and direction. Add **Study detail** to reserve a panel for footnotes, word details or verse comparisons, then choose **Show in study panel** from an open detail. On a narrow screen, swipe sideways to reach the other columns. The layout is remembered in the current tab.
 
 The earlier GNOME 51 development Flatpak is available locally at `build/native/Didaske.flatpak`. Install and open it with:
 
