@@ -93,6 +93,6 @@ export async function mountPdf(root, locale) {
     observer.disconnect();
     docs.forEach((doc,i)=>{versions[i]++;if(doc)void doc.destroy().catch(()=>{});});
   });
-  observer.observe(document.getElementById("app"),{childList:true,subtree:true});
+  observer.observe(root.closest(".reading-pane")?.parentElement?.parentElement ?? document.getElementById("app"),{childList:true,subtree:true});
   settings();await Promise.all([load(0),load(1)]);
 }
