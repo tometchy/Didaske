@@ -1,14 +1,29 @@
 # Acceptance tests, visual review and CI
 
-This document specifies future JavaScript CodeceptJS tests; fenced examples are design contracts, not installed tests. The current documentation task does not introduce a framework, dependencies or workflows. See [the audit](repository-audit.md), [data verification](seo-and-data-integrity.md) and [platform matrix](releases.md).
+## Current Didaske acceptance suite
 
-## What exists, and what it does not prove
+The December 2026 review used CD.Training's ATDD lessons 103b and 203 (observable behavior), 301 and 303 (DSL and protocol drivers), 302 (isolation) and 306 (intermittent tests). Didaske already builds a real reader for the browser checks, tests the corpus against an independent reference, and uses isolated browser contexts. Its original CodeceptJS example could pass with both notes on the wrong words because it only counted links. A separate three-tab search check could pass once the URL changed in the middle tab, even if its query failed. [Upstream review command](https://github.com/cd-training-courses/claude-skills/blob/83e4dacca48555ab32b28542e2cfc913dc1df133/commands/atdd-review.md) · [Farley's public ATDD guide](https://continuous-delivery.co.uk/downloads/ATDD%20Guide%2026-03-21.pdf)
+
+| Layer | Where it runs today |
+| --- | --- |
+| Executable examples | [Printed TNP notes](../../tests/fixtures/tnp-notes.cjs) specify the markers and their explanations in source order. The [CodeceptJS scenarios](../../tests/specs/reading.cjs) run each example in both UI languages. |
+| Reader vocabulary | [`checkSourceNotes`](../../tests/dsl/reader.cjs) takes a passage and its expected notes. It opens the passage, verifies the markers and follows each occurrence. The caller supplies the driver. |
+| Protocol driver | The [browser driver](../../tests/drivers/browser.cjs) owns paths, selectors, localized controls and bounded assertions. [CodeceptJS](../../tests/drivers/codecept-reader.cjs) uses it for the interactive reader. The [no-JavaScript check](../../tests/visual/reader.spec.cjs) runs the same examples through static links at both viewport sizes. |
+| System under test | [The checkout runner](../../scripts/test-screenshots.sh) builds the SQLite snapshots and frontend, then serves that build on a fresh loopback port. A wrong marker target, swapped explanation or broken full-page link fails the example. |
+
+The [three-tab test](../../tests/visual/database.spec.cjs) now waits for matching passages in two tabs and an explicit empty result in the third. The tabs share one browser storage context to exercise concurrent access, and each test run gets a fresh context. The visual suite also checks layout, docking and keyboard behavior. The [native smoke](../../app/src-tauri/smoke.mjs) exercises an installed WebView. The [tag-editor fixture](../../tests/visual/tag-editor.spec.cjs) simulates the native bridge, so proving live GitHub permissions still requires the controlled-account trial.
+
+Much of the search and edition-selection behavior still lives directly in Playwright scenarios. When changing one of those rules, start with a small example in reader vocabulary and reuse it across relevant channels. Keep geometric and pixel assertions in the viewport suite. The current suite establishes which behavior runs today. Whether the team agreed on an example before implementing a feature requires evidence from that feature's development.
+
+The remaining sections record the original migration design and its proposed tests. Use the [checkout commands](../../README.md#verify-a-checkout) for the standalone repository.
+
+## Legacy baseline at migration planning time
 
 [`ProductionVisualTests`](https://github.com/tometchy/KazdyDzienZJezusem/blob/47dfc1d1558a7bf7df2199318f84ad6b645200bc/ProductionVisualTests/package.json) currently uses Playwright Test 1.55.1 and TypeScript. Its [configuration](https://github.com/tometchy/KazdyDzienZJezusem/blob/47dfc1d1558a7bf7df2199318f84ad6b645200bc/ProductionVisualTests/playwright.config.ts) fixes Linux fonts, `pl-PL`, a 1440×1000 desktop and Pixel 7 mobile Chromium, and fails on missing baselines. It does not test EN, native packages or private Notes. [`screenshots.yml`](https://github.com/tometchy/KazdyDzienZJezusem/blob/47dfc1d1558a7bf7df2199318f84ad6b645200bc/.github/workflows/screenshots.yml) is currently manual-only, not a PR gate. Preserve those baseline assertions during migration; replace the acceptance runner incrementally with CodeceptJS JS without retaining a second permanent E2E specification library.
 
 The [.NET tests](https://github.com/tometchy/KazdyDzienZJezusem/tree/47dfc1d1558a7bf7df2199318f84ad6b645200bc/KazdyDzienZJezusem.Tests) cover Bible navigation/rendered HTML, dictionaries/morphology, Redis tags, Git authorization and a local bare-remote Git store. [`tests`](../../tests) includes Python generator/container tests and JS grammar tests. These supply behavior fixtures and contracts; old Git/Redis infrastructure tests are retired only with their implementation. [`poc-sqlite.yml`](https://github.com/tometchy/KazdyDzienZJezusem/blob/47dfc1d1558a7bf7df2199318f84ad6b645200bc/.github/workflows/poc-sqlite.yml) checks counts and selected queries plus browser smoke; it is not an independent full golden-content comparison. [`tauri-postmarketos.yml`](https://github.com/tometchy/KazdyDzienZJezusem/blob/47dfc1d1558a7bf7df2199318f84ad6b645200bc/.github/workflows/tauri-postmarketos.yml) runs native SQLite self-test, not GUI/IDB upgrade acceptance.
 
-For the present checkout, repository policy still calls for `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` after final edits. This tests isolated current-checkout ASP.NET/Redis processes, not containers or production. Missing dependencies use `bash scripts/setup-visual-tests.sh --with-deps` as directed by AGENTS; setup failure is incomplete validation, never a green result. The handoff records actual results and, on failure, `screenshots/results/` and `screenshots/report/`. No current test result in this document claims completion of a future target experiment.
+The source checkout used isolated ASP.NET/Redis processes for its historical visual baseline. Didaske uses its own build and baseline. The handoff records the comparison result and, on failure, `screenshots/results/` and `screenshots/report/`.
 
 ## Four boundaries, one acceptance language
 

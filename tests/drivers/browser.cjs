@@ -1,10 +1,53 @@
-const { I } = inject();
+const { expect } = require('../../app/node_modules/@playwright/test');
 
-module.exports = {
-  open(path) { I.amOnPage(path); },
-  assertLanguage(locale) { I.seeElement(`html[lang="${locale}"]`); },
-  assertPassage(text) { I.see(text, '#main-content'); },
-  assertFootnoteLinks(verse, number) {
-    I.seeNumberOfElements(`#v${verse} sup a[href*="/notes/"]`, number);
-  }
-};
+function chapterPath({ locale, translation, book, chapter }) {
+  return `/${locale}/Biblia/${translation}/${book}/${chapter}/`;
+}
+
+function browserReader(page, baseURL, { staticPages = false } = {}) {
+  const markers = verse => page.locator(`#v${verse} sup a`);
+  return {
+    async openPassage(passage) {
+      await page.goto(new URL(chapterPath(passage) + '#v' + passage.verse, baseURL).href);
+      await expect(page.locator('html')).toHaveAttribute('lang', passage.locale);
+    },
+
+    async assertMarkers(verse, labels) {
+      await expect(markers(verse)).toHaveText(labels);
+    },
+
+    async followNote(passage, position, note) {
+      const { locale, translation, book, chapter, verse } = passage;
+      const path = `/${locale}/Study/${translation}/${book}/${chapter}/${verse}/notes/${note.number}/`;
+      const url = new URL(path, baseURL).href;
+      const marker = markers(verse).nth(position);
+      const precedingWord = await marker.evaluate((link, id) => {
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById(id));
+        range.setEndBefore(link);
+        return range.toString().trimEnd().split(/\s+/).at(-1);
+      }, 'v' + verse);
+      expect(precedingWord).toBe(note.after);
+      await expect(marker).toHaveAttribute('href', path);
+      if (staticPages) {
+        const [response] = await Promise.all([page.waitForResponse(url), marker.click()]);
+        expect(response.status()).toBe(200);
+      } else {
+        await marker.click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.locator('blockquote')).toHaveText(note.text);
+        const label = locale === 'pl' ? 'Otwórz pełną stronę' : 'Open full page';
+        const fullPage = dialog.getByRole('link', { name: label, exact: true });
+        await expect(fullPage).toHaveAttribute('href', path);
+        await fullPage.click();
+      }
+      await expect(page).toHaveURL(url);
+      await expect(page.locator('main blockquote')).toHaveText(note.text);
+      const returnPath = chapterPath(passage) + '#v' + verse;
+      await page.locator(`main a[href="${returnPath}"]`).click();
+      await expect(page).toHaveURL(new URL(returnPath, baseURL).href);
+    }
+  };
+}
+
+module.exports = { browserReader };

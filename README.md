@@ -52,6 +52,38 @@ flatpak run --branch=dev com.didaske.Didaske.Dev
 
 Use `./build/native/didaske --self-test` to check both embedded databases. The executable uses the system GTK 3 and WebKitGTK 4.1 runtime. Local packages and build products live under the ignored `build/` directory.
 
+## Architecture
+
+Didaske builds its public library ahead of time. A reader opening John 3:16 on the web can follow a printed marker to a complete HTML note with JavaScript disabled. In the interactive reader, the same link opens a panel over the verse. The installed app renders that passage from its bundled SQLite databases, even on first launch without a network connection.
+
+```mermaid
+flowchart TD
+    sources["Edition sources and public tag Markdown"] --> build["Python corpus builders"]
+    build --> db["Core and literature SQLite snapshots with search indexes"]
+    db --> site["Static site generator"]
+    views["Shared reader views, routes and PL/EN text"] --> site
+    site --> html["Public HTML, assets and compressed databases"]
+    html --> web["Browser reader"]
+    views --> web
+    web --> worker["SQLite WASM worker and browser cache"]
+    db --> native["Tauri package with embedded databases"]
+    views --> native
+    native --> rust["Rust bridge and local SQLite"]
+    native --> drafts["Pending edits in IndexedDB"]
+    drafts --> sync["Notes and tag synchronization"]
+    sync --> github["GitHub via the native bridge"]
+```
+
+| Component | Responsibility |
+| --- | --- |
+| [Corpus builders](data/build/) | Import Bible text, footnote associations, Greek grammar, dictionary entries and public tags into the core snapshot. The literature builder uses an [edition catalog](data/build/literature-catalog.json) to index authors, works, divisions and edition-specific notes. The core retains legacy Ignatius references. The Bible source registry still lives in Python. |
+| [Shared reader](app/src/) | Routes identify a passage or detail, views request data by query name, and the PL/EN catalogs supply interface text independently of the edition language. Bible, Literature, search and the PDF comparison tool share the reader shell. The [application configuration](app/src/app-config.json) supplies the public origin. |
+| [Static generator](app/scripts/static.js) and [browser worker](app/src/browser-db-worker.js) | The generator runs the views over local SQLite to produce linkable HTML at build time. For interactive queries such as full-text search, the worker verifies the downloaded snapshot against its manifest and queries it using SQLite WASM. It can reuse a verified browser file-system copy or load the database in memory. |
+| [Installed reader](app/src-tauri/src/lib.rs) | The WebView calls the Rust bridge for named, read-only queries over the bundled data. Rust and the web build share the [core](app/src/queries.json) and [literature](app/src/literature-queries.json) query definitions. Platform packaging and desktop updates sit outside the shared views. |
+| [Local edits](app/src/outbox.js) and [GitHub integration](app/src-tauri/src/github.rs) | In a configured native app, pending drafts survive in IndexedDB. Notes sync to the reader's private GitHub repository. Shared tag changes go to the public repository, directly or through review, and enter the public library on a subsequent build. The public website is read-only. |
+
+The current build ships both public snapshots. Additional editions, hosting capacity and distribution rights have separate design and release gates. [Library growth design](docs/migration/pages-library-design.md) · [Migration roadmap](docs/migration/migration-roadmap.md)
+
 ## Build from source
 
 Use Node 24+, Python 3.11+ with SQLite FTS5, a Rust toolchain compatible with Cargo.lock, and the Tauri 2 development prerequisites for your OS. Run from the repository root:
@@ -86,6 +118,12 @@ env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh
 ```
 
 The screenshot runner builds the current sources, serves them at an isolated loopback address and tests Polish/English desktop and mobile views. Open `screenshots/report/index.html` for results. The [corpus verification guide](tests/data/README.md) describes checks against the independent source archive.
+
+### Develop a reader feature with ATDD
+
+Start with a reader-visible example before changing the implementation. For a printed footnote, specify the passage, the marker the reader sees and the explanation it opens. The [John examples](tests/fixtures/tnp-notes.cjs) distinguish two different notes in 3:16 from two references to one note in 1:42. The [reader DSL](tests/dsl/reader.cjs) expresses that rule once. The [browser driver](tests/drivers/browser.cjs) follows the links on the built site, through the modal or with JavaScript disabled. Run the example, observe the failure for the intended reason, implement the behavior and rerun the checkout checks. [Review findings and test boundaries](docs/migration/testing-and-ci.md#current-didaske-acceptance-suite)
+
+In Codex, invoke `$msec-atdd` in Didaske. The project skill reads the current upstream command each time. Claude Code uses the project marketplace setting for `msec@cd-training` with automatic updates enabled. Run `/msec:atdd-review tests/` there for the corresponding review. Both clients use the CD.Training content server, which requires a browser sign-in. These tools are for development and are independent of the application build. [Upstream plugin and sign-in instructions](https://github.com/cd-training-courses/claude-skills)
 
 ## Edit shared tags
 
