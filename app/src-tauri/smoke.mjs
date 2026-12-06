@@ -59,6 +59,36 @@ async function follow(currentPath, targetPath) {
   await execute('document.querySelector(arguments[0]).click()', [selector]);
 }
 
+async function checkReadingPanes(path) {
+  await waitForReader([path], '#app [data-panel-menu]');
+  await execute(`
+    document.querySelector('#app [data-panel-menu]').click();
+    const form = document.querySelector('#panel-menu [data-panel-action=add]');
+    form.elements.content.value = 'current';
+    form.requestSubmit();
+  `);
+  const second = '.reading-pane .edition-switcher';
+  await waitForReader([path], second + ' a[href*="/UBG/"]');
+  await execute(`
+    const picker = document.querySelector(arguments[0]);
+    picker.open = true;
+    picker.querySelector('a[href*="/UBG/"]').click();
+  `, [second]);
+  await until(() => execute("return document.querySelector(arguments[0] + ' summary')?.textContent.includes('UBG')", [second]));
+  await execute("document.querySelector('#app #v16 sup a').click()");
+  await until(() => execute("return !!document.querySelector('#detail-modal[open] [data-place]')"));
+  await execute("document.querySelector('#detail-modal [data-place]').click()");
+  await waitForReader([path], '[data-workspace-detail] [data-full]');
+  assert.equal(await execute("return document.querySelectorAll('.reading-row > [data-pane]').length"), 3);
+  for (let count = 0; count < 2; count++) {
+    await execute(`
+      document.querySelector('.reading-pane [data-panel-menu]').click();
+      document.querySelector('#panel-menu [data-panel-remove]').click();
+    `);
+  }
+  assert.equal(await execute("return !!document.querySelector('.reading-layout')"), false);
+}
+
 async function checkLiterature(origin, locale) {
   const catalog = '/' + locale + '/Teksty/';
   const ignatius = catalog + 'ignatius/';
@@ -153,6 +183,9 @@ try {
     assert.equal(await execute("return document.querySelector('dialog[open] a[data-full]').textContent"), label);
     const screenshot = await request('/session/' + session + '/screenshot', undefined, 'GET');
     await writeFile(join(output, locale + '-footnote.png'), Buffer.from(screenshot, 'base64'));
+    await execute("document.querySelector('#detail-modal [data-close]').click()");
+    await until(() => execute("return !document.querySelector('#detail-modal')"));
+    await checkReadingPanes(path);
     await checkLiterature(origin, locale);
     const showSuggestions = await execute(`
       const input = document.querySelector('header input[name=q]');
@@ -167,7 +200,7 @@ try {
     `);
     await waitForReader(['/' + locale + '/Search/'], '.hits a[href*="/Biblia/TR/J/"]');
   }
-  console.log('Verified offline Bible startup, chapter and footnote, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
+  console.log('Verified offline Bible startup, chapter and footnote, split reading panels, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
 } finally {
   if (session) await request('/session/' + session, undefined, 'DELETE').catch(() => {});
   driver.kill();
