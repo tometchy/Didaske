@@ -35,7 +35,7 @@ for (const locale of ['pl','en']) {
     await expect(page).toHaveURL(url => url.pathname === chapter && url.hash === '#v16');
     await expect(page.locator('#v16')).toBeInViewport();
     await page.goBack();
-    await expect(dialog.locator('[data-full]')).toHaveAttribute('href', '/' + locale + '/Study/TNP/J/3/16/notes/2/');
+    await expect(dialog.locator('[data-full]')).toHaveAttribute('href', '/' + locale + '/Biblia/Werset/J/3/16/#note-2');
   });
 
   test(`Public direct links and source markup without JavaScript in ${locale}`, async ({browser,baseURL})=>{
@@ -50,6 +50,13 @@ for (const locale of ['pl','en']) {
       for (const { passage, notes } of examples) {
         await checkSourceNotes(reader, { ...passage, locale }, notes);
       }
+      const comparison = '/' + locale + '/Biblia/Werset/J/1/1/';
+      await page.goto(comparison + '#word-2');
+      const detail = page.locator('#word-2:target');
+      await expect(detail.getByRole('heading', {name:'ἀρχῇ'})).toBeVisible();
+      await expect(detail).toContainText('G746');
+      await expect(page.locator('#app')).toBeHidden();
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://didaske.com' + comparison);
     } finally { await ctx.close(); }
   });
 }
@@ -79,11 +86,11 @@ test('Keyboard activation, edge changes, passage navigation and independent tabs
   }
   await page.locator('main a[href="/en/Biblia/TNP/J/4/"]').last().click();
   await expect(page).toHaveURL(/\/J\/4\/$/);
-  await expect(dock.locator('[data-full]')).toHaveAttribute('href','/en/Study/TNP/J/3/16/notes/1/');
+  await expect(dock.locator('[data-full]')).toHaveAttribute('href','/en/Biblia/Werset/J/3/16/#note-1');
   await dock.locator('[data-undock]').click();
   await expect(dialog).toBeVisible();
   await expect(page.locator('#dock')).toHaveCount(0);
   await dialog.locator('[data-full]').click();
-  await expect(page).toHaveURL(/\/notes\/1\/$/);
+  await expect(page).toHaveURL(/#note-1$/);
   await expect(tab).toHaveURL(/\/pl\/Biblia\/TNP\/J\/1\/$/);
 });

@@ -18,8 +18,21 @@ const patterns = {
   tags: "Tag", tag: "Tag/:slug", literature: "Teksty", search: "Search", help: "Help", application: "App"
 };
 const segments = Object.entries(patterns).map(([kind, pattern]) => [kind, pattern.split("/").filter(Boolean)]);
+// Group contextual details with the passage that owns their source text.
+export function studyId(route) {
+  if (route.kind === "literaryNote") return "note-" + route.section + "-" + route.ordinal;
+  if (route.kind === "word" || route.kind === "note") return route.kind + "-" + route.ordinal;
+  return "";
+}
+
 export function pathFor(route) {
-  const pattern = segments.find(([kind]) => kind === route.kind);
+  const id = studyId(route);
+  return documentPath(route) + (id ? "#" + encodeURIComponent(id) : "");
+}
+
+export function documentPath(route) {
+  const parent = {word:"verse", note:"verse", literaryNote:"literaryDivision"}[route.kind];
+  const pattern = segments.find(([kind]) => kind === (parent ?? route.kind));
   if (!pattern || !locales.includes(route.locale)) throw new Error("Unknown route");
   const parts = pattern[1].map(bit => {
     if (!bit.startsWith(":")) return bit;
@@ -30,7 +43,7 @@ export function pathFor(route) {
   return basePath + [route.locale, ...parts].join("/") + "/";
 }
 export function parseRoute(url) {
-  const { pathname, searchParams } = new URL(url, publicOrigin);
+  const { pathname, searchParams, hash } = new URL(url, publicOrigin);
   if (!pathname.startsWith(basePath)) return null;
   let parts;
   try { parts = pathname.slice(basePath.length).replace(/\/$/, "").split("/").map(decodeURIComponent); }
@@ -50,6 +63,16 @@ export function parseRoute(url) {
       return true;
     });
     if (matches) {
+      if (kind === "verse") {
+        const detail = /^#(word|note)-([1-9]\d{0,4})$/.exec(hash);
+        if (detail) return {...route, kind:detail[1], ordinal:Number(detail[2])};
+      }
+      if (kind === "literaryDivision" && hash.startsWith("#note-")) {
+        let detail;
+        try { detail = /^note-(.+)-([1-9]\d{0,4})$/u.exec(decodeURIComponent(hash.slice(1))); }
+        catch { return null; }
+        if (detail) return {...route, kind:"literaryNote", section:detail[1], ordinal:Number(detail[2])};
+      }
       if (kind === "search") {
         route.q = searchParams.get("q")?.slice(0, maxSearchLength) ?? "";
         route.scope = ["bible","literature"].includes(searchParams.get("scope")) ? searchParams.get("scope") : "all";

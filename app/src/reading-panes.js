@@ -57,7 +57,8 @@ export function createReadingPanes(app, { load, mountPage, detailHtml, beforeLay
   const urlOf = item => item.id === primary ? location.href : item.url;
   const localUrl = url => {
     const route = parseRoute(url);
-    return localized(route, locale) + new URL(url, location.href).hash;
+    const target = localized(route, locale);
+    return target.includes("#") ? target : target + new URL(url, location.href).hash;
   };
   function save() {
     try { sessionStorage.setItem(storageKey, JSON.stringify(rows)); }

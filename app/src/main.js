@@ -4,7 +4,7 @@ import { isNative, readPublic as nativeRead } from "./tauri-db.js";
 import { readPublic as webRead } from "./browser-db.js";
 import { getPreference, setPreference } from "./outbox.js";
 import { mountNotes } from "./notes-ui.js";
-import { basePath, editionPreferenceKey, localized, parseRoute, pathFor, publicOrigin } from "./routes.js";
+import { basePath, documentPath, studyId, editionPreferenceKey, localized, parseRoute, pathFor, publicOrigin } from "./routes.js";
 import { greekChapter, patristicReadings } from "./greek.js";
 import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
@@ -91,7 +91,9 @@ function saveScroll() {
   state = {...state,scroll:position()}; record();
 }
 function staticModel(doc,route) {
-  const reader=doc.querySelector("#reader"), main=reader?.querySelector("main") ?? doc.querySelector("#app > main");
+  const id = studyId(route);
+  const reader = id ? null : doc.querySelector("#reader");
+  const main = id ? doc.getElementById(id) : reader?.querySelector("main") ?? doc.querySelector("#app > main");
   const body = main?.querySelector("[data-body]");
   if (!body) return null;
   const group = {entry:"dictionary", literaryNote:"literature"}[route.kind] ?? "catalog";
@@ -108,7 +110,7 @@ async function load(route) {
       const response = await fetch(url);
       if (response.ok && response.headers.get("content-type")?.includes("text/html")) {
         const doc = new DOMParser().parseFromString(await response.text(),"text/html");
-        if (doc.querySelector('link[rel="canonical"]')?.href===new URL(pathFor(route),publicOrigin).href) data=staticModel(doc,route);
+        if (doc.querySelector('link[rel="canonical"]')?.href===new URL(documentPath(route),publicOrigin).href) data=staticModel(doc,route);
       }
     } catch { /* Use the local SQLite snapshot when a page cannot be fetched. */ }
   }
@@ -215,8 +217,8 @@ function metadata(route, data) {
     for (const [key,value] of Object.entries(attrs)) el.setAttribute(key,value);
     if (!el.parentNode) document.head.append(el);
   }
-  set('link[rel="canonical"]',"link",{rel:"canonical",href:new URL(pathFor(route),publicOrigin).href});
-  for (const locale of ["pl","en","x-default"]) set(`link[hreflang="${locale}"]`,"link",{rel:"alternate",hreflang:locale,href:new URL(pathFor({...route,locale:locale==="x-default" ? "pl" : locale}),publicOrigin).href});
+  set('link[rel="canonical"]',"link",{rel:"canonical",href:new URL(documentPath(route),publicOrigin).href});
+  for (const locale of ["pl","en","x-default"]) set(`link[hreflang="${locale}"]`,"link",{rel:"alternate",hreflang:locale,href:new URL(documentPath({...route,locale:locale==="x-default" ? "pl" : locale}),publicOrigin).href});
   set('meta[name="description"]',"meta",{name:"description",content:data.description ?? data.title});
   set('meta[name="robots"]',"meta",{name:"robots",content:["search","literatureFilter"].includes(route.kind) ? "noindex,follow" : "index,follow"});
 }
@@ -364,7 +366,7 @@ function handleReaderClick(event) {
   }
   const lang=anchor.hasAttribute("data-language");
   if (lang) setPreference("reader","locale",route.locale).catch(()=>{});
-  navigate(anchor.href+(lang ? location.hash : ""), "push",
+  navigate(anchor.href+(lang && !anchor.hash ? location.hash : ""), "push",
     {keepScroll:lang,editionChoice:editionChoice(anchor,route)}).catch(errorBox);
 }
 document.addEventListener("click", handleReaderClick);
@@ -404,7 +406,8 @@ async function start() {
     if (generation) return;
     if (preferred) return navigate(pathFor(preferred),"replace");
   }
-  if (initial && app.querySelector(":scope > main")) app.innerHTML=initial.html;
+  document.getElementById("study-sections")?.remove();
+  if (initial && (studyId(route) || app.querySelector(":scope > main"))) app.innerHTML=initial.html;
   if (initial) {
     const startingScroll=state.scroll;
     page=route;metadata(route,initial);record();await panels();

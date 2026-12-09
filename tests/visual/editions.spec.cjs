@@ -22,7 +22,7 @@ for (const locale of ['en', 'pl']) {
     await page.locator('.edition-switcher summary').click();
     const translated = root + '/Biblia/TNP/J/3/';
     await page.locator('.edition-switcher a[href="' + translated + '"]').click();
-    await expect(page.locator('#v16 a[data-detail][href*="notes"]')).toHaveCount(2);
+    await expect(page.locator('#v16 sup a[data-detail][href*="#note-"]')).toHaveCount(2);
     await page.goBack();
     await expect(page).toHaveURL(chapter);
     await expect(page.locator('.edition-switcher summary')).toContainText(preferred);
@@ -55,7 +55,7 @@ for (const locale of ['en', 'pl']) {
       await page.locator('.edition-switcher a[href="' + english + '1/"]').click();
       await expect(page.locator('#s-1 [lang=en]')).toContainText('I became acquainted through God');
       await page.locator('#s-1 sup a').first().click();
-      await expect(page.locator('blockquote')).toContainText('The fame of the Ephesians');
+      await expect(page.locator(':target blockquote:visible')).toContainText('The fame of the Ephesians');
       await page.goto(english + '0/#s-1');
       await expect(page.locator('#s-1 [lang=en]')).toContainText('Theophorus');
       await page.locator('.edition-switcher summary').click();

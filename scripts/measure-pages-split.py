@@ -26,7 +26,7 @@ PROBES = {
     "/en/Ojcowie/Ignatius/Ef/0/": "content",
     "/Ojcowie/Ignatius/Ef/0/": "content",
     "/en/Biblia/Werset/J/3/16/": "content",
-    "/pl/Study/TNP/J/3/16/notes/2/": "content",
+    "/pl/Biblia/Werset/J/3/16/#note-2": "content",
     "/data/manifest.json": "content",
     "/sitemap.xml": "content",
 }
@@ -85,7 +85,7 @@ def serve(lookup):
 def get(port, url):
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     try:
-        connection.request("GET", url)
+        connection.request("GET", url.split("#", 1)[0])
         response = connection.getresponse()
         return response.status, response.read()
     finally:

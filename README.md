@@ -27,7 +27,7 @@ Open the successful run for the commit you want, then download its artifact from
 | Linux ARM64, musl | Bare executable from [Build postmarketOS ARM64 preview](https://github.com/tometchy/Didaske/actions/workflows/postmarketos.yml) |
 | Windows x86‑64 and ARM64 | Bare `.exe` for both architectures and a development NSIS installer for x86‑64 from [Verify installed reader](https://github.com/tometchy/Didaske/actions/workflows/native.yml) |
 | Android and iOS | Debug APK and AAB for Android ARM64, and an iPhone Simulator app, from [Verify mobile development packages](https://github.com/tometchy/Didaske/actions/workflows/mobile.yml) |
-| Web | Verified `didaske-www` site archive from [Build Didaske Pages](https://github.com/tometchy/Didaske/actions/workflows/pages.yml) |
+| Web | Verified Pages artifact from [Build Didaske Pages](https://github.com/tometchy/Didaske/actions/workflows/pages.yml) |
 
 The bare files run without an installer. Linux requires GTK 3 and WebKitGTK 4.1 for the matching libc. Windows requires WebView2. Enable the Linux executable bit after extracting the Actions ZIP. The [release guide](docs/migration/releases.md#development-build-artifacts) documents the preview and publication paths.
 
@@ -136,7 +136,7 @@ In Codex, invoke `$msec-atdd` in Didaske. The project skill reads the current up
 
 In a configured native build, sign in to GitHub on the Application page, then open Tags. Select an existing tag or create one. The editor can add a Bible verse or a section of Ignatius, or revise the full Markdown file including its description and ranges. Save the draft on the device before sending it. Didaske checks the public repository and current access before each write. If the branch requires review, submit the draft as a pull request. A draft survives a denied write and can be exported.
 
-Accepted changes become visible in the public reader when the matching snapshot is built and published. GitHub Actions verifies merged changes under `tags/*.md`. After the publication handover, the owner can enable deployment on tag changes with the repository Actions variable `DIDASKE_PUBLISH_TAGS=true`. The Pages environment and its approval rules still apply. [GitHub App setup](app/src-tauri/README.md#optional-github-app-configuration)
+Accepted changes become visible in the public reader when the matching snapshot is built and published. Every push to `master` builds and verifies the complete static site. The current verified revision deploys automatically through the protected `github-pages` environment. [GitHub App setup](app/src-tauri/README.md#optional-github-app-configuration)
 
 ## Project status and sources
 

@@ -92,7 +92,7 @@ test('Search and reading stay independent in a two-by-two layout', async ({page,
   const study = bottom.locator('[data-workspace-detail]');
   await main.locator('#v16 sup a').last().click();
   await page.getByRole('button', {name:'Show in study panel'}).click();
-  await expect(study.locator('[data-full]')).toHaveAttribute('href', /\/16\/notes\/2\/$/);
+  await expect(study.locator('[data-full]')).toHaveAttribute('href', /\/16\/#note-2$/);
   await expect(page).toHaveURL(chapter);
   await expect(main.locator('#v16 sup a')).toHaveCount(2);
 
@@ -102,7 +102,7 @@ test('Search and reading stay independent in a two-by-two layout', async ({page,
   await expect(secondTab.locator('.reading-layout')).toHaveCount(0);
   await secondTab.close();
   await study.locator('[data-undock]').click();
-  await expect(page.locator('#detail-modal [data-full]')).toHaveAttribute('href', /\/16\/notes\/2\/$/);
+  await expect(page.locator('#detail-modal [data-full]')).toHaveAttribute('href', /\/16\/#note-2$/);
   await page.keyboard.press('Escape');
   await expect(bottom.locator('[data-workspace-detail]')).toHaveCount(0);
 });

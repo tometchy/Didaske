@@ -11,8 +11,8 @@ import "./build-literature.js";
 import literatureQueries from "../src/literature-queries.json" with {type:"json"};
 import queries from "../src/queries.json" with {type:"json"};
 import { view } from "../src/views/reader.js";
-import { documentHtml, standaloneHtml, esc } from "../src/views/html.js";
-import { basePath, pathFor, publicOrigin } from "../src/routes.js";
+import { detailNavigation, documentHtml, standaloneHtml, esc } from "../src/views/html.js";
+import { basePath, pathFor, publicOrigin, studyId } from "../src/routes.js";
 
 const started=Date.now();
 const sample=process.argv.includes("--sample");
@@ -73,14 +73,6 @@ function* literatureRoutes() {
         yield {kind:"literaryEdition", author, work, edition};
         for (const {division_id:division} of read("literatureDivisions", [author, work, edition])) {
           yield {kind:"literaryDivision", author, work, edition, division};
-          for (const passage of read("literaturePassages", [author, work, edition, division])) {
-            let ordinal = 0;
-            for (const part of JSON.parse(passage.segments)) {
-              if (Object.hasOwn(part, "note")) {
-                yield {kind:"literaryNote", author, work, edition, division, section:passage.section_id, ordinal:++ordinal};
-              }
-            }
-          }
         }
       }
     }
@@ -104,10 +96,6 @@ function* inventory() {
   }
   const where=sample ? "WHERE b.abbr='J' AND v.chapter IN (1,2,3,4)" : "";
   for (const row of db.prepare(`SELECT DISTINCT b.abbr AS book,v.chapter,v.verse FROM verses v JOIN books b USING(book_id) ${where} ORDER BY book,chapter,verse`).iterate()) yield {kind:"verse",...row};
-  for (const row of db.prepare(`SELECT b.abbr AS book,v.chapter,v.verse,v.note_ordinal AS ordinal FROM verse_footnotes v JOIN books b USING(book_id) ${where}`).iterate()) yield {kind:"note",...row};
-  const words=sample ? "WHERE b.abbr='J' AND v.chapter=1 AND v.verse=1" : "";
-  // Keep contextual analyses contiguous so the shared reader resolves each chapter once.
-  for (const row of db.prepare(`SELECT b.abbr AS book,v.chapter,v.verse,v.position AS ordinal FROM strong_tokens v JOIN books b USING(book_id) ${words} ORDER BY v.book_id,v.chapter,v.verse,v.position`).iterate()) yield {kind:"word",...row};
   if (sample) {
     const rows=db.prepare("SELECT DISTINCT form_key AS key FROM form_senses WHERE form_key IN (SELECT form_key FROM strong_tokens WHERE book_id='John' AND chapter=1 AND verse=1)").all();
     for (const {key} of rows) yield {kind:"entry",key};
@@ -116,6 +104,35 @@ function* inventory() {
     for (const {key} of db.prepare("SELECT DISTINCT form_key AS key FROM form_senses").iterate()) yield {kind:"entry",key};
   }
 }
+const notesForVerse = db.prepare("SELECT note_ordinal AS ordinal FROM verse_footnotes WHERE source_id='TNP' AND book_id=? AND chapter=? AND verse=? ORDER BY note_ordinal");
+
+function* studyRoutes(route) {
+  if (route.kind === "verse") {
+    const [{book_id}] = read("lookupBook", [route.book]);
+    const reference = [book_id, route.chapter, route.verse];
+    for (const {ordinal} of notesForVerse.all(...reference)) yield {...route, kind:"note", ordinal};
+    for (const {position} of read("greekVerseWords", reference)) yield {...route, kind:"word", ordinal:position};
+  } else if (route.kind === "literaryDivision") {
+    const passages = read("literaturePassages", [route.author, route.work, route.edition, route.division]);
+    for (const passage of passages) {
+      let ordinal = 0;
+      for (const part of JSON.parse(passage.segments)) {
+        if (Object.hasOwn(part, "note")) yield {...route, kind:"literaryNote", section:passage.section_id, ordinal:++ordinal};
+      }
+    }
+  }
+}
+
+async function studySections(route) {
+  const sections = [];
+  for (const detail of studyRoutes(route)) {
+    const model = await view(detail, read);
+    if (model.missing) throw new Error("Missing detail: " + pathFor(detail));
+    sections.push(`<section id="${esc(studyId(detail))}" data-study>${detailNavigation(detail)}<h1>${esc(model.title)}</h1><div data-body>${model.body}</div></section>`);
+  }
+  return sections.length ? `<main class="page" id="study-sections">${sections.join("")}</main>` : "";
+}
+
 const archivePath=join(build,"pages.tar");
 const tar=archive ? new SiteTar(archivePath+".partial") : null;
 const archiveDigest=createHash("sha256");
@@ -149,7 +166,8 @@ for (const row of inventory()) {
     const route={...row,locale}, url=pathFor(route), rel=decodeURIComponent(url.slice(basePath.length));
     const model=await view(route,read);
     if (model.missing) throw new Error("Inventory references absent content: "+url);
-    const html=["word","note","entry","verse","literaryNote"].includes(route.kind) ? standaloneHtml(route,model,assets) : documentHtml(route,model,assets);
+    const study = await studySections(route);
+    const html=["entry","verse"].includes(route.kind) ? standaloneHtml(route,model,assets,study) : documentHtml(route,model,assets,study);
     write(join(rel,"index.html"),html);
     groups[row.kind]=(groups[row.kind] ?? 0)+Buffer.byteLength(html);
     if (!["literatureFilter","search"].includes(route.kind)) {
@@ -168,6 +186,7 @@ flushMap();
 write("sitemap.xml",`<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Array.from({length:mapFiles},(_,i)=>"<sitemap><loc>"+esc(new URL(basePath+"sitemap-"+(i+1)+".xml.gz",publicOrigin).href)+"</loc></sitemap>").join("")}</sitemapindex>`);
 const home=pathFor({kind:"home",locale:"pl"});
 write("index.html",`<!doctype html><html lang="pl"><meta charset="utf-8"><title>Didaske</title><meta http-equiv="refresh" content="0;url=${home}"><a href="${home}">Polski</a> · <a href="${basePath}en/" lang="en">English</a></html>`);
+write("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${new URL(basePath + "sitemap.xml", publicOrigin).href}\n`);
 write("404.html",`<!doctype html><html lang="pl"><meta charset="utf-8"><title>404 · Didaske</title><h1>404</h1><a href="${home}">Wróć do biblioteki</a> · <a href="${basePath}en/" lang="en">Return to the library</a></html>`);
 checkGenerations();
 const report={mode:archive ? "full-tar" : sample ? "sample" : "full-local-preview",documents:files,documentBytes:bytes,snapshotBytes:expected.bytes,snapshotGzipBytes:core.gzipBytes,literatureBytes:literature.expected.bytes,literatureGzipBytes:literature.gzipBytes,snapshotSha256:expected.sha256,elapsedSeconds:(Date.now()-started)/1000};

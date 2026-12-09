@@ -21,7 +21,7 @@ for (const locale of ['en', 'pl']) {
     await marker.press('Enter');
     const dialog = page.getByRole('dialog');
     await expect(dialog.locator('blockquote')).toContainText('I p. 1 M.');
-    await expect(dialog.locator('[data-full]')).toHaveAttribute('href', greek + 'notes/1/1/');
+    await expect(dialog.locator('[data-full]')).toHaveAttribute('href', greek + '#note-1-1');
     await dialog.locator('[data-edge-select]').selectOption('left');
     await dialog.locator('[data-place]').click();
     await expect(page.locator('#dock blockquote')).toContainText('I p. 1 M.');
@@ -37,8 +37,8 @@ for (const locale of ['en', 'pl']) {
       await expect(page.locator('#s-24 [lang=en]')).toContainText('the reason of God');
       await page.goto(greek);
       await page.locator('#s-1 sup a').first().click();
-      await expect(page.locator('blockquote')).toContainText('I p. 1 M.');
-      await page.locator('a[href="' + work + '1st1K-grc1/#credits"]').click();
+      await expect(page.locator('blockquote:visible')).toContainText('I p. 1 M.');
+      await page.locator('a[href="' + work + '1st1K-grc1/#credits"]:visible').click();
       await expect(page.locator('#credits')).toContainText('Cohn');
     } finally { await context.close(); }
   });

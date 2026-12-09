@@ -17,8 +17,8 @@ function browserReader(page, baseURL, { staticPages = false } = {}) {
     },
 
     async followNote(passage, position, note) {
-      const { locale, translation, book, chapter, verse } = passage;
-      const path = `/${locale}/Study/${translation}/${book}/${chapter}/${verse}/notes/${note.number}/`;
+      const { locale, book, chapter, verse } = passage;
+      const path = `/${locale}/Biblia/Werset/${book}/${chapter}/${verse}/#note-${note.number}`;
       const url = new URL(path, baseURL).href;
       const marker = markers(verse).nth(position);
       const precedingWord = await marker.evaluate((link, id) => {
@@ -30,7 +30,7 @@ function browserReader(page, baseURL, { staticPages = false } = {}) {
       expect(precedingWord).toBe(note.after);
       await expect(marker).toHaveAttribute('href', path);
       if (staticPages) {
-        const [response] = await Promise.all([page.waitForResponse(url), marker.click()]);
+        const [response] = await Promise.all([page.waitForResponse(url.split("#")[0]), marker.click()]);
         expect(response.status()).toBe(200);
       } else {
         await marker.click();
@@ -42,9 +42,9 @@ function browserReader(page, baseURL, { staticPages = false } = {}) {
         await fullPage.click();
       }
       await expect(page).toHaveURL(url);
-      await expect(page.locator('main blockquote')).toHaveText(note.text);
+      await expect(page.locator('main blockquote:visible')).toHaveText(note.text);
       const returnPath = chapterPath(passage) + '#v' + verse;
-      await page.locator(`main a[href="${returnPath}"]`).click();
+      await page.locator(`main a[href="${returnPath}"]:visible`).click();
       await expect(page).toHaveURL(new URL(returnPath, baseURL).href);
     }
   };

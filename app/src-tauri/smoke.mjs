@@ -108,7 +108,7 @@ async function checkLiterature(origin, locale) {
     await execute("document.querySelector('.edition-switcher summary').click()");
     await follow(john, tnp);
   }
-  await waitForReader([tnp], '#v16 a[data-detail][href*="notes"]');
+  await waitForReader([tnp], '#v16 sup a[data-detail][href*="#note-"]');
   await request('/session/' + session + '/url', {url: origin + home});
   await waitForReader([bible + 'TNP/'], menuSelector);
   const menuLabel = await execute('return document.querySelector(arguments[0]).textContent.trim()', [menuSelector]);
@@ -171,7 +171,7 @@ try {
   const origin = await execute('return location.origin');
   for (const [locale, label] of [['pl','Otwórz pełną stronę'],['en','Open full page']]) {
     const path = '/' + locale + '/Biblia/TNP/J/3/';
-    const selector = '#v16 a[data-detail][href^="/' + locale + '/Study/TNP/J/3/16/notes/"]';
+    const selector = '#v16 a[data-detail][href^="/' + locale + '/Biblia/Werset/J/3/16/#note-"]';
     await request('/session/' + session + '/url', {url: origin + path});
     await waitForReader([path], selector);
     const diagnostics = await request('/session/' + session + '/execute/async', {
