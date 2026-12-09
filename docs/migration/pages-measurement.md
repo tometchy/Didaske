@@ -1,10 +1,26 @@
 # Static reader size and route coverage
 
-The [December full-archive inventory](corpus-growth-inventory.md) and [Pages and library design](pages-library-design.md) extend the historical measurements below to additional Bible editions and literature.
+## Static GitHub Pages delivery, 9 December 2026
 
-The local build includes complete Polish and English routes for passages, verse comparisons, TNP footnotes, Greek word occurrences and dictionary entries. The source of truth for a run is its generated `build/full-site-report.json`. The report counts the UTF-8 documents, legacy aliases, sitemaps, bundled assets, compressed database and manifest. Filesystem allocation and the size of a compressed deployment archive answer different questions.
+Every public verse comparison, Bible chapter, literary division and dictionary entry has its own HTML document in each interface language. The document includes the text, links and canonical address on the first request. The sitemap indexes these documents with reciprocal PL and EN alternates. `robots.txt` points crawlers to the sitemap.
 
-From the repository root, generate the snapshot with `python3 data/build/snapshot.py`, install locked frontend dependencies with `npm --prefix app ci`, then run `npm --prefix app run build:pages:preview`. The complete local artifact is in `app/dist-preview/`. The ordinary `npm --prefix app run build` command makes a smaller sample for browser tests. To sample 1,000 references from each large route family in both languages using the current full-build asset manifest, run `node app/scripts/measure-site.js`. Its weighted estimate is in `build/route-sample-report.json`.
+A verse owns its TNP notes and Greek word analyses. For example, `/en/Biblia/Werset/J/3/16/#note-2` selects the second note and `/pl/Biblia/Werset/J/1/1/#word-2` selects the second Greek word. A literary note belongs to its division, such as `/pl/Teksty/philo/tlg001/1st1K-grc1/1-25/#note-1-1`. The trigger and **Open full page** share this address. CSS selects the relevant section without JavaScript. The interactive reader uses the same content for the modal and dock. The owner accepted HTTP 404 on retired standalone note and occurrence paths. Search engines can index each owning document. The fragments identify positions within it.
+
+| Complete release at base `d87c7e5` | Previous generator | With study fragments |
+| --- | ---: | ---: |
+| Served files | 501,600 | 148,400 |
+| Served bytes | 799,287,656 | 679,598,656 |
+| Uncompressed deployment tar, bytes | 1,207,586,816 | 790,348,288 |
+| Indexed PL and EN documents | 466,878 | 113,712 |
+| Generation on the laptop, seconds | 201.695 | 332.63 |
+
+The verifier checked each expected destination, including 60,192 TNP notes, 281,256 Greek occurrences and 11,718 literary notes across both languages. The 62,204 verse comparison pages have a median size of 1,637 bytes, a 95th percentile of 24,592 bytes and a maximum of 58,336 bytes. English John 3:16, including its notes and Greek analyses, is 26,856 bytes (4,784 bytes with local gzip). The first Greek division of Philo’s *On the Creation of the World* in the Polish interface is 46,327 bytes (12,237 with gzip). Reading these pages requires no SQLite download. These byte measurements and local generation timings do not establish hosted transfer time or Google rankings.
+
+The new margin is 120,401,344 bytes under the existing 800 MB gate. Another translation sharing the existing references adds its chapters and text to the comparison pages. It creates no new comparison URLs for those references. An additional literary division adds one page per locale regardless of its note count. The [growth model](corpus-growth-inventory.md#project-growth-with-explicit-assumptions) puts the additional **text alone** for ten KJV-sized translations plus 100 sample works at 191 MB, or 357 MB with twenty translations. Those larger scenarios exceed the current single-site budget even before search packages and markup. Measure each corpus addition in its PR. For a library beyond one site, a separate static Pages project per collection is a future hosting option requiring its own URL and search design and owner approval.
+
+Build with `python3 data/build/snapshot.py` and `npm --prefix app run build:pages:tar`. Verify with `python3 app/scripts/check-pages.py --tar`. For directory output use `npm --prefix app run build:pages:preview`. After building the full preview, `node app/scripts/measure-site.js` samples the generated chapter, verse and dictionary pages into `build/route-sample-report.json`. The normal `npm --prefix app run build` makes the browser test sample.
+
+## Historical measurements
 
 The first complete artifact used 1,462,438,709 bytes across 488,131 files. The static generator took 574.828 seconds on the laptop. This established the cost of repeating the complete navigation shell at every occurrence.
 

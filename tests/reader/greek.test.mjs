@@ -93,15 +93,15 @@ test("comparisons and tagged excerpts link attested words, marked TNP notes and 
     for(const locale of ["en","pl"]) {
       const render=async path=>(await view(parseRoute("/"+locale+path),read)).body;
       const comparison=await render("/Biblia/Werset/J/1/1/");
-      assert.match(comparison,/Study\/TR\/J\/1\/1\/words\/5\//);
+      assert.match(comparison,/Biblia\/Werset\/J\/1\/1\/#word-5"/);
       assert.match(comparison,/data-layer="morphology"/);
       const fathers=await render("/Ojcowie/Ignatius/Ef/0/");
       assert.match(fathers,/\/Dictionary\//);
       assert.match(fathers,/data-father/);
       const tag=await render("/Tag/fixture/");
       for(const edition of ["TNP","UBG","KJV","TR"]) assert.ok(tag.includes("<summary>"+edition+"</summary>"));
-      assert.match(tag,/TNP\/Mt\/1\/18\/notes\//);
-      assert.match(tag,/TR\/Mt\/1\/18\/words\//);
+      assert.match(tag,/Werset\/Mt\/1\/18\/#note-/);
+      assert.match(tag,/Werset\/Mt\/1\/18\/#word-/);
       assert.match(tag,/Ojcowie\/Ignatius\/Ef\/0\/#v1/);
       assert.match(tag,/\/Dictionary\//);
     }

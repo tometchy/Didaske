@@ -17,7 +17,7 @@ function read(name,params=[]) {
 }
 function render(path) { return view(parseRoute(path),read); }
 test("Public detail routes round trip across interface languages",()=>{
-  for (const path of ["/pl/Study/TNP/Łk/3/16/notes/2/","/en/Biblia/Werset/J/3/16/","/pl/Ojcowie/Ignatius/Ef/0/","/en/Dictionary/ἐν/","/pl/Study/TR/J/1/1/words/4/"]) {
+  for (const path of ["/pl/Biblia/Werset/Łk/3/16/#note-2","/en/Biblia/Werset/J/3/16/","/pl/Ojcowie/Ignatius/Ef/0/","/en/Dictionary/ἐν/","/pl/Biblia/Werset/J/1/1/#word-4"]) {
     const route=parseRoute(path);
     assert.equal(decodeURIComponent(pathFor(route)),path);
     assert.equal(parseRoute(localized(route,"en")).locale,"en");
@@ -48,7 +48,7 @@ for (const locale of ["en", "pl"]) {
     const english = await render(base + "1st1K-eng1/1-25/");
     assert.match(english.body, /id="s-24"><small>24<\/small><span lang="en">And if any one/);
     assert.match(greek.body, /id="s-24"><small>24<\/small><span lang="grc">εἰ δέ τις/);
-    const notePath = greekPath + "notes/1/1/";
+    const notePath = greekPath + "#note-1-1";
     assert.ok(greek.body.includes('href="' + notePath + '" data-detail'));
     const note = await render(notePath);
     assert.ok(note.body.includes("I p. 1 M."));
@@ -85,12 +85,12 @@ for (const locale of ["pl","en"]) {
     const verse=chapter.body.split('id="v38"')[1].split("</p>")[0];
     assert.deepEqual([...verse.matchAll(/<strong>(.*?)<\/strong>/g)].map(m=>m[1]),["Czego szukacie?"]);
     const cmp=await renderAt("/Biblia/Werset/J/3/16/");
-    assert.match(cmp.body,/notes\/1\//);assert.match(cmp.body,/notes\/2\//);
+    assert.match(cmp.body,/#note-1"/);assert.match(cmp.body,/#note-2"/);
     const notes=await Promise.all([1,2].map(n=>renderAt("/Study/TNP/J/3/16/notes/"+n+"/")));
     assert.notEqual(notes[0].body,notes[1].body);assert.match(notes[0].body,/houto/);
     const repeated=await renderAt("/Biblia/TNP/1Kor/2/");
     const p=repeated.body.split('id="v15"')[1].split("</p>")[0];
-    assert.equal((p.match(/notes\/1\//g)??[]).length,2);
+    assert.equal((p.match(/#note-1"/g)??[]).length,2);
     const html=documentHtml(parseRoute("/"+locale+"/Biblia/TNP/J/1/"),chapter,{file:"assets/main.js",css:[]});
     assert.match(html,new RegExp('<html lang="'+locale+'"'));
     assert.match(html,/hreflang="x-default"/);
@@ -98,7 +98,7 @@ for (const locale of ["pl","en"]) {
 }
 test("Greek words, source annotations and introductions are real linked content",async()=>{
   const chapter=await render("/en/Biblia/TR/J/1/");
-  assert.match(chapter.body,/\/en\/Study\/TR\/J\/1\/1\/words\/2\//);
+  assert.match(chapter.body,/\/en\/Biblia\/Werset\/J\/1\/1\/#word-2"/);
   assert.match(chapter.body,/data-book="John" data-chapter="1" data-verse="1"/);
   const word=await render("/pl/Study/TR/J/1/1/words/2/");
   assert.match(word.body,/początku/);assert.match(word.body,/ἀρχή/);assert.match(word.body,/N-DSF/);

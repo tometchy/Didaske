@@ -4,10 +4,13 @@ import gzip
 import hashlib
 import io
 import json
+import re
 import sqlite3
 import sys
 import tarfile
 from collections import Counter
+from functools import lru_cache
+from html import unescape
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
@@ -22,8 +25,8 @@ families = {
     "tag": ("Tag/{}/", "SELECT slug FROM tags"),
     "verse": ("Biblia/Werset/{}/{}/{}/", "SELECT DISTINCT b.abbr,v.chapter,v.verse FROM verses v JOIN books b USING(book_id)"),
     "chapter": ("Biblia/{}/{}/{}/", "SELECT DISTINCT source_id,b.abbr,v.chapter FROM verses v JOIN books b USING(book_id)"),
-    "note": ("Study/TNP/{}/{}/{}/notes/{}/", "SELECT b.abbr,v.chapter,v.verse,v.note_ordinal FROM verse_footnotes v JOIN books b USING(book_id)"),
-    "word": ("Study/TR/{}/{}/{}/words/{}/", "SELECT b.abbr,v.chapter,v.verse,v.position FROM strong_tokens v JOIN books b USING(book_id)"),
+    "note": ("Biblia/Werset/{}/{}/{}/#note-{}", "SELECT b.abbr,v.chapter,v.verse,v.note_ordinal FROM verse_footnotes v JOIN books b USING(book_id)"),
+    "word": ("Biblia/Werset/{}/{}/{}/#word-{}", "SELECT b.abbr,v.chapter,v.verse,v.position FROM strong_tokens v JOIN books b USING(book_id)"),
     "entry": ("Dictionary/{}/", "SELECT DISTINCT form_key FROM form_senses"),
 }
 
@@ -31,7 +34,7 @@ def relative(url):
     if not url.startswith(base_url):
         raise ValueError("Unexpected origin or base path in " + url)
     result = unquote(url[len(base_url):])
-    if ".." in result.split("/") or result.startswith("/") or urlsplit(url).query:
+    if ".." in result.split("/") or result.startswith("/") or urlsplit(url).query or urlsplit(url).fragment:
         raise ValueError("Unsafe sitemap path " + url)
     return result
 
@@ -48,15 +51,24 @@ def read_sitemap(compressed, seen, locales):
             raise ValueError("Incorrect language alternatives: " + path)
         locales[locale] += 1
 
+def study_ids(payload):
+    matches = re.findall(rb'<section id=(?:"([^"]+)"|([^ >]+)) data-study>', payload)
+    ids = {unescape((quoted or bare).decode()) for quoted, bare in matches}
+    if len(ids) != len(matches):
+        raise ValueError("Duplicate study fragment")
+    return ids
+
+
 def verify_archive(seen, locales):
     report = json.loads((root / "build/full-site-report.json").read_bytes())
     digest = hashlib.sha256()
     files, maps = set(), set()
+    details = {}
     declared_maps = set()
     db_digests = {}
     manifests = {}
     size = 0
-    with tarfile.open(root / "build/pages.tar", "r|", bufsize=1024*1024) as archive:
+    with tarfile.open(root / "build/pages.tar", "r:") as archive:
         for member in archive:
             path = member.name
             if not member.isfile() or path.startswith("/") or ".." in path.split("/") or path in files:
@@ -67,6 +79,8 @@ def verify_archive(seen, locales):
             digest.update(path.encode("utf8") + b"\x00" + str(len(payload)).encode("ascii") + b"\x00")
             digest.update(payload)
             size += len(payload)
+            if path.endswith("/index.html") and b" data-study>" in payload:
+                details[path[:-10]] = study_ids(payload)
             if path == "sitemap.xml":
                 declared_maps = {relative(node.text) for node in ET.fromstring(payload).findall(f".//{sitemap}loc")}
             elif path.startswith("sitemap-") and path.endswith(".xml.gz"):
@@ -85,28 +99,40 @@ def verify_archive(seen, locales):
         expected = json.loads((root / "build" / filename).read_bytes())
         if manifests.get("data/" + filename) != expected or db_digests.get(f"data/{database}.sqlite3.gz") != expected["sha256"]:
             raise ValueError(f"Archived {database} database or manifest differs from the local snapshot")
-    return lambda path: path + "index.html" in files
+    return (lambda path: path + "index.html" in files), (lambda path: details.get(path, ()))
 
 def verify(use_tar):
     locales = Counter()
     seen = set()
     if use_tar:
-        exists = verify_archive(seen, locales)
+        exists, detail_ids = verify_archive(seen, locales)
     else:
+        @lru_cache(maxsize=128)
+        def detail_ids(path):
+            return study_ids((dist / path / "index.html").read_bytes())
+
         exists = lambda path: (dist / path / "index.html").is_file()
         for node in ET.parse(dist / "sitemap.xml").findall(f".//{sitemap}loc"):
             read_sitemap((dist / relative(node.text)).read_bytes(), seen, locales)
     for path in seen:
         if not exists(path):
             raise FileNotFoundError(path)
+
+    def check_target(target):
+        if target in seen:
+            return
+        parent, marker, fragment = target.rpartition("/#")
+        page = parent + "/"
+        if not marker or page not in seen or fragment not in detail_ids(page):
+            raise ValueError("Missing indexed page or study fragment: " + target)
+
     counts = Counter()
     with sqlite3.connect(f"file:{root / 'build/content.sqlite3'}?mode=ro", uri=True) as db:
         for kind, (pattern, query) in families.items():
             for row in db.execute(query):
                 for locale in ("pl", "en"):
                     path = f"{locale}/{pattern.format(*row)}"
-                    if path not in seen:
-                        raise ValueError("Missing expected corpus route: " + path)
+                    check_target(path)
                     counts[kind] += 1
     with sqlite3.connect(f"file:{root / 'build/literature.sqlite3'}?mode=ro", uri=True) as db:
         sections = ["Teksty/"]
@@ -125,12 +151,11 @@ def verify(use_tar):
             FROM passages p JOIN editions USING(author_id,work_id,edition_id), json_each(p.segments) s
             WHERE legacy=0 AND json_type(s.value, '$.note') IS NOT NULL GROUP BY p.rowid
         """):
-            sections.extend(f"Teksty/{author}/{work}/{edition}/{division}/notes/{ref}/{i}/" for i in range(1, number+1))
+            sections.extend(f"Teksty/{author}/{work}/{edition}/{division}/#note-{ref}-{i}" for i in range(1, number+1))
         for section in set(sections):
             for locale in ("pl", "en"):
                 path = f"{locale}/{section}"
-                if path not in seen:
-                    raise ValueError("Missing expected literature route: " + path)
+                check_target(path)
                 counts["literature"] += 1
     if not seen or locales["pl"] != locales["en"]:
         raise ValueError("Unequal or absent locale coverage")

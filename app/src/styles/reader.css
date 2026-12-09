@@ -183,3 +183,8 @@ body:is([data-edge="top"], [data-edge="bottom"]) .search-suggestions { max-heigh
 @media (pointer: coarse) {
   .panel-menu-button, .reading-pane-tools button { min-height: 2.75rem; }
 }
+
+/* Fragment links select one complete study detail even without JavaScript. */
+#study-sections, #study-sections > section { display: none; }
+body:has(#study-sections > :target) #app { display: none; }
+#study-sections:has(> :target), #study-sections > :target { display: block; }

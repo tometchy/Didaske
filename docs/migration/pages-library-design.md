@@ -1,5 +1,7 @@
 # A16. GitHub Pages and the expanding Didaske library
 
+**Public delivery decision, 9 December 2026.** The owner chose a single static GitHub Pages site and approved fragment addresses for contextual details. The current implementation and its capacity are documented in the [Pages measurements](pages-measurement.md). The two-origin design below is a historical proposal.
+
 **Decision for implementation planning, 1 December 2026.** Keep one reader, one public origin and the current full-site Pages build. Generate the same static HTML and named SQLite queries from a catalog of editions. Teach the build to emit a small Pages site for the application and a separately publishable collection of static reading pages and downloadable editions. Develop both outputs locally. Use the single-site output for as long as it meets the existing gates. Moving any public content to another host requires the owner's channel and cost decision. [Owner requirements](literature-expansion.md) · [Roadmap](migration-roadmap.md)
 
 ## Why make this change now?
