@@ -1,0 +1,78 @@
+name: Prepare offline local validation kit
+on:
+  push:
+    branches: ['codex/local-validation-kit-cee7766']
+permissions:
+  contents: read
+
+jobs:
+  kit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'cee7766f9a26f588145ef0c9344eb7b657a15300'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Archive the exact reviewed source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'cee7766f9a26f588145ef0c9344eb7b657a15300'
+          mkdir -p "$RUNNER_TEMP/validation-kit"
+          git archive --format=tar.gz --output="$RUNNER_TEMP/validation-kit/source.tar.gz" HEAD
+          printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" > "$RUNNER_TEMP/validation-kit/revision.txt"
+          cd "$RUNNER_TEMP/validation-kit"
+          sha256sum source.tar.gz > source.sha256
+      - name: Install locked dependencies and browser
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/validation-browsers
+        run: |
+          npm ci --prefix app --no-audit --no-fund
+          app/node_modules/.bin/playwright install chromium
+      - name: Archive offline test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          kit="$RUNNER_TEMP/validation-kit"
+          tar -czf "$kit/dependencies.tar.gz" -C app node_modules
+          tar -czf "$kit/node.tar.gz" -C "$(dirname "$(dirname "$(command -v node)")")" .
+          tar -czf "$kit/browser.tar.gz" -C "$RUNNER_TEMP/validation-browsers" .
+          cd "$kit"
+          sha256sum dependencies.tar.gz node.tar.gz browser.tar.gz > dependencies.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-source-cee7766
+          path: |
+            ${{ runner.temp }}/validation-kit/source.tar.gz
+            ${{ runner.temp }}/validation-kit/source.sha256
+            ${{ runner.temp }}/validation-kit/revision.txt
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-dependencies-cee7766
+          path: |
+            ${{ runner.temp }}/validation-kit/dependencies.tar.gz
+            ${{ runner.temp }}/validation-kit/dependencies.sha256
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-node-cee7766
+          path: ${{ runner.temp }}/validation-kit/node.tar.gz
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-browser-cee7766
+          path: ${{ runner.temp }}/validation-kit/browser.tar.gz
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
