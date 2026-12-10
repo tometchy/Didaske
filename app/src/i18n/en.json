@@ -75,6 +75,7 @@
     "checking": "Checking the latest public release…",
     "checkOnWeb": "Open the web Application page with JavaScript enabled to check which packages are available, or browse GitHub Releases.",
     "notListed": "Not confirmed available",
+    "notAvailable": "Not available in this release",
     "noRelease": "No public stable release has been published yet.",
     "noPackages": "The latest release has no recognized verified package listings.",
     "lookupFailed": "Could not check availability. Browse GitHub Releases instead.",
@@ -93,11 +94,11 @@
     },
     "android": {
       "title": "Android",
-      "instructions": "Install the signed ARM64 APK from a published release when available. Android may ask you to allow installation from your browser. Google Play publication is pending. Development debug APKs are for testing only; their signing identity may differ."
+      "instructions": "Install the signed ARM64 APK from a published release when available. Android may ask you to allow installation from your browser. Google Play publication is pending. Development debug APKs are for testing only; their signing identity may differ. Until a signed APK is available, use didaske.com in the browser."
     },
     "ios": {
       "title": "iOS (iPhone and iPad)",
-      "instructions": "Native installation is pending Apple signing, provisioning and TestFlight/App Store approval. Simulator builds run on a Mac, not on a physical iPhone. Until then use didaske.com in Safari."
+      "instructions": "Native installation is pending Apple signing, provisioning and TestFlight/App Store approval. Simulator builds run on a Mac, not on a physical iPhone. Until then, open didaske.com in Safari, tap Share, then Add to Home Screen to create a web shortcut. This is not a native or offline installation."
     }
   },
   "unavailable": "This passage is unavailable.",

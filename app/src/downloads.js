@@ -67,12 +67,14 @@ export async function mountDownloads(root, locale, request = fetch) {
     status.textContent = Object.keys(assets).length ? d.latest + " " + release.tag_name : d.noPackages;
     for (const row of downloads.querySelectorAll("[data-release-asset]")) {
       const url = assets[row.dataset.releaseAsset];
-      if (!url) continue;
+      const state = row.querySelector("[data-asset-state]");
+      if (!state) continue;
+      if (!url) { state.textContent = d.notAvailable; continue; }
       const link = row.ownerDocument.createElement("a");
       link.href = url;
       link.textContent = d.download;
-      const state = row.querySelector("[data-asset-state]");
-      if (state) state.replaceWith(link);
+      link.setAttribute("aria-label", d.download + " " + row.querySelector("span").textContent);
+      state.replaceWith(link);
     }
   } catch {
     status.textContent = d.lookupFailed;

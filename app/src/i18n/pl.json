@@ -75,6 +75,7 @@
     "checking": "Sprawdzanie najnowszego publicznego wydania…",
     "checkOnWeb": "Otwórz stronę Aplikacja w przeglądarce z włączonym JavaScriptem, aby sprawdzić dostępność pakietów, lub przejdź do GitHub Releases.",
     "notListed": "Dostępność niepotwierdzona",
+    "notAvailable": "Niedostępny w tym wydaniu",
     "noRelease": "Nie opublikowano jeszcze stabilnego publicznego wydania.",
     "noPackages": "W najnowszym wydaniu nie znaleziono rozpoznanych, zweryfikowanych pozycji pakietów.",
     "lookupFailed": "Nie udało się sprawdzić dostępności. Przejdź do GitHub Releases.",
@@ -93,11 +94,11 @@
     },
     "android": {
       "title": "Android",
-      "instructions": "Gdy będzie dostępny, zainstaluj podpisany APK ARM64 z publicznego wydania. Android może poprosić o zgodę na instalację z przeglądarki. Publikacja w Google Play jest w przygotowaniu. Testowe APK debug służą wyłącznie do testowania; ich klucz podpisu może się różnić."
+      "instructions": "Gdy będzie dostępny, zainstaluj podpisany APK ARM64 z publicznego wydania. Android może poprosić o zgodę na instalację z przeglądarki. Publikacja w Google Play jest w przygotowaniu. Testowe APK debug służą wyłącznie do testowania; ich klucz podpisu może się różnić. Do czasu udostępnienia podpisanego APK korzystaj z didaske.com w przeglądarce."
     },
     "ios": {
       "title": "iOS (iPhone i iPad)",
-      "instructions": "Instalacja natywna wymaga podpisu Apple, profilu dystrybucyjnego i zatwierdzenia TestFlight/App Store. Kompilacje symulatora działają na Macu, nie na fizycznym iPhonie. Do tego czasu korzystaj z didaske.com w Safari."
+      "instructions": "Instalacja natywna wymaga podpisu Apple, profilu dystrybucyjnego i zatwierdzenia TestFlight/App Store. Kompilacje symulatora działają na Macu, nie na fizycznym iPhonie. Do tego czasu otwórz didaske.com w Safari, wybierz Udostępnij, a następnie Do ekranu początkowego, aby dodać skrót do strony. To nie jest instalacja natywna ani offline."
     }
   },
   "unavailable": "Ten fragment jest niedostępny.",
