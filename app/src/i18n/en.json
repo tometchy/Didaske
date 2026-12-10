@@ -82,7 +82,7 @@
     "download": "Download",
     "allReleases": "All releases and release notes (GitHub)",
     "testBuilds": "Development CI builds (GitHub sign-in required; temporary test artifacts, not public releases)",
-    "flatpak": "Flathub publication is pending. A development Flatpak can be tested from the CI builds below: extract the bundle, run flatpak install --user ./Didaske-linux-ARCH.flatpak (replace ARCH with x86_64 or aarch64), then flatpak run --branch=dev com.didaske.Didaske.Dev. The GNOME 51 runtime from Flathub is required. Updates are manual until Flathub publication.",
+    "flatpak": "Flathub publication is pending. Download the development Flatpak for your architecture from the release (or CI builds below), install the GNOME 51 runtime from Flathub, run flatpak install --user ./Didaske-linux-ARCH.flatpak (replace ARCH with x86_64 or aarch64), then flatpak run --branch=dev com.didaske.Didaske.Dev. Updates are manual until Flathub publication.",
     "windows": {
       "title": "Windows",
       "instructions": "Run the x86-64 installer. The ARM64 executable is a preview, not an installer. WebView2 is required. The signed standalone installer checks for updates in Didaske."

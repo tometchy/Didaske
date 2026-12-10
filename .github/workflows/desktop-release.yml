@@ -73,7 +73,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf flatpak
       - run: npm ci
         working-directory: app
       - name: Build the preview executable and standalone installer
@@ -118,6 +118,14 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: python app/src-tauri/desktop-release.py bundle "$DIDASKE_VERSION" release --platform ${{ matrix.platform }}
+      - name: Package and test the development Flatpak
+        if: runner.os == 'Linux'
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.gnome.Platform//51
+          app/src-tauri/flatpak/package.sh "release/Didaske-${{ matrix.platform }}-preview" "release/Didaske-${{ matrix.platform }}.flatpak"
+          flatpak install --user -y --noninteractive --bundle "release/Didaske-${{ matrix.platform }}.flatpak"
+          flatpak run --branch=dev com.didaske.Didaske.Dev --self-test
       - name: Test packaged AppImage
         if: runner.os == 'Linux'
         env:
@@ -182,9 +190,7 @@ jobs:
       - name: Build ARM64 release APK
         working-directory: app
         run: |
-          npm run tauri -- android init --ci --skip-targets-install
-          python3 -c 'import json,os; print(json.dumps({"version":os.environ["DIDASKE_VERSION"],"bundle":{"android":{"versionCode":int(os.environ["ANDROID_VERSION_CODE"])}}}))' > "$RUNNER_TEMP/android.json"
-          npm run tauri -- android build --ci --target aarch64 --apk --config "$RUNNER_TEMP/android.json"
+          bash src-tauri/build-android-release.sh
       - name: Sign and inspect the APK
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -193,29 +199,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
-          set -euo pipefail
-          for setting in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_STORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_CERT_SHA256; do
-            if [[ -z "${!setting}" ]]; then echo "::error::Missing Android release setting $setting"; exit 1; fi
-          done
-          umask 077
-          key="$RUNNER_TEMP/android-release.jks"
-          trap 'rm -f "$key"' EXIT
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key"
-          shopt -s globstar nullglob
-          packages=(app/src-tauri/gen/android/app/build/outputs/apk/**/*release*.apk)
-          test "${#packages[@]}" -eq 1
-          sdk="$ANDROID_HOME/build-tools/37.0.0"
-          mkdir -p release
-          output=release/Didaske-android-arm64.apk
-          "$sdk/zipalign" -P 16 -f 4 "${packages[0]}" "$RUNNER_TEMP/aligned.apk"
-          "$sdk/apksigner" sign --ks "$key" --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_STORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out "$output" "$RUNNER_TEMP/aligned.apk"
-          "$sdk/apksigner" verify --print-certs "$output" > "$RUNNER_TEMP/apk-cert"
-          cert=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/apk-cert")
-          test "$cert" = "$ANDROID_CERT_SHA256"
-          "$sdk/aapt" dump badging "$output" > "$RUNNER_TEMP/apk-badging"
-          grep -F "package: name='com.didaske.Didaske.Dev' versionCode='$ANDROID_VERSION_CODE' versionName='$DIDASKE_VERSION'" "$RUNNER_TEMP/apk-badging"
-          grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/apk-badging"
-          if grep -q '^application-debuggable' "$RUNNER_TEMP/apk-badging"; then exit 1; fi
+          bash app/src-tauri/android-release.sh
       - uses: actions/upload-artifact@v4
         with:
           name: android-arm64

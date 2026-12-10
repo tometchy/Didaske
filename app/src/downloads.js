@@ -10,12 +10,14 @@ const channels = [
   ]],
   ["linux", [
     ["Didaske-linux-x86_64.AppImage", "Linux x86-64 (AppImage)", true],
-    ["Didaske-linux-aarch64.AppImage", "Linux ARM64 (AppImage)", true]
+    ["Didaske-linux-aarch64.AppImage", "Linux ARM64 (AppImage)", true],
+    ["Didaske-linux-x86_64.flatpak", "Linux x86-64 (Flatpak, dev)", false],
+    ["Didaske-linux-aarch64.flatpak", "Linux ARM64 (Flatpak, dev)", false]
   ]],
   ["android", [["Didaske-android-arm64.apk", "Android ARM64 (APK)", false]]],
   ["ios", []]
 ];
-const names = new Set(channels.flatMap(([, assets]) => assets.map(([name]) => name)));
+
 
 export function releaseDownloads(release) {
   const result = {};
@@ -28,7 +30,7 @@ export function releaseDownloads(release) {
   const assets = new Map(release.assets.filter(valid).map(asset => [asset.name, asset]));
   for (const [, entries] of channels) {
     for (const [name, , signed] of entries) {
-      if (!names.has(name) || !assets.has(name)) continue;
+      if (!assets.has(name)) continue;
       if (signed && (!assets.has(name + ".sig") || !assets.has("desktop-update.json"))) continue;
       result[name] = assets.get(name).browser_download_url;
     }
@@ -69,7 +71,8 @@ export async function mountDownloads(root, locale, request = fetch) {
       const link = row.ownerDocument.createElement("a");
       link.href = url;
       link.textContent = d.download;
-      row.querySelector("[data-asset-state]").replaceWith(link);
+      const state = row.querySelector("[data-asset-state]");
+      if (state) state.replaceWith(link);
     }
   } catch {
     status.textContent = d.lookupFailed;

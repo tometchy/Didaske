@@ -4,11 +4,11 @@ import { downloadsView, releaseDownloads } from "../../app/src/downloads.js";
 const repo = "https://github.com/tometchy/Didaske/releases";
 const asset = name => ({name, state:"uploaded", size:42, digest:"sha256:"+"a".repeat(64), browser_download_url:repo+"/download/v0.1.42/"+name});
 const release = assets => ({tag_name:"v0.1.42", draft:false, prerelease:false, assets});
-const linux = "Didaske-linux-aarch64.AppImage", android = "Didaske-android-arm64.apk";
+const linux = "Didaske-linux-aarch64.AppImage", android = "Didaske-android-arm64.apk", flatpak = "Didaske-linux-aarch64.flatpak";
 
 test("Only recognized assets in a stable release get direct links", () => {
-  const result = releaseDownloads(release([asset(linux),asset(linux+".sig"),asset("desktop-update.json"),asset(android),asset("other.exe")]));
-  assert.deepEqual(result,{[linux]:asset(linux).browser_download_url,[android]:asset(android).browser_download_url});
+  const result = releaseDownloads(release([asset(linux),asset(linux+".sig"),asset("desktop-update.json"),asset(android),asset(flatpak),asset("other.exe")]));
+  assert.deepEqual(result,{[linux]:asset(linux).browser_download_url,[android]:asset(android).browser_download_url,[flatpak]:asset(flatpak).browser_download_url});
   assert.deepEqual(releaseDownloads({...release([asset(android)]),draft:true}),{});
   assert.deepEqual(releaseDownloads({...release([asset(android)]),prerelease:true}),{});
   assert.deepEqual(releaseDownloads(release([asset(linux)])),{});
