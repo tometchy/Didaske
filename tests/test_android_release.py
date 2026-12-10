@@ -1,4 +1,6 @@
 """Release APK metadata contract (synthetic files; actual signing is tested in CI)."""
+import base64
+import hashlib
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -10,8 +12,17 @@ spec = importlib.util.spec_from_file_location(
 )
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-CERT = "a" * 64
-SIGNERS = "Signer #1 certificate SHA-256 digest: " + CERT + "\n"
+# Synthetic DER bytes: cryptographic APK verification is performed by apksigner
+# in the release rehearsal; this tests only the certificate identity parser.
+DER = b"fixture-certificate-der"
+CERT = hashlib.sha256(DER).hexdigest()
+
+
+def pem(der=DER):
+    return "-----BEGIN CERTIFICATE-----\n" + base64.b64encode(der).decode() + "\n-----END CERTIFICATE-----\n"
+
+
+SIGNERS = "Signer #1 certificate SHA-256 digest: " + CERT + "\n" + pem()
 BADGING = "package: name='com.didaske.Didaske.Dev' versionCode='42' versionName='0.1.42' compileSdkVersion='37'\n"
 
 
@@ -27,7 +38,10 @@ class AndroidReleaseTest(unittest.TestCase):
     def test_valid_metadata_does_not_depend_on_badging_native_code_format(self):
         self.check()
         self.check(badging=BADGING + "native-code: 'arm64-v8a'  \n")
-        self.check(cert=SIGNERS.upper().replace("SIGNER #1 CERTIFICATE SHA-256 DIGEST:", "Signer #1 certificate SHA-256 digest:"))
+        self.check(cert="Signer (minSdkVersion=28, maxSdkVersion=32) certificate SHA-256 digest: " + CERT + "\n" + pem())
+        self.check(cert=pem().replace("\n", "\r\n"))
+        self.check(cert=pem() + pem())
+        self.check(cert="arbitrary display format\n" + pem())
 
     def test_wrong_version_and_package(self):
         for key, old, new in (("versionCode", "'42'", "'1'"),
@@ -38,9 +52,13 @@ class AndroidReleaseTest(unittest.TestCase):
 
     def test_rejects_bad_signer_and_debug_and_abi(self):
         with self.assertRaisesRegex(ValueError, "certificate mismatch"):
-            self.check(cert=SIGNERS.replace(CERT, "b" * 64))
+            self.check(cert=pem(b"wrong-certificate"))
         with self.assertRaisesRegex(ValueError, "certificate mismatch"):
-            self.check(cert=SIGNERS + SIGNERS.replace("#1", "#2"))
+            self.check(cert=SIGNERS + pem(b"second-certificate"))
+        with self.assertRaisesRegex(ValueError, "certificate mismatch"):
+            self.check(cert="Signer #1 certificate SHA-256 digest: " + CERT)
+        with self.assertRaisesRegex(ValueError, "certificate mismatch"):
+            self.check(cert=SIGNERS + "-----BEGIN CERTIFICATE-----\n")
         with self.assertRaisesRegex(ValueError, "debuggable"):
             self.check(badging=BADGING + "application-debuggable\n")
         with self.assertRaisesRegex(ValueError, "ABIs mismatch"):

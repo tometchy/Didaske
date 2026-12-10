@@ -1,4 +1,6 @@
 """Check a signed Android release's public metadata without logging credentials."""
+import base64
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -7,12 +9,20 @@ import zipfile
 
 
 def verify(apk, certificates, badging, expected_cert, version, version_code):
-    signers = re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$",
-                         certificates, re.MULTILINE)
+    # apksigner verifies the APK before emitting certificates. The text labels
+    # depend on signing scheme/SDK; hash the actual DER instead of parsing them.
     if not re.fullmatch(r"[a-f0-9]{64}", expected_cert):
         raise ValueError("Expected certificate fingerprint must contain 64 lowercase hexadecimal digits")
-    if len(signers) != 1 or signers[0].lower() != expected_cert:
-        raise ValueError(f"APK signing certificate mismatch: expected one matching signer, found {len(signers)}")
+    blocks = re.findall(r"^-----BEGIN CERTIFICATE-----[ \t]*\r?\n([A-Za-z0-9+/=\r\n]+)^-----END CERTIFICATE-----[ \t]*\r?$",
+                        certificates, re.MULTILINE)
+    if not blocks or len(blocks) != certificates.count("-----BEGIN CERTIFICATE-----") or len(blocks) != certificates.count("-----END CERTIFICATE-----"):
+        raise ValueError("APK signing certificate mismatch: missing or malformed PEM output from apksigner")
+    signers = {hashlib.sha256(base64.b64decode("".join(block.splitlines()), validate=True)).hexdigest()
+               for block in blocks}
+    # Repeated copies of the same certificate across SDK ranges are safe;
+    # reject every unexpected identity (including a distinct source stamp).
+    if signers != {expected_cert}:
+        raise ValueError(f"APK signing certificate mismatch: expected one distinct matching certificate, found {len(signers)}")
     package = next((line for line in badging.splitlines() if line.startswith("package:")), "")
     fields = dict(re.findall(r"([A-Za-z][A-Za-z0-9]*)='([^']*)'", package))
     expected = {"name": "com.didaske.Didaske.Dev", "versionCode": str(version_code), "versionName": version}
