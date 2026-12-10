@@ -43,36 +43,69 @@ jobs:
           tar -czf "$kit/browser.tar.gz" -C "$RUNNER_TEMP/validation-browsers" .
           cd "$kit"
           sha256sum dependencies.tar.gz node.tar.gz browser.tar.gz > dependencies.sha256
+      - name: Split large archives below the connector file limit
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/validation-kit"
+          split -b 60M -d -a 2 dependencies.tar.gz dependencies.part-
+          split -b 60M -d -a 2 browser.tar.gz browser.part-
+          mkdir -p chunks
+          for part in *.part-*; do
+            mkdir "chunks/$part"
+            mv "$part" "chunks/$part/"
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: offline-source-cee7766
-          path: |
-            ${{ runner.temp }}/validation-kit/source.tar.gz
-            ${{ runner.temp }}/validation-kit/source.sha256
-            ${{ runner.temp }}/validation-kit/revision.txt
+          name: offline-checksums-cee7766
+          path: ${{ runner.temp }}/validation-kit/dependencies.sha256
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-dependencies.part-00-cee7766
+          path: ${{ runner.temp }}/validation-kit/chunks/dependencies.part-00/dependencies.part-00
           compression-level: 0
           retention-days: 3
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: offline-dependencies-cee7766
-          path: |
-            ${{ runner.temp }}/validation-kit/dependencies.tar.gz
-            ${{ runner.temp }}/validation-kit/dependencies.sha256
+          name: offline-dependencies.part-01-cee7766
+          path: ${{ runner.temp }}/validation-kit/chunks/dependencies.part-01/dependencies.part-01
           compression-level: 0
           retention-days: 3
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: offline-node-cee7766
-          path: ${{ runner.temp }}/validation-kit/node.tar.gz
+          name: offline-browser.part-00-cee7766
+          path: ${{ runner.temp }}/validation-kit/chunks/browser.part-00/browser.part-00
           compression-level: 0
           retention-days: 3
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: offline-browser-cee7766
-          path: ${{ runner.temp }}/validation-kit/browser.tar.gz
+          name: offline-browser.part-01-cee7766
+          path: ${{ runner.temp }}/validation-kit/chunks/browser.part-01/browser.part-01
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-browser.part-02-cee7766
+          path: ${{ runner.temp }}/validation-kit/chunks/browser.part-02/browser.part-02
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-browser.part-03-cee7766
+          path: ${{ runner.temp }}/validation-kit/chunks/browser.part-03/browser.part-03
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-browser.part-04-cee7766
+          path: ${{ runner.temp }}/validation-kit/chunks/browser.part-04/browser.part-04
           compression-level: 0
           retention-days: 3
           if-no-files-found: error
