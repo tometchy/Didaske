@@ -12,7 +12,7 @@ permissions:
 jobs:
   package:
     if: >-
-      (vars.DIDASKE_BUILD_DESKTOP == 'true' || vars.DIDASKE_PUBLISH_DESKTOP == 'true') &&
+      (vars.DIDASKE_BUILD_DESKTOP == 'true' || vars.DIDASKE_PUBLISH_DESKTOP != 'false') &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository
@@ -52,6 +52,15 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - name: Check release signing configuration
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$DIDASKE_UPDATER_PUBLIC_KEY" || -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            echo '::error::Configure the protected desktop-release environment signing key and public key before publishing.'
+            exit 1
+          fi
       - name: Select Rust
         shell: bash
         run: |
@@ -130,9 +139,96 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  android:
+    if: >-
+      vars.DIDASKE_PUBLISH_ANDROID == 'true' &&
+      vars.DIDASKE_PUBLISH_DESKTOP != 'false' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    environment: android-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      DIDASKE_VERSION: 0.1.${{ github.event.workflow_run.run_number }}
+      ANDROID_VERSION_CODE: ${{ github.event.workflow_run.run_number }}
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: rustup default 1.100.0
+      - run: npm ci --prefix app
+      - run: node app/store-listings/check.mjs
+      - name: Configure SDK and Rust target
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.2.12479018'
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android
+      - name: Build ARM64 release APK
+        working-directory: app
+        run: |
+          npm run tauri -- android init --ci --skip-targets-install
+          python3 -c 'import json,os; print(json.dumps({"version":os.environ["DIDASKE_VERSION"],"bundle":{"android":{"versionCode":int(os.environ["ANDROID_VERSION_CODE"])}}}))' > "$RUNNER_TEMP/android.json"
+          npm run tauri -- android build --ci --target aarch64 --apk --config "$RUNNER_TEMP/android.json"
+      - name: Sign and inspect the APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          for setting in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_STORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_CERT_SHA256; do
+            if [[ -z "${!setting}" ]]; then echo "::error::Missing Android release setting $setting"; exit 1; fi
+          done
+          umask 077
+          key="$RUNNER_TEMP/android-release.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key"
+          shopt -s globstar nullglob
+          packages=(app/src-tauri/gen/android/app/build/outputs/apk/**/*release*.apk)
+          test "${#packages[@]}" -eq 1
+          sdk="$ANDROID_HOME/build-tools/37.0.0"
+          mkdir -p release
+          output=release/Didaske-android-arm64.apk
+          "$sdk/zipalign" -P 16 -f 4 "${packages[0]}" "$RUNNER_TEMP/aligned.apk"
+          "$sdk/apksigner" sign --ks "$key" --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_STORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out "$output" "$RUNNER_TEMP/aligned.apk"
+          "$sdk/apksigner" verify --print-certs "$output" > "$RUNNER_TEMP/apk-cert"
+          cert=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/apk-cert")
+          test "$cert" = "$ANDROID_CERT_SHA256"
+          "$sdk/aapt" dump badging "$output" > "$RUNNER_TEMP/apk-badging"
+          grep -F "package: name='com.didaske.Didaske.Dev' versionCode='$ANDROID_VERSION_CODE' versionName='$DIDASKE_VERSION'" "$RUNNER_TEMP/apk-badging"
+          grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/apk-badging"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/apk-badging"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64
+          path: release/Didaske-android-arm64.apk
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    needs: package
-    if: vars.DIDASKE_PUBLISH_DESKTOP == 'true'
+    needs: [package, android]
+    if: >-
+      always() && needs.package.result == 'success' &&
+      (needs.android.result == 'success' || needs.android.result == 'skipped') &&
+      vars.DIDASKE_PUBLISH_DESKTOP != 'false'
     runs-on: ubuntu-24.04
     concurrency:
       group: desktop-release-publication
