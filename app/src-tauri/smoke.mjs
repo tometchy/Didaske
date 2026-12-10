@@ -205,5 +205,6 @@ try {
   if (session) await request('/session/' + session, undefined, 'DELETE').catch(() => {});
   driver.kill();
   await stopped;
-  await rm(profile, {recursive:true,force:true});
+  // The WebKit GPU process can finish writing Mesa's cache after the driver exits.
+  await rm(profile, {recursive:true, force:true, maxRetries:5, retryDelay:200});
 }
