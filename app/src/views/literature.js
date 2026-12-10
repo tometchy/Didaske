@@ -1,7 +1,6 @@
 import { editionPreferenceKey, localized } from "../routes.js";
 import { catalog } from "../i18n/index.js";
 import { editionSwitcher, esc, grid, link, section } from "./html.js";
-import { pdfView } from "./pdf.js";
 
 const classifications = ["christian", "non-christian"];
 const localTitle = (row, locale) => row["title_" + locale] || row.title_en || row.work_id;
@@ -69,7 +68,7 @@ export async function literatureView(route, read) {
       .map(row => a("literaryAuthor", row["name_" + locale], {author:row.author_id}));
     return model(t.literature, section(t.authors,
       `<nav class="catalog-filters" aria-label="${esc(t.authors)}">${filters}</nav>` + grid(list)) +
-      search(t.literature) + (kind === "literature" ? pdfView(locale) : ""));
+      search(t.literature));
   }
 
   const person = authors.find(row => row.author_id === author);
