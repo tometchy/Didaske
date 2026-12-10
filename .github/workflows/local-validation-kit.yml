@@ -1,4 +1,4 @@
-name: Prepare offline local validation kit
+name: Preserve Application review screenshots
 on:
   push:
     branches: ['codex/local-validation-kit-cee7766']
@@ -6,106 +6,102 @@ permissions:
   contents: read
 
 jobs:
-  kit:
+  before:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'cee7766f9a26f588145ef0c9344eb7b657a15300'
+          ref: '2cd796e1cb33a41eecf4d0137b8f397327d0f2fa'
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Archive the exact reviewed source revision
+      - run: bash scripts/setup-visual-tests.sh --with-deps
+      - name: Capture the unchanged base Application page
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'cee7766f9a26f588145ef0c9344eb7b657a15300'
-          mkdir -p "$RUNNER_TEMP/validation-kit"
-          git archive --format=tar.gz --output="$RUNNER_TEMP/validation-kit/source.tar.gz" HEAD
-          printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" > "$RUNNER_TEMP/validation-kit/revision.txt"
-          cd "$RUNNER_TEMP/validation-kit"
-          sha256sum source.tar.gz > source.sha256
-      - name: Install locked dependencies and browser
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/validation-browsers
-        run: |
-          npm ci --prefix app --no-audit --no-fund
-          app/node_modules/.bin/playwright install chromium
-      - name: Archive offline test dependencies
+          export FONTCONFIG_FILE="$PWD/tests/visual/fonts.conf"
+          python3 data/build/snapshot.py
+          npm --prefix app run build
+          scratch=$(mktemp -d)
+          python3 scripts/serve-preview.py "$scratch/port" > "$scratch/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; rm -rf "$scratch"' EXIT
+          for i in {1..100}; do test -s "$scratch/port" && break; sleep .1; done
+          export BASE_URL="http://127.0.0.1:$(cat "$scratch/port")"
+          export CAPTURES="$RUNNER_TEMP/base-captures"
+          mkdir "$CAPTURES"
+          cd app
+          node --input-type=module <<'JS'
+          import { chromium } from "@playwright/test";
+          const browser = await chromium.launch();
+          for (const [device,options] of Object.entries({
+            desktop:{viewport:{width:1280,height:840}},
+            phone:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}
+          })) {
+            for (const locale of ["pl","en"]) {
+              const page=await browser.newPage({...options,locale:"en-US",reducedMotion:"reduce"});
+              await page.goto(process.env.BASE_URL+"/"+locale+"/App/");
+              await page.getByText(locale==="pl"?"Publiczne pliki do pobrania pojawią się tutaj":"Public downloads will appear here",{exact:false}).first().waitFor();
+              await page.evaluate(()=>document.fonts.ready);
+              await page.screenshot({path:process.env.CAPTURES+"/"+locale+"-"+device+"-before.png",fullPage:true});
+              await page.close();
+            }
+          }
+          await browser.close();
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application-base-captures
+          path: ${{ runner.temp }}/base-captures/*.png
+          retention-days: 7
+          if-no-files-found: error
+  preserve:
+    needs: before
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'codex/local-validation-kit-cee7766'
+      - uses: actions/download-artifact@v4
+        with:
+          name: application-base-captures
+          path: ${{ runner.temp }}/before
+      - uses: actions/download-artifact@v4
+        with:
+          name: application-page-captures
+          run-id: 48543998404
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/after
+      - name: Commit only the synthetic review captures to the evidence branch
         shell: bash
         run: |
           set -euo pipefail
-          kit="$RUNNER_TEMP/validation-kit"
-          tar -czf "$kit/dependencies.tar.gz" -C app node_modules
-          tar -czf "$kit/node.tar.gz" -C "$(dirname "$(dirname "$(command -v node)")")" .
-          tar -czf "$kit/browser.tar.gz" -C "$RUNNER_TEMP/validation-browsers" .
-          cd "$kit"
-          sha256sum dependencies.tar.gz node.tar.gz browser.tar.gz > dependencies.sha256
-      - name: Split large archives below the connector file limit
-        shell: bash
-        run: |
-          cd "$RUNNER_TEMP/validation-kit"
-          split -b 60M -d -a 2 dependencies.tar.gz dependencies.part-
-          split -b 60M -d -a 2 browser.tar.gz browser.part-
-          mkdir -p chunks
-          for part in *.part-*; do
-            mkdir "chunks/$part"
-            mv "$part" "chunks/$part/"
+          target=review-captures/PR-12
+          mkdir -p "$target"
+          for locale in pl en; do
+            for device in desktop phone; do
+              cp "$RUNNER_TEMP/before/$locale-$device-before.png" "$target/"
+              for state in available unavailable; do
+                mapfile -t matches < <(find "$RUNNER_TEMP/after" -type f -path "*/application-downloads-*-$device/application-$locale-$state.png")
+                test "${#matches[@]}" -eq 1
+                cp "${matches[0]}" "$target/$locale-$device-$state.png"
+              done
+            done
           done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: offline-checksums-cee7766
-          path: ${{ runner.temp }}/validation-kit/dependencies.sha256
-          retention-days: 3
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: offline-dependencies.part-00-cee7766
-          path: ${{ runner.temp }}/validation-kit/chunks/dependencies.part-00/dependencies.part-00
-          compression-level: 0
-          retention-days: 3
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: offline-dependencies.part-01-cee7766
-          path: ${{ runner.temp }}/validation-kit/chunks/dependencies.part-01/dependencies.part-01
-          compression-level: 0
-          retention-days: 3
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: offline-browser.part-00-cee7766
-          path: ${{ runner.temp }}/validation-kit/chunks/browser.part-00/browser.part-00
-          compression-level: 0
-          retention-days: 3
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: offline-browser.part-01-cee7766
-          path: ${{ runner.temp }}/validation-kit/chunks/browser.part-01/browser.part-01
-          compression-level: 0
-          retention-days: 3
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: offline-browser.part-02-cee7766
-          path: ${{ runner.temp }}/validation-kit/chunks/browser.part-02/browser.part-02
-          compression-level: 0
-          retention-days: 3
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: offline-browser.part-03-cee7766
-          path: ${{ runner.temp }}/validation-kit/chunks/browser.part-03/browser.part-03
-          compression-level: 0
-          retention-days: 3
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: offline-browser.part-04-cee7766
-          path: ${{ runner.temp }}/validation-kit/chunks/browser.part-04/browser.part-04
-          compression-level: 0
-          retention-days: 3
-          if-no-files-found: error
+          test "$(find "$target" -name '*.png' | wc -l)" -eq 12
+          file "$target"/*.png
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"/*.png
+          git commit -m 'Preserve PR 12 before and after screenshot evidence'
+          git push origin HEAD:refs/heads/codex/local-validation-kit-cee7766
