@@ -70,7 +70,37 @@
   "showInStudy": "Pokaż w panelu szczegółów",
   "helpPanels": "Otwórz Panele, aby dodać kolumnę z lewej lub prawej albo cały rząd nad lub pod panelem. Każdy panel może wyświetlać Biblię, literaturę lub wyszukiwanie. Wybierz Przenieś panel, aby umieścić go obok innego. Na wąskim ekranie przesuń układ w bok, aby zobaczyć pozostałe kolumny.",
   "application": "Aplikacja",
-  "appBody": "Zainstalowany czytnik Didaske udostępnia dołączone teksty offline. Publiczne pliki do pobrania pojawią się tutaj po wydaniu sprawdzonego pakietu.",
+  "appBody": "Zainstalowany czytnik Didaske udostępnia dołączone teksty offline. Wybierz pakiet dla swojego systemu.",
+  "downloads": {
+    "checking": "Sprawdzanie najnowszego publicznego wydania…",
+    "checkOnWeb": "Otwórz stronę Aplikacja w przeglądarce z włączonym JavaScriptem, aby sprawdzić dostępność pakietów, lub przejdź do GitHub Releases.",
+    "notListed": "Dostępność niepotwierdzona",
+    "notAvailable": "Niedostępny w tym wydaniu",
+    "noRelease": "Nie opublikowano jeszcze stabilnego publicznego wydania.",
+    "noPackages": "W najnowszym wydaniu nie znaleziono rozpoznanych, zweryfikowanych pozycji pakietów.",
+    "lookupFailed": "Nie udało się sprawdzić dostępności. Przejdź do GitHub Releases.",
+    "latest": "Najnowsza publiczna wersja:",
+    "download": "Pobierz",
+    "allReleases": "Wszystkie wydania i lista zmian (GitHub)",
+    "testBuilds": "Testowe kompilacje CI (wymagają logowania do GitHub; pliki tymczasowe, nie publiczne wydania)",
+    "flatpak": "Publikacja na Flathub jest w przygotowaniu. Pobierz testowy pakiet Flatpak dla swojej architektury z wydania (lub z kompilacji CI poniżej), zainstaluj środowisko GNOME 51 z Flathub, wykonaj flatpak install --user ./Didaske-linux-ARCH.flatpak (zastąp ARCH przez x86_64 lub aarch64), następnie flatpak run --branch=dev com.didaske.Didaske.Dev. Aktualizacje ręczne do czasu publikacji na Flathub.",
+    "windows": {
+      "title": "Windows",
+      "instructions": "Uruchom instalator x86-64. Plik ARM64 to wersja testowa bez instalatora. Wymagany WebView2. Podpisany instalator obsługuje aktualizacje w Didaske."
+    },
+    "linux": {
+      "title": "Linux",
+      "instructions": "Pobierz AppImage dla swojej architektury, zezwól na uruchamianie pliku we właściwościach (lub użyj chmod +x dla pobranego pliku), a następnie go otwórz. AppImage wymaga glibc; na postmarketOS użyj zgodnego środowiska glibc. Aktualizacje obsługuje Didaske."
+    },
+    "android": {
+      "title": "Android",
+      "instructions": "Gdy będzie dostępny, zainstaluj podpisany APK ARM64 z publicznego wydania. Android może poprosić o zgodę na instalację z przeglądarki. Publikacja w Google Play jest w przygotowaniu. Testowe APK debug służą wyłącznie do testowania; ich klucz podpisu może się różnić. Do czasu udostępnienia podpisanego APK korzystaj z didaske.com w przeglądarce."
+    },
+    "ios": {
+      "title": "iOS (iPhone i iPad)",
+      "instructions": "Instalacja natywna wymaga podpisu Apple, profilu dystrybucyjnego i zatwierdzenia TestFlight/App Store. Kompilacje symulatora działają na Macu, nie na fizycznym iPhonie. Do tego czasu otwórz didaske.com w Safari, wybierz Udostępnij, a następnie Do ekranu początkowego, aby dodać skrót do strony. To nie jest instalacja natywna ani offline."
+    }
+  },
   "unavailable": "Ten fragment jest niedostępny.",
   "dataError": "Nie udało się otworzyć lokalnych danych czytnika.",
   "retry": "Spróbuj ponownie",

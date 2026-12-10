@@ -70,7 +70,37 @@
   "showInStudy": "Show in study panel",
   "helpPanels": "Open Panels to add a column to the left or right, or a full row above or below. Each panel can show Bible, Literature or Search. Use Move panel to place an existing panel beside another one. On narrow screens, swipe across the layout to reach the other columns.",
   "application": "Application",
-  "appBody": "The installed Didaske reader opens its bundled texts offline. Public downloads will appear here when a verified package is released.",
+  "appBody": "The installed Didaske reader includes texts for offline reading. Choose a package for your operating system.",
+  "downloads": {
+    "checking": "Checking the latest public release…",
+    "checkOnWeb": "Open the web Application page with JavaScript enabled to check which packages are available, or browse GitHub Releases.",
+    "notListed": "Not confirmed available",
+    "notAvailable": "Not available in this release",
+    "noRelease": "No public stable release has been published yet.",
+    "noPackages": "The latest release has no recognized verified package listings.",
+    "lookupFailed": "Could not check availability. Browse GitHub Releases instead.",
+    "latest": "Latest public version:",
+    "download": "Download",
+    "allReleases": "All releases and release notes (GitHub)",
+    "testBuilds": "Development CI builds (GitHub sign-in required; temporary test artifacts, not public releases)",
+    "flatpak": "Flathub publication is pending. Download the development Flatpak for your architecture from the release (or CI builds below), install the GNOME 51 runtime from Flathub, run flatpak install --user ./Didaske-linux-ARCH.flatpak (replace ARCH with x86_64 or aarch64), then flatpak run --branch=dev com.didaske.Didaske.Dev. Updates are manual until Flathub publication.",
+    "windows": {
+      "title": "Windows",
+      "instructions": "Run the x86-64 installer. The ARM64 executable is a preview, not an installer. WebView2 is required. The signed standalone installer checks for updates in Didaske."
+    },
+    "linux": {
+      "title": "Linux",
+      "instructions": "Download the AppImage for your CPU, allow it to run as an executable in file properties (or chmod +x on the downloaded file), then open it. AppImages require a glibc environment; on postmarketOS use a compatible glibc environment. Didaske handles standalone updates."
+    },
+    "android": {
+      "title": "Android",
+      "instructions": "Install the signed ARM64 APK from a published release when available. Android may ask you to allow installation from your browser. Google Play publication is pending. Development debug APKs are for testing only; their signing identity may differ. Until a signed APK is available, use didaske.com in the browser."
+    },
+    "ios": {
+      "title": "iOS (iPhone and iPad)",
+      "instructions": "Native installation is pending Apple signing, provisioning and TestFlight/App Store approval. Simulator builds run on a Mac, not on a physical iPhone. Until then, open didaske.com in Safari, tap Share, then Add to Home Screen to create a web shortcut. This is not a native or offline installation."
+    }
+  },
   "unavailable": "This passage is unavailable.",
   "dataError": "Could not open the local reading data.",
   "retry": "Try again",

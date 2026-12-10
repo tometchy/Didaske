@@ -52,6 +52,15 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - name: Check release signing configuration
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$DIDASKE_UPDATER_PUBLIC_KEY" || -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            echo '::error::Configure the protected desktop-release environment signing key and public key before publishing.'
+            exit 1
+          fi
       - name: Select Rust
         shell: bash
         run: |
@@ -64,7 +73,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf flatpak
       - run: npm ci
         working-directory: app
       - name: Build the preview executable and standalone installer
@@ -109,6 +118,14 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: python app/src-tauri/desktop-release.py bundle "$DIDASKE_VERSION" release --platform ${{ matrix.platform }}
+      - name: Package and test the development Flatpak
+        if: runner.os == 'Linux'
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.gnome.Platform//51
+          app/src-tauri/flatpak/package.sh "release/Didaske-${{ matrix.platform }}-preview" "release/Didaske-${{ matrix.platform }}.flatpak"
+          flatpak install --user -y --noninteractive --bundle "release/Didaske-${{ matrix.platform }}.flatpak"
+          flatpak run --branch=dev com.didaske.Didaske.Dev --self-test
       - name: Test packaged AppImage
         if: runner.os == 'Linux'
         env:
@@ -130,9 +147,72 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  android:
+    if: >-
+      vars.DIDASKE_PUBLISH_ANDROID == 'true' &&
+      vars.DIDASKE_PUBLISH_DESKTOP == 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    environment: android-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      DIDASKE_VERSION: 0.1.${{ github.event.workflow_run.run_number }}
+      ANDROID_VERSION_CODE: ${{ github.event.workflow_run.run_number }}
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: rustup default 1.100.0
+      - run: npm ci --prefix app
+      - run: node app/store-listings/check.mjs
+      - name: Configure SDK and Rust target
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.2.12479018'
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android
+      - name: Build ARM64 release APK
+        working-directory: app
+        run: |
+          bash src-tauri/build-android-release.sh
+      - name: Sign and inspect the APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          bash app/src-tauri/android-release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64
+          path: release/Didaske-android-arm64.apk
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    needs: package
-    if: vars.DIDASKE_PUBLISH_DESKTOP == 'true'
+    needs: [package, android]
+    if: >-
+      always() && needs.package.result == 'success' &&
+      (needs.android.result == 'success' || needs.android.result == 'skipped') &&
+      vars.DIDASKE_PUBLISH_DESKTOP == 'true'
     runs-on: ubuntu-24.04
     concurrency:
       group: desktop-release-publication

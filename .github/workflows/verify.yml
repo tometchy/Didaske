@@ -28,6 +28,13 @@ jobs:
       - run: npm --prefix app test
       - run: env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh
       - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: application-page-captures
+          path: screenshots/results/playwright/**/application-*.png
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: reader-test-report
