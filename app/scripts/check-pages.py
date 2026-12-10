@@ -62,7 +62,7 @@ def study_ids(payload):
 def verify_archive(seen, locales):
     report = json.loads((root / "build/full-site-report.json").read_bytes())
     digest = hashlib.sha256()
-    files, maps = set(), set()
+    files, maps, directories = set(), set(), set()
     details = {}
     declared_maps = set()
     db_digests = {}
@@ -70,14 +70,29 @@ def verify_archive(seen, locales):
     size = 0
     with tarfile.open(root / "build/pages.tar", "r:") as archive:
         for member in archive:
+            archive.members.clear()
+            # tarfile normalizes the GNU-style root directory './' to '.'.
+            if member.isdir() and member.name in (".", "./"):
+                if directories or files or member.size or member.mode != 0o755:
+                    raise ValueError("Invalid or duplicate root directory")
+                directories.add("")
+                continue
             if not member.name.startswith("./"):
                 raise ValueError("Pages archive member must begin with './': " + member.name)
-            path = member.name[2:]
-            if not member.isfile() or any(part in ("", ".", "..") for part in path.split("/")) or path in files:
+            path = member.name[2:].rstrip("/") if member.isdir() else member.name[2:]
+            if any(part in ("", ".", "..") for part in path.split("/")) or path in files or path in directories:
                 raise ValueError("Unexpected tar member: " + member.name)
+            if path.rpartition("/")[0] not in directories:
+                raise ValueError("Missing preceding parent directory: " + member.name)
+            if member.isdir():
+                if member.size or member.mode != 0o755:
+                    raise ValueError("Invalid directory metadata: " + member.name)
+                directories.add(path)
+                continue
+            if not member.isfile() or member.mode != 0o644:
+                raise ValueError("Unexpected tar file type or mode: " + member.name)
             files.add(path)
             payload = archive.extractfile(member).read()
-            archive.members.clear()
             digest.update(path.encode("utf8") + b"\x00" + str(len(payload)).encode("ascii") + b"\x00")
             digest.update(payload)
             size += len(payload)
