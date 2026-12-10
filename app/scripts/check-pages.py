@@ -70,9 +70,11 @@ def verify_archive(seen, locales):
     size = 0
     with tarfile.open(root / "build/pages.tar", "r:") as archive:
         for member in archive:
-            path = member.name
-            if not member.isfile() or path.startswith("/") or ".." in path.split("/") or path in files:
-                raise ValueError("Unexpected tar member: " + path)
+            if not member.name.startswith("./"):
+                raise ValueError("Pages archive member must begin with './': " + member.name)
+            path = member.name[2:]
+            if not member.isfile() or any(part in ("", ".", "..") for part in path.split("/")) or path in files:
+                raise ValueError("Unexpected tar member: " + member.name)
             files.add(path)
             payload = archive.extractfile(member).read()
             archive.members.clear()

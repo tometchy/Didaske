@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,14 +14,16 @@ function archive(t) {
   return { path, tar: new SiteTar(path) };
 }
 
-test("Existing short paths and ustar prefixes retain their exact archive bytes", t => {
+test("Pages archive paths include ./ for both short and split ustar names", t => {
   const { path, tar } = archive(t);
   tar.add("index.html", Buffer.from("start"));
   tar.add("pl/" + "z".repeat(95) + "/index.html", Buffer.from("range"));
   tar.finish();
-  // Captured from the original writer before adding pax support.
-  const digest = createHash("sha256").update(readFileSync(path)).digest("hex");
-  assert.equal(digest, "ab0f47a589d2ce8820b702096de57a50da71008a4e66c4582268ec2e100735b1");
+  const bytes = readFileSync(path);
+  const field = (offset, length) => bytes.toString("utf8", offset, offset + length).split("\0")[0];
+  assert.equal(field(0, 100), "./index.html");
+  assert.equal(field(1024 + 345, 155), "./pl/" + "z".repeat(95));
+  assert.equal(field(1024, 100), "index.html");
 });
 
 test("Python tarfile reads UTF-8 pax paths, padding and the following regular member", async t => {
@@ -42,5 +43,5 @@ test("Python tarfile reads UTF-8 pax paths, padding and the following regular me
   ].join("\n");
   const { stdout } = await promisify(execFile)("python3", ["-c", reader, path]);
   const actual = JSON.parse(stdout);
-  assert.deepEqual(actual, members.map((name, i) => [name, "Treść " + i, i < 3 ? name : null]));
+  assert.deepEqual(actual, members.map((name, i) => ["./" + name, "Treść " + i, i < 3 ? "./" + name : null]));
 });

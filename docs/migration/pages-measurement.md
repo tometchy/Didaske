@@ -43,6 +43,8 @@ The intermediate compact directory occupied 805,906,062 bytes across 488,133 fil
 
 Run `npm --prefix app run build:pages:tar` to create `build/pages.tar` directly. This shares the directory generator's inventory, render functions and file payloads. The buffered ustar writer stores only regular files, preserves UTF-8 paths, uses fixed mode and timestamps, and publishes the local archive by renaming its completed temporary file. The reported site size sums the actual files served by Pages. The tar container also includes headers and block padding.
 
+Every tar member starts with `./`, including paths encoded using pax. The archive check verifies that prefix before comparing the published paths and payloads against the renderer's digest. [GitHub Pages archive path requirements](https://github.com/actions/deploy-pages/issues/203).
+
 Run `python3 app/scripts/check-pages.py --tar` to read the complete archive alongside the local snapshot. The independent check verifies every member's name, length and contents against the digest of the generator's original payloads. It also checks file uniqueness, every sitemap entry and its language links, every expected chapter, verse, note, word, dictionary route, and the digest of the decompressed database. Run the same command without `--tar` to check the complete directory's sitemap coverage.
 
 ## Final local measurement

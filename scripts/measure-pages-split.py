@@ -49,7 +49,7 @@ def inventory(archive_path):
         for member in archive:
             if not member.isfile():
                 continue
-            name = member.name
+            name = member.name.removeprefix("./")
             store = destination(name)
             sizes[store] += member.size
             counts[store] += 1
