@@ -32,6 +32,8 @@ export class SiteTar {
     if (path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..") || path.includes("\0")) {
       throw new Error("Invalid publication path: " + path);
     }
+    // Pages validates the archive member names before it extracts the site.
+    path = "./" + path;
     if (Buffer.byteLength(path) <= 100) return this.writeEntry(path, "", "0", payload);
     for (let index = path.lastIndexOf("/"); index > 0; index = path.lastIndexOf("/", index - 1)) {
       const prefix = path.slice(0, index), name = path.slice(index + 1);
@@ -42,8 +44,8 @@ export class SiteTar {
     const value = Buffer.from(" path=" + path + "\n");
     let length = value.length + 1;
     while (length !== value.length + String(length).length) length = value.length + String(length).length;
-    this.writeEntry("PaxHeaders/path", "", "x", Buffer.concat([Buffer.from(String(length)), value]));
-    this.writeEntry("PaxFiles/file", "", "0", payload);
+    this.writeEntry("./PaxHeaders/path", "", "x", Buffer.concat([Buffer.from(String(length)), value]));
+    this.writeEntry("./PaxFiles/file", "", "0", payload);
   }
 
   writeEntry(name, prefix, type, payload) {
