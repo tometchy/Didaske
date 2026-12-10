@@ -41,7 +41,7 @@ Dedicated details now use the shared body with a compact static document. Each o
 
 The intermediate compact directory occupied 805,906,062 bytes across 488,133 files. The next build removes optional HTML syntax while preserving the parsed document. It orders Greek occurrences by passage so the shared renderer reuses each chapter's contextual analysis for successive words in both languages.
 
-Run `npm --prefix app run build:pages:tar` to create `build/pages.tar` directly. This shares the directory generator's inventory, render functions and file payloads. The buffered ustar writer stores only regular files, preserves UTF-8 paths, uses fixed mode and timestamps, and publishes the local archive by renaming its completed temporary file. The reported site size sums the actual files served by Pages. The tar container also includes headers and block padding.
+Run `npm --prefix app run build:pages:tar` to create `build/pages.tar` directly. This shares the directory generator's inventory, render functions and file payloads. The buffered ustar writer stores regular files and explicit root/parent directory entries, preserves UTF-8 paths, uses fixed modes and timestamps, and publishes the local archive by renaming its completed temporary file. Directory headers are not counted as served files or served bytes. The reported site size sums the actual files served by Pages. The tar container also includes headers and block padding.
 
 Every tar member starts with `./`, including paths encoded using pax. The archive check verifies that prefix before comparing the published paths and payloads against the renderer's digest. [GitHub Pages archive path requirements](https://github.com/actions/deploy-pages/issues/203).
 
