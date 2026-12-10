@@ -12,7 +12,7 @@ permissions:
 jobs:
   package:
     if: >-
-      (vars.DIDASKE_BUILD_DESKTOP == 'true' || vars.DIDASKE_PUBLISH_DESKTOP != 'false') &&
+      (vars.DIDASKE_BUILD_DESKTOP == 'true' || vars.DIDASKE_PUBLISH_DESKTOP == 'true') &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository
@@ -150,7 +150,7 @@ jobs:
   android:
     if: >-
       vars.DIDASKE_PUBLISH_ANDROID == 'true' &&
-      vars.DIDASKE_PUBLISH_DESKTOP != 'false' &&
+      vars.DIDASKE_PUBLISH_DESKTOP == 'true' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository
@@ -212,7 +212,7 @@ jobs:
     if: >-
       always() && needs.package.result == 'success' &&
       (needs.android.result == 'success' || needs.android.result == 'skipped') &&
-      vars.DIDASKE_PUBLISH_DESKTOP != 'false'
+      vars.DIDASKE_PUBLISH_DESKTOP == 'true'
     runs-on: ubuntu-24.04
     concurrency:
       group: desktop-release-publication
