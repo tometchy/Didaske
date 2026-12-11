@@ -13,7 +13,7 @@ from urllib.parse import unquote, urlsplit
 
 # These documents and compiled assets constitute the current Pages shell.
 # Everything else, including new corpus routes and all sitemap files, grows on the content origin.
-SHELL = {"index.html", "404.html", "compare.html", ".vite/manifest.json"}
+SHELL = {"index.html", "404.html", ".vite/manifest.json"}
 for locale in ("en", "pl"):
     for path in ("index.html", "App/index.html", "Help/index.html", "Search/index.html"):
         SHELL.add(f"{locale}/{path}")
@@ -21,7 +21,6 @@ for locale in ("en", "pl"):
 PROBES = {
     "/en/": "pages",
     "/pl/Help/": "pages",
-    "/compare.html": "pages",
     "/pl/Teksty/": "content",
     "/en/Ojcowie/Ignatius/Ef/0/": "content",
     "/Ojcowie/Ignatius/Ef/0/": "content",

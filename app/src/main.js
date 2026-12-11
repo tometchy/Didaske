@@ -29,10 +29,6 @@ const workspace = createReadingPanes(app, {
   mountPage(root, route, detail) {
     mountSearch(root, route, read);
     tagTools(root, route, false);
-    if (route.kind === "literature" && !detail) {
-      const pdf = root.querySelector("[data-pdf]");
-      void import("./pdf-reader.js").then(module => module.mountPdf(pdf, route.locale)).catch(errorBox);
-    }
     applyLayers();
   },
   detailHtml: (route, data) => panelHtml(route, data, true),
@@ -201,10 +197,8 @@ function tagTools(root,route,page) {
 function metadata(route, data) {
   mountSearch(app, route, read);
   workspace.mount(route);
-  tagTools(app.querySelector("#main-content"),route,true);
-  if (route.kind==="literature") {
-    const root=app.querySelector("[data-pdf]");
-    void import("./pdf-reader.js").then(module=>module.mountPdf(root,route.locale)).catch(errorBox);
+  if (native) {
+    tagTools(app.querySelector("#main-content"),route,true);
   }
   if (!native && route.kind === "application") void mountDownloads(app, route.locale);
   if (native) {

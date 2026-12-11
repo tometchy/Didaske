@@ -9,7 +9,9 @@ for (const locale of ['en', 'pl']) {
     await page.goto('/' + locale + '/');
     await page.locator('header nav a[href="' + catalog + '"]').click();
     await expect(page.getByRole('heading', {name:locale === 'en' ? 'Literature' : 'Literatura', exact:true})).toBeVisible();
-    await expect(page.locator('[data-pdf][data-active=true]')).toBeVisible();
+    await expect(page.locator('[data-pdf]')).toHaveCount(0);
+    await expect(page.locator('main a[href="' + catalog + 'ignatius/"]')).toBeVisible();
+    await expect(page.locator('main a[href="' + catalog + 'philo/"]')).toBeVisible();
     await expect(page).toHaveScreenshot(locale + '-literature.png', {fullPage:true});
     await page.locator('main a[href="' + catalog + 'filters/non-christian/"]').click();
     await expect(page.locator('main a[href="' + catalog + 'ignatius/"]')).toHaveCount(0);
