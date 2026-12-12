@@ -107,6 +107,10 @@ jobs:
           }
       - name: Check native account and note privacy contracts
         run: cargo test --locked --manifest-path app/src-tauri/Cargo.toml --lib
+      - name: Test the Windows updater code
+        if: matrix.platform == 'windows-x86_64'
+        shell: bash
+        run: bash scripts/test-native-updater.sh
       - uses: actions/upload-artifact@v4
         with:
           name: didaske-${{ matrix.platform }}-${{ github.sha }}

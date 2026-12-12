@@ -110,7 +110,12 @@ jobs:
           $app = Start-Process $preview -ArgumentList '--self-test' -Wait -PassThru
           if ($app.ExitCode -ne 0) { throw 'Preview reader self-test failed.' }
       - name: Test release code
-        run: cargo test --locked --manifest-path app/src-tauri/Cargo.toml --features standalone-updates --lib
+        if: matrix.bundle != 'preview'
+        shell: bash
+        run: bash scripts/test-native-updater.sh
+      - name: Test preview code
+        if: matrix.bundle == 'preview'
+        run: cargo test --locked --manifest-path app/src-tauri/Cargo.toml --lib
       - name: Sign release bundle
         if: matrix.bundle != 'preview'
         shell: bash
