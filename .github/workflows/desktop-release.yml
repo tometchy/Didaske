@@ -110,9 +110,16 @@ jobs:
           $app = Start-Process $preview -ArgumentList '--self-test' -Wait -PassThru
           if ($app.ExitCode -ne 0) { throw 'Preview reader self-test failed.' }
       - name: Test release code
-        if: matrix.bundle != 'preview'
+        if: runner.os == 'Linux'
+        run: cargo test --locked --manifest-path app/src-tauri/Cargo.toml --features standalone-updates --lib
+      - name: Test the Windows updater code
+        if: matrix.bundle == 'nsis'
         shell: bash
-        run: bash scripts/test-native-updater.sh
+        run: |
+          # Tauri Build 2.7 omits the Common Controls manifest from the Rust test executable.
+          controls="type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
+          export CARGO_ENCODED_RUSTFLAGS="-Clink-arg=/MANIFEST:EMBED"$'\x1f'"-Clink-arg=/MANIFESTDEPENDENCY:$controls"
+          cargo test --locked --manifest-path app/src-tauri/Cargo.toml --features standalone-updates --lib
       - name: Test preview code
         if: matrix.bundle == 'preview'
         run: cargo test --locked --manifest-path app/src-tauri/Cargo.toml --lib
