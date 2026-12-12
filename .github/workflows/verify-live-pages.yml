@@ -1,0 +1,24 @@
+name: Verify live Didaske Application pages
+on:
+  push:
+    branches: ['codex/verify-live-pages-pr12-20261212']
+permissions:
+  contents: read
+jobs:
+  public-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch and verify public Application pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          for locale in pl en; do
+            curl --fail --silent --show-error --location --retry 3 --max-time 30 --output "$RUNNER_TEMP/$locale.html" --write-out '%{http_code} %{url_effective}\n' "https://didaske.com/$locale/App/"
+            grep -q 'data-release-status' "$RUNNER_TEMP/$locale.html"
+            grep -q 'data-release-asset' "$RUNNER_TEMP/$locale.html"
+            grep -q 'https://github.com/tometchy/Didaske/releases' "$RUNNER_TEMP/$locale.html"
+            echo "Verified $locale Application HTML and release navigation"
+          done
+          curl --silent --show-error --fail --max-time 30 'https://api.github.com/repos/tometchy/Didaske/releases?per_page=5' > "$RUNNER_TEMP/releases.json"
+          jq '[.[] | {tag_name, draft, prerelease, assets: [.assets[].name]}]' "$RUNNER_TEMP/releases.json"
