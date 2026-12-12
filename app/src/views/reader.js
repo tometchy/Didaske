@@ -1,5 +1,6 @@
 import { isLiteratureRoute, literatureNavigation, literatureView } from "./literature.js";
 import { searchView } from "./search.js";
+import { downloadsView } from "../downloads.js";
 import { greekChapter, grammarDescription, knownForms, formKey, words } from "../greek.js";
 import { catalog, bookName } from "../i18n/index.js";
 import { basePath, localized } from "../routes.js";
@@ -235,7 +236,7 @@ export async function view(route, read, layers = {}) {
     return model(tag.title,`<p>${esc(tag.description)}</p><p>${ranges.map(r=>esc(r.fragment)).join(" · ")}</p>`+
       ((tokens.length || fathers.length) ? layerSelector(t,layers) : "")+section(t.references,editions+fatherRows));
   }
-  if (kind === "application") return model(t.application,`<p>${t.appBody}</p>`);
+  if (kind === "application") return model(t.application,downloadsView(locale));
   if (kind === "help") return model(t.help,`<p>${t.helpBody}</p><p>${t.helpDock}</p><p>${t.helpPanels}</p>`);
   return missing();
 }

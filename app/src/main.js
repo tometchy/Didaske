@@ -11,6 +11,7 @@ import { chrome, esc } from "./views/html.js";
 import { view } from "./views/reader.js";
 import { mountSearch } from "./search-ui.js";
 import { mountDesktopUpdater } from "./desktop-updater.js";
+import { mountDownloads } from "./downloads.js";
 import { createReadingPanes } from "./reading-panes.js";
 
 const app = document.getElementById("app");
@@ -199,6 +200,7 @@ function metadata(route, data) {
   if (native) {
     tagTools(app.querySelector("#main-content"),route,true);
   }
+  if (!native && route.kind === "application") void mountDownloads(app, route.locale);
   if (native) {
     const application = route.kind === "application" ? app.querySelector("#main-content") : null;
     if (application) mountNotes(application, route.locale);
