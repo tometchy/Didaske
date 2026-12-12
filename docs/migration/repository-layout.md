@@ -54,7 +54,7 @@ by the selected release; application modules remain ES modules. Rust never write
 | `KazdyDzienZJezusem/Controllers`, `Services`, `Views`, `wwwroot` | JS domain/renderers, native adapter, build converters | Remove only after route-by-route parity and rollback period |
 | `KazdyDzienZJezusem.Tests/` | Behavior fixtures and contract tests in `tests/` | Keep C# tests running during dual-track comparison |
 | `ProductionVisualTests/`, `screenshots/` | `tests/specs`, `drivers`, `visual` | Explicitly review replacement JS specs and locale baselines; retain old evidence until cutover |
-| `docs/compare.html` | Preserve the standalone parallel PDF reader or integrate its controls into the shared Literature view | Verify its two document URLs, paired page navigation, saved settings and layout before removing the original file |
+| `docs/compare.html` | Standalone parallel PDF reader retired by owner decision on 10 December 2026 | Remove both copies and the integrated reader; keep the historical source in Git history |
 | `Notes/`, `Topics/`, `Info/`, `Commentarii/` | Keep the existing editorial files in place | Public project files have no automatic mapping into personal private `<login>/Notes`; future ingestion needs a content and rights decision |
 | `Index/`, local `IndexHtml/` | Retain historical links and auxiliary generation while consumers use them | Check `scripts/regenerate-topics.py` and any external links before retiring derived output; keep tracked editorial Markdown |
 | `systemd/`, sync/install scripts | Legacy laptop services during transition | Identify remaining consumers with the owner before removal; no device service is a dependency of the future app |

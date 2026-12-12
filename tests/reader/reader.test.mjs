@@ -28,7 +28,7 @@ for (const locale of ["en", "pl"]) {
   test(`Literature discovery, original references and source notes in ${locale}`, async () => {
     const root = "/" + locale + "/Teksty/";
     const catalog = await render(root);
-    assert.match(catalog.body, /data-pdf/);
+    assert.doesNotMatch(catalog.body, /data-pdf|compare\.html/);
     assert.ok(catalog.body.includes(root + "philo/"));
     assert.ok(catalog.body.includes(root + "ignatius/"));
     const christian = await render(root + "filters/christian/");
