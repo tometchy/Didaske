@@ -149,8 +149,8 @@ jobs:
 
   android:
     if: >-
-      vars.DIDASKE_PUBLISH_ANDROID == 'true' &&
-      vars.DIDASKE_PUBLISH_DESKTOP == 'true' &&
+      (vars.DIDASKE_BUILD_ANDROID == 'true' ||
+        (vars.DIDASKE_PUBLISH_ANDROID == 'true' && vars.DIDASKE_PUBLISH_DESKTOP == 'true')) &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository
@@ -211,7 +211,7 @@ jobs:
     needs: [package, android]
     if: >-
       always() && needs.package.result == 'success' &&
-      (needs.android.result == 'success' || needs.android.result == 'skipped') &&
+      (vars.DIDASKE_PUBLISH_ANDROID != 'true' || needs.android.result == 'success') &&
       vars.DIDASKE_PUBLISH_DESKTOP == 'true'
     runs-on: ubuntu-24.04
     concurrency:
@@ -239,7 +239,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: release
+          pattern: '{linux,windows}-*'
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: vars.DIDASKE_PUBLISH_ANDROID == 'true'
+        with:
+          name: android-arm64
+          path: release
       - name: Sign the update catalog
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -257,32 +263,58 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag="v$DIDASKE_VERSION"
+          published=false
           if release=$(gh release view "$tag" --json isDraft,targetCommitish 2>/dev/null); then
             jq -e --arg sha "$RELEASE_SHA" '.targetCommitish == $sha' <<< "$release" >/dev/null
             if jq -e '.isDraft == false' <<< "$release" >/dev/null; then
-              echo "$tag has already been published for $RELEASE_SHA."
-              exit 0
+              published=true
+            else
+              gh release upload "$tag" release/* --clobber
             fi
-            gh release upload "$tag" release/* --clobber
           else
             gh release create "$tag" release/* --draft --target "$RELEASE_SHA" --title "Didaske $DIDASKE_VERSION" --generate-notes
           fi
           release_id=$(gh release view "$tag" --json databaseId --jq '.databaseId')
-          gh api "repos/$GH_REPO/releases/$release_id/assets" \
-            --jq '.[] | [.name, .digest] | @tsv' | sort > "$RUNNER_TEMP/uploaded"
-          for asset in release/*; do
-            digest=$(sha256sum "$asset" | cut -d' ' -f1)
-            printf '%s\tsha256:%s\n' "${asset##*/}" "$digest"
-          done | sort | diff -u "$RUNNER_TEMP/uploaded" -
-          # Builds can finish out of order. Publish every verified version and
-          # advance the updater only when this version is higher.
-          mark_latest=true
-          stable_count=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq 'length')
-          if [[ "$stable_count" != 0 ]]; then
-            latest=$(gh release view --json tagName --jq '.tagName')
-            highest=$(printf '%s\n' "$tag" "$latest" | sort -V | tail -1)
-            if [[ "$highest" != "$tag" ]]; then
-              mark_latest=false
-            fi
+          assets=$(gh api --paginate "repos/$GH_REPO/releases/$release_id/assets" \
+            --jq '.[] | [.name, .digest, .size, .browser_download_url] | @tsv')
+          [[ -n "$assets" ]]
+          if [[ "$published" == false ]]; then
+            cut -f1,2 <<< "$assets" | sort > "$RUNNER_TEMP/uploaded"
+            for asset in release/*; do
+              digest=$(sha256sum "$asset" | cut -d' ' -f1)
+              printf '%s\tsha256:%s\n' "${asset##*/}" "$digest"
+            done | sort | diff -u "$RUNNER_TEMP/uploaded" -
+            gh release edit "$tag" --draft=false --latest=false
           fi
-          gh release edit "$tag" --draft=false --latest="$mark_latest"
+
+          # Download the public URLs without GitHub credentials before advancing the stable feed.
+          download=$(mktemp)
+          trap 'rm -f "$download"' EXIT
+          while IFS=$'\t' read -r name digest size url; do
+            if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ || ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ||
+                  ! "$size" =~ ^[1-9][0-9]*$ || "$url" != "https://github.com/$GH_REPO/releases/download/$tag/$name" ]]; then
+              echo '::error::Invalid public asset metadata.'
+              exit 1
+            fi
+            curl --disable --fail --silent --show-error --location --retry 4 --retry-all-errors \
+              --connect-timeout 15 --max-time 300 --proto '=https' --proto-redir '=https' --output "$download" "$url"
+            downloaded_digest=$(sha256sum "$download" | cut -d' ' -f1)
+            if [[ $(wc -c < "$download") != "$size" || "sha256:$downloaded_digest" != "$digest" ]]; then
+              echo "::error::Public download differs from the verified upload: $name"
+              exit 1
+            fi
+            printf 'Verified public download %s (%s bytes, %s)\n' "$name" "$size" "$digest"
+          done <<< "$assets"
+
+          if ! latest=$(gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name' 2> "$RUNNER_TEMP/latest-error"); then
+            if ! grep -Fxq 'gh: Not Found (HTTP 404)' "$RUNNER_TEMP/latest-error"; then
+              cat "$RUNNER_TEMP/latest-error" >&2
+              exit 1
+            fi
+            latest=''
+          fi
+          # Builds can finish out of order. Keep the highest verified version in the stable feed.
+          highest=$(printf '%s\n' "$tag" "$latest" | sort -V | tail -1)
+          if [[ "$highest" == "$tag" && "$tag" != "$latest" ]]; then
+            gh release edit "$tag" --latest
+          fi
