@@ -1,0 +1,14 @@
+**Didaske `v0.1.59` jest publiczne.** Merge PR #17 automatycznie uruchomił wydanie. Od teraz każdy merge do `master`, który przejdzie weryfikację, uruchamia publikację desktopu, podpisanego APK i wdrożenie webu. Wcześniejszy draft był prywatnym zestawem do prób ze starszymi paczkami. [Pobierz najnowsze wydanie](https://github.com/tometchy/Didaske/releases/latest) · [PR #17](https://github.com/tometchy/Didaske/pull/17)
+
+Dostępne są instalator Windows x86‑64, preview Windows ARM64, natywne pliki Linuksa, AppImage i Flatpak dla x86‑64 oraz ARM64, a także podpisany APK Android ARM64. Wszystkie pięć workflow po mergu przeszło. Publikator pobrał anonimowo wszystkie 14 plików i potwierdził ich rozmiary oraz SHA‑256. Obie strony pokazują po siedem linków do paczek. AppImage zaktualizował się z `0.1.57` do `0.1.59` i zachował oczekującą notatkę testową. Lokalne porównanie przeszło 4 scenariusze CodeceptJS i 78 testów Playwright. [Strona PL](https://didaske.com/pl/App/) · [Strona EN](https://didaske.com/en/App/) · [Log wydania](https://github.com/tometchy/Didaske/actions/runs/49098181723)
+
+Do próby aktualizacji na telefonie możesz użyć [APK `0.1.57-android.1`](https://github.com/tometchy/Didaske/releases/tag/v0.1.57-android.1), a potem APK z `v0.1.59`. Obie paczki mają ten sam certyfikat. iOS przeszedł test na symulatorze. Dystrybucja na iPhone’a wymaga konfiguracji Apple Developer, a Flathub wymaga zgłoszenia przygotowanego przez opiekuna. Jedyny otwarty PR to eksperyment Pages [#14](https://github.com/tometchy/Didaske/pull/14). [Apple Developer](https://developer.apple.com/help/account/membership/programs-overview/) · [Zasady Flathub](https://docs.flathub.org/docs/for-app-authors/requirements)
+
+### Jak przetestować logowanie i Notes
+
+1. Na koncie testowym utwórz prywatne repozytorium **`Notes`** i dodaj `README`, żeby miało pierwszą gałąź.
+2. Zarejestruj **GitHub App**. Włącz **Device Flow**, wyłącz webhook, ustaw **Contents** na **Read and write** i zainstaluj aplikację wyłącznie dla repozytorium `Notes`. [Formularz rejestracji](https://github.com/settings/apps/new) · [Instrukcja instalacji](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)
+3. Podeślij dwa publiczne pola **App ID** i **Client ID**. Wystarczą do przygotowania osobnego buildu z logowaniem. [Instrukcja kompilacji](https://github.com/tometchy/Didaske/blob/master/app/src-tauri/README.md#optional-github-app-configuration)
+4. W tym buildzie otwórz **Aplikacja → Prywatne notatki → Zaloguj przez GitHub**. Zatwierdź kod w przeglądarce, połącz repozytorium, zapisz testową notatkę i wybierz **Synchronizuj**. Na GitHubie sprawdź, czy plik pojawił się w `kdzj/notes/`. Potem powtórz zapis offline, zamknij aplikację i sprawdź po restarcie, czy notatka wciąż czeka na synchronizację.
+
+Stan prac zapisałem w checkpoincie. Zasada zapisu przed kompaktowaniem jest już w `AGENTS.md`.
