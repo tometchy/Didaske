@@ -223,7 +223,6 @@ jobs:
     needs: [package, android]
     if: >-
       always() && needs.package.result == 'success' &&
-      (vars.DIDASKE_PUBLISH_ANDROID != 'true' || needs.android.result == 'success') &&
       vars.DIDASKE_PUBLISH_DESKTOP == 'true'
     runs-on: ubuntu-24.04
     concurrency:
@@ -254,7 +253,7 @@ jobs:
           pattern: '{linux,windows}-*'
           merge-multiple: true
       - uses: actions/download-artifact@v4
-        if: vars.DIDASKE_PUBLISH_ANDROID == 'true'
+        if: vars.DIDASKE_PUBLISH_ANDROID == 'true' && needs.android.result == 'success'
         with:
           name: android-arm64
           path: release
@@ -275,11 +274,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag="v$DIDASKE_VERSION"
-          published=false
+          draft=true
           if release=$(gh release view "$tag" --json isDraft,targetCommitish 2>/dev/null); then
             jq -e --arg sha "$RELEASE_SHA" '.targetCommitish == $sha' <<< "$release" >/dev/null
             if jq -e '.isDraft == false' <<< "$release" >/dev/null; then
-              published=true
+              draft=false
             else
               gh release upload "$tag" release/* --clobber
             fi
@@ -287,19 +286,20 @@ jobs:
             gh release create "$tag" release/* --draft --target "$RELEASE_SHA" --title "Didaske $DIDASKE_VERSION" --generate-notes
           fi
           release_id=$(gh release view "$tag" --json databaseId --jq '.databaseId')
-          assets=$(gh api --paginate "repos/$GH_REPO/releases/$release_id/assets" \
-            --jq '.[] | [.name, .digest, .size, .browser_download_url] | @tsv')
-          [[ -n "$assets" ]]
-          if [[ "$published" == false ]]; then
-            cut -f1,2 <<< "$assets" | sort > "$RUNNER_TEMP/uploaded"
+          asset_api="repos/$GH_REPO/releases/$release_id/assets"
+          if [[ "$draft" == true ]]; then
+            gh api --paginate "$asset_api" --jq '.[] | [.name, .digest] | @tsv' | sort > "$RUNNER_TEMP/uploaded"
             for asset in release/*; do
               digest=$(sha256sum "$asset" | cut -d' ' -f1)
               printf '%s\tsha256:%s\n' "${asset##*/}" "$digest"
             done | sort | diff -u "$RUNNER_TEMP/uploaded" -
-            gh release edit "$tag" --draft=false --latest=false
+            gh release edit "$tag" --draft=false --prerelease --latest=false
           fi
 
-          # Download the public URLs without GitHub credentials before advancing the stable feed.
+          # GitHub assigns draft assets temporary URLs. Read the metadata after publication.
+          assets=$(gh api --paginate "$asset_api" --jq '.[] | [.name, .digest, .size, .browser_download_url] | @tsv')
+          [[ -n "$assets" ]]
+          # Download without credentials before promoting the candidate to a stable release.
           download=$(mktemp)
           trap 'rm -f "$download"' EXIT
           while IFS=$'\t' read -r name digest size url; do
@@ -328,5 +328,7 @@ jobs:
           # Builds can finish out of order. Keep the highest verified version in the stable feed.
           highest=$(printf '%s\n' "$tag" "$latest" | sort -V | tail -1)
           if [[ "$highest" == "$tag" && "$tag" != "$latest" ]]; then
-            gh release edit "$tag" --latest
+            gh release edit "$tag" --prerelease=false --latest
+          elif [[ "$tag" != "$latest" ]]; then
+            gh release edit "$tag" --prerelease=false --latest=false
           fi
