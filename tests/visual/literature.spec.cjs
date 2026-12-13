@@ -21,11 +21,10 @@ for (const locale of ['en', 'pl']) {
     await expect(page.locator('#s-24 [lang=grc]')).toContainText('τὸν νοητὸν κόσμον');
     const marker = page.locator('#s-1 sup a').first();
     await marker.press('Enter');
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.locator('blockquote')).toContainText('I p. 1 M.');
-    await expect(dialog.locator('[data-full]')).toHaveAttribute('href', greek + '#note-1-1');
-    await dialog.locator('[data-edge-select]').selectOption('left');
-    await dialog.locator('[data-place]').click();
+    const dock = page.locator('#dock');
+    await expect(dock.locator('blockquote')).toContainText('I p. 1 M.');
+    await expect(dock.locator('[data-full]')).toHaveAttribute('href', greek + '#note-1-1');
+    await dock.locator('[data-edge-select]').selectOption('left');
     await expect(page.locator('#dock blockquote')).toContainText('I p. 1 M.');
   });
   test('Philo editions and citations without JavaScript in ' + locale, async ({browser, baseURL}) => {

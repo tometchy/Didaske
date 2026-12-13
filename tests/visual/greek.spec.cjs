@@ -26,7 +26,7 @@ for (const locale of ['pl', 'en']) {
     const trigger = passage.locator('a.token').nth(1);
     const target = await trigger.getAttribute('href');
     await trigger.press('Enter');
-    await expect(page.locator('dialog [data-full]')).toHaveAttribute('href', target);
+    await expect(page.locator('#dock [data-full]')).toHaveAttribute('href', target);
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
   });
@@ -52,9 +52,9 @@ test('Drag and copy only the original Matthew 1:1 across annotated words', async
   expect(await page.evaluate(() => getSelection().toString())).toBe(original);
   await page.keyboard.press('ControlOrMeta+c');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(original);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.locator('#v1 .verse-number').click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.locator('.comparison .unit')).toHaveCount(8);
-  await expect(dialog.locator('.panel-content > .pager + .credit')).toContainText('UBG');
+  await expect(page.locator('#dock')).toHaveCount(0);
+  await page.locator('#v1 .verse-compare').click();
+  const dock = page.locator('#dock');
+  await expect(dock.locator('.comparison .unit')).toHaveCount(8);
+  await expect(dock.locator('.panel-content > .credit')).toContainText('UBG');
 });

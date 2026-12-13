@@ -4,7 +4,7 @@ import { isNative, readPublic as nativeRead } from "./tauri-db.js";
 import { readPublic as webRead } from "./browser-db.js";
 import { getPreference, setPreference } from "./outbox.js";
 import { mountNotes } from "./notes-ui.js";
-import { basePath, documentPath, studyId, editionPreferenceKey, localized, parseRoute, pathFor, publicOrigin } from "./routes.js";
+import { documentPath, studyId, editionPreferenceKey, localized, parseRoute, pathFor, publicOrigin } from "./routes.js";
 import { greekChapter, patristicReadings } from "./greek.js";
 import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
@@ -16,63 +16,28 @@ import { createReadingPanes } from "./reading-panes.js";
 
 const app = document.getElementById("app");
 const native = isNative();
-const edges = ["left","right","top","bottom"];
-let state = history.state?.didaske ?? { dock:null, modal:null, scroll:0 };
-let page = null, generation = 0, panelGeneration = 0;
-let trigger;
+let state = history.state?.didaske ?? {};
+history.scrollRestoration = "manual";
+let page = null, generation = 0;
 const cache = new Map();
 const layers = {};
 
 const read = native ? nativeRead : webRead;
 const workspace = createReadingPanes(app, {
-  load,
-  mountPage(root, route, detail) {
+  load, onError:errorBox,
+  mountPage(root, route) {
     mountSearch(root, route, read);
     tagTools(root, route, false);
     applyLayers();
   },
-  detailHtml: (route, data) => panelHtml(route, data, true),
-  beforeLayout: rememberVerse,
-  afterLayout(anchor) {
-    restoreVerse(anchor);
-    saveScroll();
+  mountDetail(root, route) {
+    tagTools(root,route,false);
+    applyLayers();
   },
-  takeDock() {
-    const dock = state.dock && {...state.dock, scroll:document.getElementById("dock")?.scrollTop};
-    state = {...state, dock: null};
-    document.getElementById("dock")?.remove();
-    delete document.body.dataset.edge;
-    return dock;
-  },
-  openPrimary: url => navigate(url).catch(errorBox)
+  openPrimary: (url,options) => navigate(url,options?.replace ? "replace" : "push",options).catch(errorBox)
 });
 function record(method="replaceState", url=location.href) {
   history[method]({ ...history.state, didaske:state },"",url);
-}
-function scrollsInApp() { return workspace.active() || Boolean(state.dock); }
-function position() { return scrollsInApp() ? app.scrollTop : window.scrollY; }
-function restore(y) { (scrollsInApp() ? app : window).scrollTo(0,y ?? 0); }
-function readerViewport() {
-  return scrollsInApp() ? app.getBoundingClientRect() : {top:0,bottom:innerHeight};
-}
-function rememberVerse() {
-  const viewport=readerViewport();
-  const visible=element=>element && element.getBoundingClientRect().bottom>viewport.top && element.getBoundingClientRect().top<viewport.bottom;
-  let verse=trigger?.closest(".verse[id]");
-  if (!visible(verse) || !app.contains(verse)) verse=Array.from(app.querySelectorAll(".verse[id]")).find(visible);
-  if (!verse) return {pixels:position()};
-  return {id:verse.id,offset:verse.getBoundingClientRect().top-viewport.top,pixels:position()};
-}
-function restoreVerse(anchor) {
-  const verse=anchor.id && document.getElementById(anchor.id);
-  if (!verse) { restore(anchor.pixels); return; }
-  const viewport=readerViewport();
-  const offset=Math.max(-verse.offsetHeight/2,Math.min(anchor.offset,viewport.bottom-viewport.top-40));
-  restore(position()+verse.getBoundingClientRect().top-viewport.top-offset);
-}
-function focusPassage() {
-  const anchor = trigger && document.contains(trigger) ? trigger : document.querySelector("main");
-  anchor?.focus({preventScroll:true});
 }
 function errorBox(error) {
   const t = catalog[page?.locale ?? "pl"];
@@ -84,8 +49,9 @@ function errorBox(error) {
   console.error("Didaske reader",error?.message);
 }
 function saveScroll() {
-  if (!page || state.modal) return;
-  state = {...state,scroll:position()}; record();
+  if (!page) return;
+  state = {tab:workspace.current().id,scroll:workspace.position(),anchor:workspace.anchor()};
+  record();
 }
 function staticModel(doc,route) {
   const id = studyId(route);
@@ -98,7 +64,11 @@ function staticModel(doc,route) {
   model.crumbs=[...main.querySelectorAll(".crumbs a")].map(anchor=>anchor.outerHTML);
   return {...model,html:reader?.outerHTML ?? chrome(route,model)};
 }
-async function load(route) {
+async function load(route,continuous=false) {
+  if (continuous && route.kind === "chapter") {
+    const vm = await view(route,read,layers,true);
+    return {html:chrome(route,vm),...vm};
+  }
   const url = localized(route,route.locale);
   if (cache.has(url) && route.kind!=="search" && !(route.kind==="chapter" && route.source==="TR")) return cache.get(url);
   let data;
@@ -144,6 +114,7 @@ async function preferredEdition(route, data) {
 
 let layerVersion=0;
 const layerData=new WeakMap();
+const renderedLayers=new WeakMap();
 const annotationLayers = [
   ["code","grammar","und"], ["english","glossEn","en"], ["polish","glossPl","pl"],
   ["morphology","greekStrongGloss","pl"], ["pronunciation","pronunciation","und"]
@@ -187,12 +158,15 @@ async function applyLayers() {
   const t = catalog[page?.locale ?? "pl"];
   if (!columns.length) {
     for (const row of rows) {
+      renderedLayers.delete(row);
       for (const unit of row.querySelectorAll(".unit")) unit.replaceWith(unit.lastElementChild);
     }
     return;
   }
+  const key = columns.map(([id])=>id).join(",") + page.locale;
   try {
     for (const row of rows) {
+      if (renderedLayers.get(row) === key) continue;
       if (version!==layerVersion || !row.isConnected) return;
       if (!layerData.has(row)) {
         const {book,chapter,verse}=row.dataset;
@@ -203,6 +177,7 @@ async function applyLayers() {
       const readings=await layerData.get(row);
       if (version!==layerVersion || !row.isConnected) return;
       annotate(row,readings,columns,t);
+      renderedLayers.set(row,key);
     }
   } catch(error) { if (version===layerVersion) errorBox(error); }
 }
@@ -226,7 +201,8 @@ function tagTools(root,route,page) {
 }
 function metadata(route, data) {
   mountSearch(app, route, read);
-  workspace.mount(route);
+  document.documentElement.lang = route.locale;
+  workspace.mount(route,data);
   if (native) {
     tagTools(app.querySelector("#main-content"),route,true);
   }
@@ -236,7 +212,6 @@ function metadata(route, data) {
     if (application) mountNotes(application, route.locale);
     mountDesktopUpdater(route.locale, application);
   }
-  document.documentElement.lang = route.locale;
   document.title = data.title + " · Didaske";
   function set(selector, tag, attrs) {
     const el=document.head.querySelector(selector) ?? document.createElement(tag);
@@ -251,10 +226,10 @@ function metadata(route, data) {
 async function navigate(url, mode="push", options={}) {
   let target=parseRoute(url); if (!target) return;
   const version=++generation;
-  let next = await load(target);
+  let next = await load(target,workspace.current().continuous);
   const choice = options.editionChoice;
   if (generation!==version) return;
-  if (!choice && (mode==="push" || options.preferEdition) && !new URL(url, location.href).hash) {
+  if (!choice && !options.switching && (mode==="push" || options.preferEdition) && !new URL(url, location.href).hash) {
     const preferred = await preferredEdition(target, next);
     if (generation!==version) return;
     if (preferred) {
@@ -272,148 +247,67 @@ async function navigate(url, mode="push", options={}) {
     await setPreference("reader-edition", choice.key, choice.value).catch(()=>{});
     if (generation!==version) return;
   }
-  if (mode==="push") saveScroll();
-  const oldScroll=state.scroll;
+  if (mode==="push" && !options.switching) {
+    saveScroll();
+    if (options.returnDetail) {
+      state.returnDetail = options.returnDetail;
+      record();
+    }
+  }
   if (mode!=="restore") {
-    state={...state,modal:null,scroll:options.keepScroll ? oldScroll : 0};
-    if (state.dock && page?.locale!==target.locale) state.dock={...state.dock,route:{...state.dock.route,locale:target.locale}};
+    state={tab:workspace.current().id,scroll:options.keepScroll ? state.scroll : options.offset};
     record(mode==="push" ? "pushState" : "replaceState",url);
   }
+  if (mode === "restore" && state.returnDetail) workspace.current().detail = state.returnDetail;
   page=target;
   if (document.querySelector("#reader") && window.up) {
     await window.up.render("#reader",{fragment:next.html,history:false,focus:false,scroll:false,animation:false});
   } else app.innerHTML=next.html;
   if (version!==generation) return;
   metadata(target,next);
-  await panels();
-  if (version!==generation) return;
-  const hash=new URL(url,location.href).hash;
-  if (hash && mode!=="restore" && !options.keepScroll) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
-  else restore(state.scroll);
-  if (!options.keepScroll && !state.modal) app.querySelector("main")?.focus({preventScroll:true});
-}
-function panelHtml(route, data, dock) {
-  const t=catalog[route.locale],edge=state.dock?.edge ?? "right";
-  const studyAction = !dock && workspace.study() ? `<button type="button" data-study>${esc(t.showInStudy)}</button>` : "";
-  return `<h2 id="${dock ? "dock" : "modal"}-title">${esc(data.title)}</h2><a class="full" data-full href="${esc(pathFor(route))}">${t.open}</a>
-    <div class="actions"><label>${t.dock}<select data-edge-select>${edges.map(e=>`<option value="${e}"${e===edge ? " selected" : ""}>${t[e]}</option>`).join("")}</select></label><button type="button" data-place>${t.dock}</button>${studyAction}${dock ? `<button data-undock>${t.undock}</button>` : ""}<button type="button" data-close>${t.close}</button></div><div class="panel-content">${data.body}</div>`;
-}
-async function panels() {
-  const version=++panelGeneration;
-  const [dockData,modalData]=await Promise.all([state.dock && !workspace.active() ? load(state.dock.route) : null,state.modal ? load(state.modal) : null]);
-  if (version!==panelGeneration) return;
-  let dock=document.querySelector("#dock");
-  if (dockData) {
-    if (!dock) { dock=document.createElement("aside"); dock.id="dock"; dock.className="detail-panel"; dock.setAttribute("aria-labelledby","dock-title"); document.body.append(dock); }
-    const previousOffset=dock.dataset.route===pathFor(state.dock.route) ? dock.scrollTop : 0;
-    dock.dataset.route=pathFor(state.dock.route);
-    dock.innerHTML=panelHtml(state.dock.route,dockData,true);
-    tagTools(dock.querySelector(".panel-content"),state.dock.route,false);
-    dock.scrollTop=previousOffset;
-    document.body.dataset.edge=state.dock.edge;
-  } else { dock?.remove(); delete document.body.dataset.edge; }
-  let dlg=document.querySelector("#detail-modal");
-  if (modalData) {
-    if (!dlg) {
-      dlg=document.createElement("dialog"); dlg.className="detail-panel"; dlg.id="detail-modal";
-      // Handle verse links before Unpoly turns same-chapter fragment clicks into scrolls.
-      dlg.addEventListener("click", handleReaderClick);
-      dlg.setAttribute("aria-labelledby","modal-title"); dlg.addEventListener("cancel",e=>{e.preventDefault();closeModal();}); document.body.append(dlg);
-    }
-    dlg.innerHTML=panelHtml(state.modal,modalData,false);
-    tagTools(dlg.querySelector(".panel-content"),state.modal,false);
-    if (!dlg.open) dlg.showModal();
-    dlg.querySelector("[data-full]").focus();
-  } else if (dlg) { dlg.close();dlg.remove(); }
+  workspace.restore(state.scroll,options.anchor ?? state.anchor);
+  saveScroll();
   applyLayers();
-}
-async function openDetail(route,anchor) {
-  saveScroll(); trigger=anchor; state={...state,modal:route,fromDock:false,modalPane:anchor.closest(".reading-pane")?.dataset.pane};
-  record("pushState"); await panels();
-}
-function closeModal() {
-  if (!state.modal) return;
-  if (!state.fromDock) { history.back(); return; }
-  state={...state,modal:null,fromDock:false};record();
-  panels().then(focusPassage).catch(errorBox);
-}
-async function movePanel(action,node) {
-  const study = node.closest("[data-workspace-detail]");
-  if (workspace.active() && (study || action === "place" || action === "study")) {
-    const route = study ? parseRoute(workspace.study().url) : state.modal;
-    const where = state.modalPane;
-    const edge = node.closest(".detail-panel").querySelector("[data-edge-select]")?.value;
-    state = {...state, dock:null, modal:action === "undock" ? route : null, fromDock:action === "undock"};
-    record();
-    // Release modal focus before moving or focusing a pane.
-    await panels();
-    if (action === "place") workspace.addStudy(route, edge, where);
-    if (action === "study") await workspace.updateStudy(route);
-    if (action === "close" || action === "undock") workspace.closeStudy();
-    return;
-  }
-  const dock=node.closest("#dock"), route=dock ? state.dock.route : state.modal;
-  const place=rememberVerse();
-  if (action==="close" && !dock) { closeModal();return; }
-  if (action==="close") state={...state,dock:null};
-  if (action==="undock") state={...state,modal:route,dock:null,fromDock:true};
-  if (action==="place") {
-    if (state.dock && !dock && !window.confirm(catalog[route.locale].replace)) return;
-    const edge=node.closest(".detail-panel").querySelector("[data-edge-select]").value;
-    state={...state,dock:{edge,route},modal:null};
-  }
-  record();
-  await panels(); restoreVerse(place);
-  state={...state,scroll:position()};record();
-  if (!state.modal) focusPassage();
+  if (options.switching) app.querySelector('[data-pane="main"] [aria-selected="true"]')?.focus({preventScroll:true});
+  else if (!options.keepScroll) app.querySelector("main")?.focus({preventScroll:true});
 }
 function handleReaderClick(event) {
   if (event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const button=event.target.closest("button");
   if (button?.hasAttribute("data-retry")) { location.reload();return; }
-  if (button?.closest(".detail-panel")) {
-    for (const action of ["close","undock","place","study"]) if (button.hasAttribute("data-"+action)) {
-      event.preventDefault();movePanel(action,button).catch(errorBox);return;
-    }
-  }
   const anchor=event.target.closest("a[href]");
   if (!anchor || anchor.target || anchor.origin!==location.origin || anchor.hasAttribute("download") || anchor.getAttribute("href").startsWith("#")) return;
   const route=parseRoute(anchor.href); if (!route) return;
   event.preventDefault();
-  if (anchor.hasAttribute("data-detail")) { openDetail(route,anchor).catch(errorBox); return; }
-  const pane = anchor.closest(".reading-pane")?.dataset.pane ?? (anchor.closest("#detail-modal") ? state.modalPane : null);
-  if (!anchor.hasAttribute("data-full") && workspace.go(pane,anchor.href)) {
-    if (state.modal) {
-      state = {...state, modal:null};
-      record();
-      panels().catch(errorBox);
-    }
-    return;
-  }
+  if (anchor.hasAttribute("data-detail")) { workspace.show(route,anchor).catch(errorBox); return; }
+  const pane = anchor.closest("[data-pane]")?.dataset.pane;
+  const returnDetail = anchor.closest(".magnifier") && pane === "main" ? workspace.current().detail : null;
+  if (anchor.closest(".magnifier")) workspace.closeDetail(anchor);
+  if (workspace.go(pane,anchor.href)) return;
   const lang=anchor.hasAttribute("data-language");
   if (lang) setPreference("reader","locale",route.locale).catch(()=>{});
   navigate(anchor.href+(lang && !anchor.hash ? location.hash : ""), "push",
-    {keepScroll:lang,editionChoice:editionChoice(anchor,route)}).catch(errorBox);
+    {keepScroll:lang,returnDetail,editionChoice:editionChoice(anchor,route)}).catch(errorBox);
 }
-document.addEventListener("click", handleReaderClick);
+// Own same-chapter fragment links before Unpoly tries to follow them.
+document.addEventListener("click", handleReaderClick, true);
+document.addEventListener("keydown",event=>{
+  if (event.key === "Escape" && !event.defaultPrevented) workspace.escape(event);
+});
 document.addEventListener("submit",event=>{
   if (!event.target.matches("form.search")) return;
   event.preventDefault();
   const url=new URL(event.target.action);
   url.search=new URLSearchParams(new FormData(event.target));
-  if (workspace.go(event.target.closest(".reading-pane")?.dataset.pane,url)) return;
+  if (workspace.go(event.target.closest("[data-pane]")?.dataset.pane,url)) return;
   navigate(url).catch(errorBox);
 });
 // The reader restores its own snapshot-backed history, including while offline.
 document.addEventListener("up:location:restore",event=>event.preventDefault());
 window.addEventListener("popstate",event=>{
-  const previous=state;
-  state=event.state?.didaske ?? {modal:null,dock:null,scroll:0};
-  if (workspace.active() && state.dock) state={...state,dock:null};
-  const next=parseRoute(location.href);
-  if (page && next && localized(page,page.locale)===localized(next,next.locale)) {
-    panels().then(()=>{restore(state.scroll); if (previous.modal&&!state.modal) focusPassage();}).catch(errorBox);
-  } else navigate(location.href,"restore").catch(errorBox);
+  state=event.state?.didaske ?? {};
+  workspace.select(state.tab);
+  navigate(location.href,"restore").catch(errorBox);
 });
 window.addEventListener("pagehide",saveScroll);
 async function start() {
@@ -425,7 +319,11 @@ async function start() {
     const locale=["pl","en"].includes(saved) ? saved : ["pl","en"].includes(system) ? system : "pl";
     route={kind:"home",locale}; record("replaceState",pathFor(route));
   }
-  const initial=route.kind === "search" && (route.q || route.scope !== "all") ? null : staticModel(document,route);
+  const entry = workspace.current();
+  if (entry.anchor && entry.url === location.pathname + location.search + location.hash &&
+      performance.getEntriesByType("navigation")[0]?.type === "reload") state.anchor = entry.anchor;
+  const initial=(route.kind === "search" && (route.q || route.scope !== "all")) ||
+    (route.kind === "chapter" && workspace.current().continuous) ? null : staticModel(document,route);
   if (initial) {
     cache.set(localized(route,route.locale),initial);
     const preferred = location.hash ? null : await preferredEdition(route, initial);
@@ -435,9 +333,11 @@ async function start() {
   document.getElementById("study-sections")?.remove();
   if (initial && (studyId(route) || app.querySelector(":scope > main"))) app.innerHTML=initial.html;
   if (initial) {
-    const startingScroll=state.scroll;
-    page=route;metadata(route,initial);record();await panels();
-    if (workspace.active()) restore(startingScroll);
+    page=route;
+    metadata(route,initial);
+    workspace.restore(state.scroll,state.anchor);
+    applyLayers();
+    saveScroll();
   }
   else await navigate(location.href,"restore",{preferEdition:true});
 }

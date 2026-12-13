@@ -116,3 +116,22 @@ test("Search preserves ranked public destinations across language and Greek acce
   assert.match(english.body,/class="hits"/);
   for(const route of hits(english.body)) assert.ok(parseRoute("/en"+route));
 });
+
+test("Whole books use the edition's chapters and retain direct verse, note and word links", async () => {
+  for (const [source,book,id] of [["TNP","J","John"],["TR","Flm","Phlm"],["UBG","Rt","Ruth"]]) {
+    const route = parseRoute(`/pl/Biblia/${source}/${book}/1/`);
+    const {body} = await view(route,read,{},true);
+    const chapters = read("chapters",[source,id]).map(row => row.chapter);
+    assert.ok(chapters.length);
+    assert.deepEqual([...body.matchAll(/class="passage" data-chapter="(\d+)"/g)].map(m=>Number(m[1])),chapters);
+    assert.doesNotMatch(body,/class="pager"/);
+    const ids = [...body.matchAll(/class="verse" id="([^"]+)"/g)].map(m=>m[1]);
+    assert.equal(new Set(ids).size,ids.length);
+    assert.ok(ids.includes("v1"));
+    if (source==="TNP") {
+      assert.match(body,/id="c3-v16"/);
+      assert.match(body,/Werset\/J\/3\/16\/#note-2/);
+    }
+    if (source==="TR") assert.match(body,/Werset\/Flm\/1\/1\/#word-1/);
+  }
+});

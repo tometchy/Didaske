@@ -34,10 +34,10 @@ function browserReader(page, baseURL, { staticPages = false } = {}) {
         expect(response.status()).toBe(200);
       } else {
         await marker.click();
-        const dialog = page.getByRole('dialog');
-        await expect(dialog.locator('blockquote')).toHaveText(note.text);
+        const dock = page.locator('#dock');
+        await expect(dock.locator('blockquote')).toHaveText(note.text);
         const label = locale === 'pl' ? 'Otwórz pełną stronę' : 'Open full page';
-        const fullPage = dialog.getByRole('link', { name: label, exact: true });
+        const fullPage = dock.getByRole('link', { name: label, exact: true });
         await expect(fullPage).toHaveAttribute('href', path);
         await fullPage.click();
       }

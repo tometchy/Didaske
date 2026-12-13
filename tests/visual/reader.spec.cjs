@@ -12,13 +12,17 @@ for (const locale of ['pl','en']) {
     expect(await markers.allTextContents()).toEqual(['*','**']);
     const target = await markers.nth(1).getAttribute('href');
     await markers.nth(1).click();
+    const dock = page.locator('#dock');
+    await expect(dock).toBeVisible();
+    const link = dock.locator('a[href="' + target + '"]');
+    await expect(link).toBeVisible();
+    await expect(page).toHaveScreenshot(locale + '-bottom.png');
+    await dock.locator('[data-undock]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    const link = dialog.locator('a[href="' + target + '"]');
-    await expect(link).toBeVisible();
     await expect(page).toHaveScreenshot(locale + '-note.png');
     await dialog.locator('[data-edge-select]').selectOption('right');
-    await dialog.locator('[data-place]').click();
+    await expect(dock).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('main')).toBeVisible();
     await expect(page).toHaveScreenshot(locale + '-dock.png');
@@ -28,6 +32,8 @@ for (const locale of ['pl','en']) {
     const chapter = '/' + locale + '/Biblia/TNP/J/3/';
     await page.goto(chapter);
     await page.locator('#v16 sup a').nth(1).click();
+    const dock = page.locator('#dock');
+    await dock.locator('[data-undock]').click();
     const dialog = page.getByRole('dialog');
     const back = dialog.locator('a[href="' + chapter + '#v16"]');
     await back.press('Enter');
@@ -36,6 +42,8 @@ for (const locale of ['pl','en']) {
     await expect(page.locator('#v16')).toBeInViewport();
     await page.goBack();
     await expect(dialog.locator('[data-full]')).toHaveAttribute('href', '/' + locale + '/Biblia/Werset/J/3/16/#note-2');
+    await expect(page).toHaveURL(chapter);
+    await expect(page.locator('#v16')).toBeInViewport();
   });
 
   test(`Public direct links and source markup without JavaScript in ${locale}`, async ({browser,baseURL})=>{
@@ -68,21 +76,21 @@ test('Keyboard activation, edge changes, passage navigation and independent tabs
   const trigger = page.locator('#v16 sup a').first();
   await trigger.focus();
   await trigger.press('Enter');
-  let dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Open full page')).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  const dock = page.locator('#dock');
+  await expect(dock.getByRole('link',{name:'Open full page'})).toBeVisible();
+  await dock.locator('[data-undock]').click();
+  await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await trigger.press('Enter');
   await expect(dialog).toBeVisible();
   await dialog.locator('[data-edge-select]').selectOption('right');
-  await dialog.locator('[data-place]').click();
-  const dock = page.locator('#dock');
   await expect(dock).toBeVisible();
   await expect(tab.locator('#dock')).toHaveCount(0);
   for (const edge of ['left','top','bottom','right']) {
     await dock.locator('[data-edge-select]').selectOption(edge);
-    await dock.locator('[data-place]').click();
-    await expect(page.locator('body')).toHaveAttribute('data-edge',edge);
+    await expect(page.locator('.pane-view')).toHaveAttribute('data-edge',edge);
   }
   await page.locator('main a[href="/en/Biblia/TNP/J/4/"]').last().click();
   await expect(page).toHaveURL(/\/J\/4\/$/);
