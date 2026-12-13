@@ -48,7 +48,11 @@ Didaske opens in **Bible**, with books grouped by testament and the translation 
 
 Start a search from the header anywhere in the reader. Choose a Bible translation, book, collection or text language from the suggestions. For example, `translation:UBG book:J lang:pl ("życie wieczne" OR świat) AND Jezus` searches Polish text in that translation of John. Put phrases in quotes, group expressions with parentheses, and use `NOT` between terms to exclude a match.
 
-**Panels** adds a column to either side or a new row above or below. Choose **Current page** to copy a passage into a second panel, then switch its edition. Each panel has its own page and scroll position. Use **Move panel** to choose a destination and direction. Add **Study detail** to reserve a panel for footnotes, word details or verse comparisons, then choose **Show in study panel** from an open detail. On a narrow screen, swipe sideways to reach the other columns. The layout is remembered in the current tab.
+Use **+ New tab** below the navigation bar to open another copy of the current page. Each tab remembers its reading position, **Continuous reading** setting and detail placement within this browser session. Continuous reading loads all available chapters of a Bible book in order. **Panels** can also split the reading area into columns and rows. On narrow screens, swipe sideways between columns.
+
+Select a verse number to mark it or remove the mark. **Copy Markdown** collects the marked verses across tabs, books and translations, with a link to the start of each consecutive range. Use the arrows beside a number to compare translations.
+
+A comparison, footnote or word replaces the current detail at the bottom of the tab. The toolbar below the detail has controls to open its full page, move it to another edge, undock or close it. Click outside a floating dialog or press Escape to dismiss it. The next detail uses the same placement.
 
 The earlier GNOME 51 development Flatpak is available locally at `build/native/Didaske.flatpak`. Install and open it with:
 
@@ -61,7 +65,7 @@ Use `./build/native/didaske --self-test` to check both embedded databases. The e
 
 ## Architecture
 
-Didaske builds its public library ahead of time. A reader opening John 3:16 on the web can follow a printed marker to a complete HTML note with JavaScript disabled. In the interactive reader, the same link opens a panel over the verse. The installed app renders that passage from its bundled SQLite databases, even on first launch without a network connection.
+Didaske builds its public library ahead of time. A reader opening John 3:16 on the web can follow a printed marker to a complete HTML note with JavaScript disabled. In the interactive reader, the same link opens a detail below the passage by default. The installed app renders that passage from its bundled SQLite databases, even on first launch without a network connection.
 
 ```mermaid
 flowchart TD
@@ -128,7 +132,7 @@ The screenshot runner builds the current sources, serves them at an isolated loo
 
 ### Develop a reader feature with ATDD
 
-Start with a reader-visible example before changing the implementation. For a printed footnote, specify the passage, the marker the reader sees and the explanation it opens. The [John examples](tests/fixtures/tnp-notes.cjs) distinguish two different notes in 3:16 from two references to one note in 1:42. The [reader DSL](tests/dsl/reader.cjs) expresses that rule once. The [browser driver](tests/drivers/browser.cjs) follows the links on the built site, through the modal or with JavaScript disabled. Run the example, observe the failure for the intended reason, implement the behavior and rerun the checkout checks. [Review findings and test boundaries](docs/migration/testing-and-ci.md#current-didaske-acceptance-suite)
+Start with a reader-visible example before changing the implementation. For a printed footnote, specify the passage, the marker the reader sees and the explanation it opens. The [John examples](tests/fixtures/tnp-notes.cjs) distinguish two different notes in 3:16 from two references to one note in 1:42. The [reader DSL](tests/dsl/reader.cjs) expresses that rule once. The [browser driver](tests/drivers/browser.cjs) follows the links on the built site, through the detail panel or with JavaScript disabled. Run the example, observe the failure for the intended reason, implement the behavior and rerun the checkout checks. [Review findings and test boundaries](docs/migration/testing-and-ci.md#current-didaske-acceptance-suite)
 
 In Codex, invoke `$msec-atdd` in Didaske. The project skill reads the current upstream command each time. Claude Code uses the project marketplace setting for `msec@cd-training` with automatic updates enabled. Run `/msec:atdd-review tests/` there for the corresponding review. Both clients use the CD.Training content server, which requires a browser sign-in. These tools are for development and are independent of the application build. [Upstream plugin and sign-in instructions](https://github.com/cd-training-courses/claude-skills)
 

@@ -89,7 +89,7 @@ function pager(ids,current,anchor,t) {
   const index = ids.indexOf(current);
   return '<div class="pager">' + (index > 0 ? anchor(ids[index-1], "← "+t.previous) : "") + (index >= 0 && index+1 < ids.length ? anchor(ids[index+1], t.next+" →") : "") + '</div>';
 }
-export async function view(route, read, layers = {}) {
+export async function view(route, read, layers = {}, continuous = false) {
   const {locale,kind,source,chapter,verse} = route, t = catalog[locale];
   if (isLiteratureRoute(kind)) return literatureView(route, read);
   if (kind === "search") return searchView(route, read);
@@ -138,14 +138,29 @@ export async function view(route, read, layers = {}) {
         chapterLinks(t, chapters, (chapter, options) => a("chapter", chapter, {chapter}, options))) + sourceCredit(source,t));
       if (!chapters.includes(chapter)) return missing();
       crumbs.push(a("book",name));
-      const [rows,runs,words] = await Promise.all([read("chapter",[source,id,chapter]),source==="TNP" ? read("chapterRuns",[source,id,chapter]) : [],source==="TR" ? read("words",[id,chapter]) : []]);
-      const grouped = groupByVerse(runs), tokens = groupByVerse(words);
-      const body = rows.map(v=>{
-        const r = {...route,verse:v.verse};
-        const text = source==="TR" ? trText(v.text,tokens.get(v.verse),r) : verseText(v.text,grouped.get(v.verse),r,t);
-        return `<p class="verse" id="v${v.verse}">${link({...r,kind:"verse"},v.verse,{detail:true,label:`${t.compare} · ${route.book} ${chapter},${v.verse}`,className:"verse-number"})}<span lang="${esc(v.language)}"${alignment(source,id,chapter,v.verse)}>${text}</span></p>`;
-      }).join("");
-      return model(ref,picker+(source==="TR" ? layerSelector(t,layers) : "")+`<div class="passage">${body}</div>`+pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t)+sourceCredit(source,t), rows[0]?.text);
+      const passages = [];
+      let description;
+      for (const number of continuous ? chapters : [chapter]) {
+        const part = {...route, chapter:number};
+        const [rows,runs,words] = await Promise.all([read("chapter",[source,id,number]),
+          source==="TNP" ? read("chapterRuns",[source,id,number]) : [],
+          source==="TR" ? read("words",[id,number]) : []]);
+        if (number === chapter) description = rows[0]?.text;
+        const grouped = groupByVerse(runs), tokens = groupByVerse(words);
+        const heading = continuous ? `<h2>${esc(t.chapter)} ${number}</h2>` : "";
+        // Keep the address of the requested chapter's #v fragment stable.
+        const prefix = number === chapter ? "" : `c${number}-`;
+        const body = rows.map(v=>{
+          const r = {...part,verse:v.verse};
+          const text = source==="TR" ? trText(v.text,tokens.get(v.verse),r) : verseText(v.text,grouped.get(v.verse),r,t);
+          const compare = link({...r,kind:"verse"},"⇄",{detail:true,label:`${t.compare} · ${route.book} ${number},${v.verse}`,className:"verse-compare"});
+          return `<p class="verse" id="${prefix}v${v.verse}"><span class="verse-tools"><span>${v.verse}</span>${compare}</span><span lang="${esc(v.language)}"${alignment(source,id,number,v.verse)}>${text}</span></p>`;
+        }).join("");
+        passages.push(`<div class="passage" data-chapter="${number}">${heading}${body}</div>`);
+      }
+      const navigation = continuous ? "" : pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t);
+      return model(continuous ? name : ref, picker+(source==="TR" ? layerSelector(t,layers) : "")+
+        passages.join("")+navigation+sourceCredit(source,t), description);
     }
     if (kind === "verse") {
       const [rows,runs,tags,neighbors] = await Promise.all([read("comparison",[id,chapter,verse]),read("verseRuns",[id,chapter,verse]),read("verseTags",[id,chapter,verse]),read("neighbors",[id,chapter,verse,id,chapter,verse])]);

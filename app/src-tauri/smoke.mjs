@@ -67,7 +67,7 @@ async function checkReadingPanes(path) {
     form.elements.content.value = 'current';
     form.requestSubmit();
   `);
-  const second = '.reading-pane .edition-switcher';
+  const second = '.reading-pane:not([data-pane=main]) .edition-switcher';
   await waitForReader([path], second + ' a[href*="/UBG/"]');
   await execute(`
     const picker = document.querySelector(arguments[0]);
@@ -76,17 +76,31 @@ async function checkReadingPanes(path) {
   `, [second]);
   await until(() => execute("return document.querySelector(arguments[0] + ' summary')?.textContent.includes('UBG')", [second]));
   await execute("document.querySelector('#app #v16 sup a').click()");
-  await until(() => execute("return !!document.querySelector('#detail-modal[open] [data-place]')"));
-  await execute("document.querySelector('#detail-modal [data-place]').click()");
-  await waitForReader([path], '[data-workspace-detail] [data-full]');
-  assert.equal(await execute("return document.querySelectorAll('.reading-row > [data-pane]').length"), 3);
-  for (let count = 0; count < 2; count++) {
-    await execute(`
-      document.querySelector('.reading-pane [data-panel-menu]').click();
-      document.querySelector('#panel-menu [data-panel-remove]').click();
-    `);
-  }
-  assert.equal(await execute("return !!document.querySelector('.reading-layout')"), false);
+  await waitForReader([path], '.pane-view[data-edge=bottom] #dock [data-full]');
+  assert.equal(await execute("return document.querySelectorAll('.reading-row > [data-pane]').length"), 2);
+  await execute(`
+    document.querySelector('#dock [data-close]').click();
+    document.querySelector('.reading-pane:not([data-pane=main]) [data-panel-menu]').click();
+    document.querySelector('#panel-menu [data-panel-remove]').click();
+    document.querySelector('#v16 .verse-number').click();
+    document.querySelector('[data-continuous]').click();
+  `);
+  await waitForReader([path], '.passage[data-chapter="21"]');
+  assert.equal(await execute("return document.querySelector('#v16 .verse-number').getAttribute('aria-pressed')"), "true");
+  await execute("document.querySelector('[data-new-tab]').click()");
+  await waitForReader([path], '[data-close-tab]');
+  assert.equal(await execute("return document.querySelector('[data-continuous]').checked"),false);
+  await execute("document.querySelector('[data-close-tab]').click()");
+  await waitForReader([path], '.passage[data-chapter="21"]');
+  await execute(`
+    document.querySelector('[data-clear-verses]').click();
+    // Read into the next chapter before switching back to chapter mode.
+    document.querySelector('#c4-v16').scrollIntoView({block:'center'});
+    document.querySelector('[data-continuous]').click();
+  `);
+  await waitForReader([path.replace(/3\/$/, '4/')], 'main .pager');
+  assert.equal(await execute("return document.querySelectorAll('.passage').length"), 1);
+  assert.equal(await execute("return document.querySelector('.passage').dataset.chapter"), '4');
 }
 
 async function checkLiterature(origin, locale) {
@@ -179,11 +193,15 @@ try {
     });
     for (const id of ['TNP', 'UBG', 'KJV', 'TR']) assert.ok(diagnostics.includes(id), JSON.stringify(diagnostics));
     await execute('document.querySelector(arguments[0]).click()', [selector]);
-    await until(() => execute("return !!document.querySelector('dialog[open] a[data-full]')"));
-    assert.equal(await execute("return document.querySelector('dialog[open] a[data-full]').textContent"), label);
+    await until(() => execute("return !!document.querySelector('#dock a[data-full]')"));
+    assert.equal(await execute("return document.querySelector('#dock a[data-full]').getAttribute('aria-label')"), label);
     const screenshot = await request('/session/' + session + '/screenshot', undefined, 'GET');
     await writeFile(join(output, locale + '-footnote.png'), Buffer.from(screenshot, 'base64'));
-    await execute("document.querySelector('#detail-modal [data-close]').click()");
+    await execute("document.querySelector('#dock [data-undock]').click()");
+    await waitForReader([path], '#detail-modal[open] [data-close]');
+    await execute("document.querySelector('#detail-modal [data-edge-select]').value='bottom'; document.querySelector('#detail-modal [data-edge-select]').dispatchEvent(new Event('change',{bubbles:true}))");
+    await waitForReader([path], '#dock [data-close]');
+    await execute("document.querySelector('#dock [data-close]').click()");
     await until(() => execute("return !document.querySelector('#detail-modal')"));
     await checkReadingPanes(path);
     await checkLiterature(origin, locale);
