@@ -144,35 +144,65 @@ async function preferredEdition(route, data) {
 
 let layerVersion=0;
 const layerData=new WeakMap();
+const annotationLayers = [
+  ["code","grammar","und"], ["english","glossEn","en"], ["polish","glossPl","pl"],
+  ["morphology","greekStrongGloss","pl"], ["pronunciation","pronunciation","und"]
+];
+
+function annotation(word, [key,label,lang], t) {
+  const values = key === "morphology" ? word.morphology.values : word[key];
+  const caption = key === "english" && word.translationKind === "dictionary" ? t.greekDictionaryMeaning : t[label];
+  const full = values.join(" / ") || "—";
+  const visible = key === "morphology" && values.length > 1 ? values[0] + "…" : full;
+  const gloss = document.createElement("small");
+  gloss.lang = lang;
+  gloss.title = caption + " · " + full;
+  gloss.className = "gloss " + key;
+  // Generated content leaves the original passage as the only selectable text.
+  gloss.dataset.value = visible;
+  return gloss;
+}
+
+function annotate(row, readings, columns, t) {
+  const elements = [...row.children];
+  if (elements.length !== readings.length) return;
+  elements.forEach((element, index) => {
+    let unit = element;
+    if (!element.classList.contains("unit")) {
+      unit = document.createElement("span");
+      unit.className = "unit";
+      element.before(unit);
+      unit.append(document.createElement("span"), element);
+    }
+    const glosses = columns.map(column => annotation(readings[index], column, t));
+    unit.firstElementChild.replaceChildren(...glosses);
+  });
+}
+
 async function applyLayers() {
   const version=++layerVersion;
   for (const input of document.querySelectorAll("[data-layer]")) input.checked=Boolean(layers[input.dataset.layer]);
   const rows=[...document.querySelectorAll(".aligned")];
-  const enabled=Object.values(layers).some(Boolean), t=catalog[page?.locale ?? "pl"];
-  for (const row of rows) row.hidden=!enabled;
-  if (!enabled || !rows.length) return;
+  const columns = annotationLayers.filter(([key]) => layers[key]);
+  const t = catalog[page?.locale ?? "pl"];
+  if (!columns.length) {
+    for (const row of rows) {
+      for (const unit of row.querySelectorAll(".unit")) unit.replaceWith(unit.lastElementChild);
+    }
+    return;
+  }
   try {
-    const columns=[["polish","glossPl","pl"],["morphology","greekStrongGloss","pl"],["english","glossEn","en"],
-      ["code","grammar","und"],["pronunciation","pronunciation","und"]];
     for (const row of rows) {
       if (version!==layerVersion || !row.isConnected) return;
       if (!layerData.has(row)) {
         const {book,chapter,verse}=row.dataset;
-        const pending=row.hasAttribute("data-father") ? patristicReadings(read,row.previousElementSibling.textContent)
+        const pending=row.hasAttribute("data-father") ? patristicReadings(read,row.textContent)
           : greekChapter(read,book,Number(chapter)).then(data=>data.get(Number(verse)) ?? []);
         layerData.set(row,pending.catch(error=>{layerData.delete(row);throw error;}));
       }
       const readings=await layerData.get(row);
       if (version!==layerVersion || !row.isConnected) return;
-      row.innerHTML=`<span class="aligned-source">${esc(t.alignedTitle)}</span>`+
-        readings.map(word=>{
-          const annotations=columns.filter(([key])=>layers[key]).map(([key,label,lang])=>{
-            const values=key==="morphology" ? word.morphology.values : word[key];
-            const caption=key==="english" && word.translationKind==="dictionary" ? t.greekDictionaryMeaning : t[label];
-            return `<span title="${esc(caption)}" lang="${lang}">${esc(values.join(" / ") || "—")}</span>`;
-          }).join("");
-          return `<span class="unit"><b lang="grc">${esc(word.greek)}</b>${annotations}</span>`;
-        }).join(" ");
+      annotate(row,readings,columns,t);
     }
   } catch(error) { if (version===layerVersion) errorBox(error); }
 }

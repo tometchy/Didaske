@@ -19,8 +19,9 @@ function groupByVerse(rows) {
   return verses;
 }
 function sourceCredit(source, t) {
-  const credit = {TNP:t.tnpCredit, UBG:t.ubgCredit}[source];
-  return credit ? `<aside class="credit">${esc(credit)}</aside>` : "";
+  const notices = {TNP:t.tnpCredit, UBG:t.ubgCredit};
+  const credits = [source].flat().map(id => notices[id]).filter(Boolean);
+  return credits.length ? `<aside class="credit">${credits.map(esc).join("<br>")}</aside>` : "";
 }
 function verseText(text, runs, route, t) {
   if (!runs?.length) return esc(text);
@@ -54,13 +55,13 @@ function fatherText(text,known,route) {
   const parts=[];
   for(const word of words(text)) {
     const i=text.indexOf(word,end), key=formKey(word);
-    parts.push(esc(text.slice(end,i)),known.has(key) ? link({...route,kind:"entry",key},word,{detail:true}) : esc(word));
+    parts.push(esc(text.slice(end,i)),known.has(key) ? link({...route,kind:"entry",key},word,{detail:true}) : `<span>${esc(word)}</span>`);
     end=i+word.length;
   }
   return parts.join("")+esc(text.slice(end));
 }
 function fatherPassage(row,route,known) {
-  return `<span class="father-text" lang="grc">${fatherText(row.text,known,route)}</span><small class="aligned" data-father hidden></small>`;
+  return `<span class="father-text aligned" lang="grc" data-father>${fatherText(row.text,known,route)}</span>`;
 }
 function byReference(rows) {
   const index=new Map();
@@ -75,8 +76,8 @@ const annotationKeys = {polish:"glossPl",morphology:"greekStrongGloss",english:"
 function layerSelector(t,layers) {
   return `<details class="layer-selector"><summary>${t.layers}</summary><fieldset><legend>${t.alignedTitle}</legend>${Object.entries(annotationKeys).map(([key,label])=>`<label><input type="checkbox" data-layer="${key}" ${layers[key] ? "checked" : ""}> ${t[label]}</label>`).join("")}</fieldset></details>`;
 }
-function alignedText(book,chapter,verse) {
-  return `<small class="aligned" data-book="${esc(book)}" data-chapter="${chapter}" data-verse="${verse}" hidden></small>`;
+function alignment(source,book,chapter,verse) {
+  return source === "TR" ? ` class="aligned" data-book="${esc(book)}" data-chapter="${chapter}" data-verse="${verse}"` : "";
 }
 function definitionList(items) {
   return '<dl>' + items.filter(([,v]) => v != null && v !== "").map(([label,value,lang]) => `<div><dt>${esc(label)}</dt><dd${lang ? ` lang="${lang}"` : ""}>${esc(value)}</dd></div>`).join("") + '</dl>';
@@ -142,7 +143,7 @@ export async function view(route, read, layers = {}) {
       const body = rows.map(v=>{
         const r = {...route,verse:v.verse};
         const text = source==="TR" ? trText(v.text,tokens.get(v.verse),r) : verseText(v.text,grouped.get(v.verse),r,t);
-        return `<p class="verse" id="v${v.verse}">${link({...r,kind:"verse"},v.verse,{detail:true,label:`${t.compare} · ${route.book} ${chapter},${v.verse}`,className:"verse-number"})}<span lang="${esc(v.language)}">${text}${source==="TR" ? alignedText(id,chapter,v.verse) : ""}</span></p>`;
+        return `<p class="verse" id="v${v.verse}">${link({...r,kind:"verse"},v.verse,{detail:true,label:`${t.compare} · ${route.book} ${chapter},${v.verse}`,className:"verse-number"})}<span lang="${esc(v.language)}"${alignment(source,id,chapter,v.verse)}>${text}</span></p>`;
       }).join("");
       return model(ref,picker+(source==="TR" ? layerSelector(t,layers) : "")+`<div class="passage">${body}</div>`+pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t)+sourceCredit(source,t), rows[0]?.text);
     }
@@ -150,13 +151,18 @@ export async function view(route, read, layers = {}) {
       const [rows,runs,tags,neighbors] = await Promise.all([read("comparison",[id,chapter,verse]),read("verseRuns",[id,chapter,verse]),read("verseTags",[id,chapter,verse]),read("neighbors",[id,chapter,verse,id,chapter,verse])]);
       if (!rows.length) return missing();
       const tr=rows.some(s=>s.source_id==="TR") ? await read("greekVerseWords",[id,chapter,verse]) : [];
-      const items = rows.map(s=>`<section class="comparison"><h2>${a("chapter",s.source_id,{source:s.source_id},{fragment:"v"+verse})} <small>${esc(s.name)}</small></h2><p lang="${esc(s.language)}">${s.source_id==="TR" ? trText(s.text,tr,route)+alignedText(id,chapter,verse) : verseText(s.text,s.source_id==="TNP" ? runs : [],route,t)}</p>${sourceCredit(s.source_id,t)}</section>`).join("");
-      return model(ref,`<p class="edition-line">${t.compare}</p>`+items+(tr.length ? layerSelector(t,layers) : "")+(tags.length ? section(t.tags,grid(tags.map(tag=>a("tag",tag.title,{slug:tag.slug},{detail:true})))) : "")+back(rows[0].source_id)+'<div class="pager">'+neighbors.map(n=>a("verse",t[n.direction],n)).join("")+'</div>', rows[0].text);
+      const items = rows.map(s=>{
+        const title = a("chapter",s.source_id,{source:s.source_id},{fragment:"v"+verse});
+        const text = s.source_id==="TR" ? trText(s.text,tr,route) : verseText(s.text,s.source_id==="TNP" ? runs : [],route,t);
+        return `<section class="comparison"><h2>${title} <small>${esc(s.name)}</small></h2><p lang="${esc(s.language)}"${alignment(s.source_id,id,chapter,verse)}>${text}</p></section>`;
+      }).join("");
+      const credits = sourceCredit(rows.map(row=>row.source_id),t);
+      return model(ref,`<p class="edition-line">${t.compare}</p>`+items+(tr.length ? layerSelector(t,layers) : "")+(tags.length ? section(t.tags,grid(tags.map(tag=>a("tag",tag.title,{slug:tag.slug},{detail:true})))) : "")+back(rows[0].source_id)+'<div class="pager">'+neighbors.map(n=>a("verse",t[n.direction],n)).join("")+'</div>'+credits, rows[0].text);
     }
     if (kind === "note") {
       const [note] = await read("note",[id,chapter,verse,route.ordinal]);
       if (!note) return missing();
-      return model(`${ref} · ${t.note} ${route.ordinal}`,`<p class="edition-line">TNP · ${esc(note.label)}</p><blockquote lang="pl">${esc(note.body)}</blockquote>`+sourceCredit("TNP",t)+back());
+      return model(`${ref} · ${t.note} ${route.ordinal}`,`<p class="edition-line">TNP · ${esc(note.label)}</p><blockquote lang="pl">${esc(note.body)}</blockquote>`+back()+sourceCredit("TNP",t));
     }
     if (kind === "word") {
       const [word] = await read("word",[id,chapter,verse,route.ordinal]);
@@ -225,9 +231,9 @@ export async function view(route, read, layers = {}) {
       if (!selected.length || selected.length!==refs.length) continue;
       const body=selected.map(row=>{
         const r={...route,book:row.abbr,chapter:row.chapter,verse:row.verse}, ref=[row.book_id,row.chapter,row.verse].join("/");
-        const text=source==="TR" ? trText(row.text,strong.get(ref),r)+alignedText(row.book_id,row.chapter,row.verse)
+        const text=source==="TR" ? trText(row.text,strong.get(ref),r)
           : verseText(row.text,source==="TNP" ? notes.get(ref) : [],r,t);
-        return `<p>${link({...r,kind:"verse"},row.abbr+" "+row.chapter+","+row.verse,{detail:true})} <span lang="${esc(row.language)}">${text}</span></p>`;
+        return `<p>${link({...r,kind:"verse"},row.abbr+" "+row.chapter+","+row.verse,{detail:true})} <span lang="${esc(row.language)}"${alignment(source,row.book_id,row.chapter,row.verse)}>${text}</span></p>`;
       }).join("");
       editions+=`<details name="tag-edition"${editions ? "" : " open"}><summary>${esc(source)}</summary>${body}${sourceCredit(source,t)}</details>`;
     }
