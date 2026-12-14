@@ -147,7 +147,7 @@ export async function view(route, read, layers = {}, continuous = false) {
           source==="TR" ? read("words",[id,number]) : []]);
         if (number === chapter) description = rows[0]?.text;
         const grouped = groupByVerse(runs), tokens = groupByVerse(words);
-        const heading = continuous ? `<h2>${esc(t.chapter)} ${number}</h2>` : "";
+        const heading = `<h2>${esc(t.chapter)} ${number}</h2>`;
         // Keep the address of the requested chapter's #v fragment stable.
         const prefix = number === chapter ? "" : `c${number}-`;
         const body = rows.map(v=>{
