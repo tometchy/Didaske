@@ -1,5 +1,11 @@
 # Didaske implementation checkpoint
 
+## Family 35, 14 December 2026
+
+Branch `codex/family35` from remote master `2cdd3121380ff8fa98db6702da8bf57468aee162`. Read AGENTS.md; open draft PR #14 is unrelated packaging work, with possible checkpoint overlap. Inspected both local USFX archives through the GitHub API: all 27 canonical books, 7,954 Greek and 7,953 English verse markers, and original copyright notices. Implemented direct local USFX import with VPL reference cross-check, source-specific note anchors, credit notices, frozen legacy integrity checks plus separate new-edition checks. Preserve 3 John numbering. No CI workflow edits.
+
+Local checkout attempt `git ls-remote https://github.com/tometchy/Didaske.git HEAD` failed with exit 128 (Could not resolve host: github.com). Consequently local Python/Node tests, full screenshot comparison, native and Pages size checks cannot be executed against a checkout here. Draft only; not ready to merge. Next on a full checkout: run `python3 -m unittest discover -s tests`, `python3 data/build/snapshot.py`, `python3 tests/data/check-content-integrity.py`, `node --test tests/data/integrity.test.mjs`, `npm --prefix app test`, mandatory `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh`, review and update intentional screenshot changes, rerun normal comparison, then measure `npm --prefix app run build:pages:tar` and `python3 app/scripts/check-pages.py --tar`. Verify license and noncommercial distribution before publication. No merge or deployment authorized.
+
 ## Reader tabs, 13 December 2026
 
 Started `codex/reader-tabs` at verified remote master `d0b11cbc1e7aed02f62987da0937ada245ac3e04` after PR #18 merged. The new owner request supersedes modal-first behavior. Use one bottom dock by default per tab or split pane, retain the detached option and explicit comparison links, and share verse selection within the browser tab. Keep the existing chapter URLs and SQLite queries for continuous reading. No corpus, delivery or release changes. Verified `git rev-list --left-right --count HEAD...origin/master` on the previous checkout (0 and 1) and switched branches. No active jobs. Next edit the chapter view and workspace, then run `npm --prefix app test`. Local logs use the prefix `/tmp/didaske-tabs-`.

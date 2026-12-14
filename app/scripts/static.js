@@ -104,13 +104,13 @@ function* inventory() {
     for (const {key} of db.prepare("SELECT DISTINCT form_key AS key FROM form_senses").iterate()) yield {kind:"entry",key};
   }
 }
-const notesForVerse = db.prepare("SELECT note_ordinal AS ordinal FROM verse_footnotes WHERE source_id='TNP' AND book_id=? AND chapter=? AND verse=? ORDER BY note_ordinal");
+const notesForVerse = db.prepare("SELECT source_id AS source,note_ordinal AS ordinal FROM verse_footnotes WHERE book_id=? AND chapter=? AND verse=? ORDER BY source_id,note_ordinal");
 
 function* studyRoutes(route) {
   if (route.kind === "verse") {
     const [{book_id}] = read("lookupBook", [route.book]);
     const reference = [book_id, route.chapter, route.verse];
-    for (const {ordinal} of notesForVerse.all(...reference)) yield {...route, kind:"note", ordinal};
+    for (const {source,ordinal} of notesForVerse.all(...reference)) yield {...route, kind:"note", source, ordinal};
     for (const {position} of read("greekVerseWords", reference)) yield {...route, kind:"word", ordinal:position};
   } else if (route.kind === "literaryDivision") {
     const passages = read("literaturePassages", [route.author, route.work, route.edition, route.division]);

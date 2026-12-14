@@ -20,8 +20,15 @@ function groupByVerse(rows) {
 }
 function sourceCredit(source, t) {
   const notices = {TNP:t.tnpCredit, UBG:t.ubgCredit};
-  const credits = [source].flat().map(id => notices[id]).filter(Boolean);
-  return credits.length ? `<aside class="credit">${credits.map(esc).join("<br>")}</aside>` : "";
+  const family = {
+    "F35-GRC": ["Copyright © 2020 Wilbur N. Pickering; Dwayne Green, Robert A. Boyd", "grcf35", "CC BY-NC-ND 4.0", "by-nc-nd"],
+    "F35-ENG": ["Copyright © 2016 Wilbur N. Pickering, second edition", "engf35", "CC BY-SA 4.0", "by-sa"]
+  };
+  const credits = [source].flat().map(id => {
+    const f = family[id];
+    return f ? `${esc(f[0])} · <a href="https://ebible.org/${f[1]}/">eBible.org</a> · <a href="https://creativecommons.org/licenses/${f[3]}/4.0/">${f[2]}</a>` : notices[id] ? esc(notices[id]) : "";
+  }).filter(Boolean);
+  return credits.length ? `<aside class="credit">${credits.join("<br>")}</aside>` : "";
 }
 function verseText(text, runs, route, t) {
   if (!runs?.length) return esc(text);
@@ -34,7 +41,10 @@ function verseText(text, runs, route, t) {
     const styles = JSON.parse(run.styles);
     let value = esc(run.text);
     if (styles.includes("added_text")) value = `<i>${value}</i>`;
-    if (styles.includes("jesus_quote")) value = `<strong>${value}</strong>`;
+    if (styles.includes("jesus_quote") || styles.includes("bold")) value = `<strong>${value}</strong>`;
+    if (styles.includes("italic")) value = `<i>${value}</i>`;
+    if (styles.includes("superscript")) value = `<sup>${value}</sup>`;
+    if (styles.includes("small_caps")) value = `<span style="font-variant:small-caps">${value}</span>`;
     return value;
   }).join("");
 }
@@ -143,7 +153,7 @@ export async function view(route, read, layers = {}, continuous = false) {
       for (const number of continuous ? chapters : [chapter]) {
         const part = {...route, chapter:number};
         const [rows,runs,words] = await Promise.all([read("chapter",[source,id,number]),
-          source==="TNP" ? read("chapterRuns",[source,id,number]) : [],
+          (source==="TNP" || source.startsWith("F35-")) ? read("chapterRuns",[source,id,number]) : [],
           source==="TR" ? read("words",[id,number]) : []]);
         if (number === chapter) description = rows[0]?.text;
         const grouped = groupByVerse(runs), tokens = groupByVerse(words);
@@ -168,16 +178,18 @@ export async function view(route, read, layers = {}, continuous = false) {
       const tr=rows.some(s=>s.source_id==="TR") ? await read("greekVerseWords",[id,chapter,verse]) : [];
       const items = rows.map(s=>{
         const title = a("chapter",s.source_id,{source:s.source_id},{fragment:"v"+verse});
-        const text = s.source_id==="TR" ? trText(s.text,tr,route) : verseText(s.text,s.source_id==="TNP" ? runs : [],route,t);
+        const text = s.source_id==="TR" ? trText(s.text,tr,route) : verseText(s.text,runs.filter(run=>(run.source_id ?? "TNP")===s.source_id),{...route,source:s.source_id},t);
         return `<section class="comparison"><h2>${title} <small>${esc(s.name)}</small></h2><p lang="${esc(s.language)}"${alignment(s.source_id,id,chapter,verse)}>${text}</p></section>`;
       }).join("");
       const credits = sourceCredit(rows.map(row=>row.source_id),t);
       return model(ref,`<p class="edition-line">${t.compare}</p>`+items+(tr.length ? layerSelector(t,layers) : "")+(tags.length ? section(t.tags,grid(tags.map(tag=>a("tag",tag.title,{slug:tag.slug},{detail:true})))) : "")+back(rows[0].source_id)+'<div class="pager">'+neighbors.map(n=>a("verse",t[n.direction],n)).join("")+'</div>'+credits, rows[0].text);
     }
     if (kind === "note") {
-      const [note] = await read("note",[id,chapter,verse,route.ordinal]);
+      const edition = source ?? "TNP";
+      const [note] = edition === "TNP" ? await read("note",[id,chapter,verse,route.ordinal])
+        : await read("editionNote",[edition,id,chapter,verse,route.ordinal]);
       if (!note) return missing();
-      return model(`${ref} · ${t.note} ${route.ordinal}`,`<p class="edition-line">TNP · ${esc(note.label)}</p><blockquote lang="pl">${esc(note.body)}</blockquote>`+back()+sourceCredit("TNP",t));
+      return model(`${ref} · ${t.note} ${route.ordinal}`,`<p class="edition-line">${esc(edition)} · ${esc(note.label)}</p><blockquote lang="${edition === "TNP" ? "pl" : "en"}">${esc(note.body)}</blockquote>`+back(edition)+sourceCredit(edition,t));
     }
     if (kind === "word") {
       const [word] = await read("word",[id,chapter,verse,route.ordinal]);
@@ -239,15 +251,16 @@ export async function view(route, read, layers = {}, continuous = false) {
     const [refs,ranges,texts,runs, tokens,fathers]=await Promise.all([
       read("tagReferences",[route.slug]),read("tagRanges",[route.slug]),read("greekTagTexts",[route.slug]),
       read("greekTagRuns",[route.slug]),read("greekTagWords",[route.slug]),read("greekTagFathers",[route.slug])]);
-    const notes=byReference(runs), strong=byReference(tokens);
+    const strong=byReference(tokens);
     let editions="";
     for (const {source_id:source} of await read("translations")) {
       const selected=texts.filter(row=>row.source_id===source);
+      const notes=byReference(runs.filter(row=>(row.source_id ?? "TNP")===source));
       if (!selected.length || selected.length!==refs.length) continue;
       const body=selected.map(row=>{
-        const r={...route,book:row.abbr,chapter:row.chapter,verse:row.verse}, ref=[row.book_id,row.chapter,row.verse].join("/");
+        const r={...route,source,book:row.abbr,chapter:row.chapter,verse:row.verse}, ref=[row.book_id,row.chapter,row.verse].join("/");
         const text=source==="TR" ? trText(row.text,strong.get(ref),r)
-          : verseText(row.text,source==="TNP" ? notes.get(ref) : [],r,t);
+          : verseText(row.text,notes.get(ref),r,t);
         return `<p>${link({...r,kind:"verse"},row.abbr+" "+row.chapter+","+row.verse,{detail:true})} <span lang="${esc(row.language)}"${alignment(source,row.book_id,row.chapter,row.verse)}>${text}</span></p>`;
       }).join("");
       editions+=`<details name="tag-edition"${editions ? "" : " open"}><summary>${esc(source)}</summary>${body}${sourceCredit(source,t)}</details>`;

@@ -1,0 +1,10 @@
+# Family 35 source editions
+
+Use the committed `grcf35_usfx.zip` and `engf35_usfx.zip` archives for text and verse-local notes; the corresponding VPL XML archives verify reference coverage. Do not fetch mutable upstream files at runtime. USFX retains editorial markup and the critical apparatus; VPL alone drops notes. Raw XML note bodies are preserved in SQLite; the current note reader displays their plain text. Didaske collapses layout whitespace but does not normalize or rewrite words or punctuation. Non-scripture prefaces and appendices remain in the original archives and are not imported as Bible verses. Strong's tags are not mapped to TR morphology.
+
+- **F35-GRC**: The Greek New Testament According to Family 35, third edition, © 2020 Wilbur N. Pickering; contributors Dwayne Green and Robert A. Boyd. [eBible source and notice](https://ebible.org/details.php?id=grcf35); [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). Noncommercial redistribution only, with unchanged scripture words and punctuation and full credit.
+- **F35-ENG**: The New Testament with Commentary according to Family 35, second edition, © 2016 Wilbur N. Pickering. [eBible source and notice](https://ebible.org/find/details.php?id=engf35); [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Preserve attribution and the same license for adapted edition content.
+
+Both include 27 canonical books; USFX contains 7,954 Greek and 7,953 English verse markers. The Greek 3 John ends at verse 15 and the English edition at 14. Preserve each edition's printed reference; do not silently renumber. Note links use edition-qualified anchors on the existing comparison page. No separate per-edition comparison pages or duplicate public routes are introduced.
+
+Release gate: verify the noncommercial status of all distribution channels, full corpus and visual checks, and the 800 MB Pages budget before merging or publishing. The additional notes increase static output. Do not remove existing content or raise that budget without owner approval.
