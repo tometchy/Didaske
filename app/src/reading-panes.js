@@ -3,6 +3,7 @@ import { localized, parseRoute, pathFor } from "./routes.js";
 import { esc } from "./views/html.js";
 import { createDetails, outside } from "./details.js";
 import { createVerseSelection } from "./verse-selection.js";
+import { beginSearchActivity } from "./search-activity.js";
 
 const storageKey = "didaske-reading-panes";
 const primary = "main";
@@ -234,9 +235,10 @@ export function createReadingPanes(app, {load, mountPage, mountDetail, openPrima
     const ticket = Symbol();
     body.request = ticket;
     body.setAttribute("aria-busy","true");
+    const finishSearch = beginSearchActivity(body, route?.kind === "search" && route.q ? catalog[route.locale].searchSearching : "");
     try {
       const data = await load(route,entry.continuous);
-      if (ticket !== body.request || !pane(item.id)) return;
+      if (ticket !== body.request || !pane(item.id) || !body.isConnected) return;
       if (body.contains(document.activeElement)) body.focus({preventScroll:true});
       entry.title = data.title;
       body.innerHTML = `<div class="page"><div class="crumbs">${(data.crumbs ?? []).join('<span aria-hidden="true">/</span>')}</div>
@@ -247,7 +249,7 @@ export function createReadingPanes(app, {load, mountPage, mountDetail, openPrima
       if (anchor) restore(item,anchor);
       else jump(item,url,offset);
     } catch (error) {
-      if (ticket !== body.request || !pane(item.id)) return;
+      if (ticket !== body.request || !pane(item.id) || !body.isConnected) return;
       const alert = document.createElement("div");
       alert.setAttribute("role","alert");
       alert.innerHTML = `<p>${esc(text().dataError)}</p><button type="button">${esc(text().retry)}</button>`;
@@ -258,6 +260,7 @@ export function createReadingPanes(app, {load, mountPage, mountDetail, openPrima
       body.prepend(alert);
       console.error("Didaske reading pane",error?.message);
     } finally {
+      finishSearch();
       if (ticket === body.request) body.removeAttribute("aria-busy");
     }
   }

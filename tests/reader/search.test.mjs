@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
+import queries from "../../app/src/queries.json" with {type:"json"};
+import literatureQueries from "../../app/src/literature-queries.json" with {type:"json"};
+import { searchExpression, searchParts } from "../../app/src/search-query.js";
+import { readSearchPage } from "../../app/src/search-results.js";
+
+const open = name => new DatabaseSync(fileURLToPath(new URL(`../../build/${name}.sqlite3`, import.meta.url)), {readOnly:true});
+const db = open("content"), literature = open("literature");
+const read = (name, params) => Object.hasOwn(literatureQueries, name)
+  ? literature.prepare(literatureQueries[name]).all(...params)
+  : db.prepare(queries[name]).all(...params);
+const tnp = q => [{id:"core", query:"filteredBibleSearch", params:[searchExpression(q), "TNP", null, null]}];
+const search = (q, page = 1) => readSearchPage(read, tnp(q), page);
+
+test("FTS compiler separates literals from syntax and normalizes Polish and Greek", () => {
+  assert.equal(searchExpression("ĄĆĘŁŃÓŚŹŻ"), '"acelnoszz"*');
+  assert.equal(searchExpression("άέήίόύώϊϋς"), '"αεηιουωιυσ"*');
+  assert.equal(searchExpression("ΛΌΓΟΣ"), searchExpression("λογος"));
+  assert.equal(searchExpression("mił*"), searchExpression("MIL"));
+  assert.equal(searchExpression('"miłuję"'), '"miluje"');
+  assert.equal(searchExpression('"życie wieczne"'), '"zycie wieczne"');
+  assert.equal(searchExpression("mił Bóg"), '"mil"* AND "bog"*');
+  assert.equal(searchExpression("(mił OR koch) NOT Bóg"), '( "mil"* OR "koch"* ) NOT "bog"*');
+  assert.equal(searchExpression("column:NEAR(foo)"), '"column"* AND "near"* AND ( "foo"* )');
+  for (const invalid of ['"', '""', 'AND x', 'x OR', '(x', 'x)', 'x NOT', '()']) assert.throws(() => searchExpression(invalid), SyntaxError);
+  assert.deepEqual(searchParts("translation:TNP book:J lang:pl mił"), {filters:{translation:"TNP",book:"J",lang:"pl"},text:"mił"});
+});
+
+test("Real TNP prefix, exact word, phrase, diacritics and Boolean results", async () => {
+  const prefix = await search("mił");
+  assert.ok(prefix.total > 50);
+  assert.deepEqual(await search("mil"), prefix);
+  assert.deepEqual(await search("mił*"), prefix);
+  assert.deepEqual(await search("MIŁ"), prefix);
+  const exact = await search('"miłuję"');
+  assert.ok(exact.total > 0 && exact.total < prefix.total);
+  assert.ok(exact.hits.core.every(hit => /(?:^|[^\p{L}])miłuj[ęe](?!\p{L})/iu.test(hit.text)));
+  const phrase = await search('"życie wieczne"');
+  assert.ok(phrase.total > 0);
+  assert.deepEqual(await search('"zycie wieczne"'), phrase);
+  assert.deepEqual(await search("lozko"), await search("łóżko"));
+  assert.deepEqual(await search("loz"), await search("łoż"));
+  assert.ok((await search("loz")).total > 0);
+  const both = await search("mił AND Bóg");
+  assert.ok(both.total > 0 && both.total <= prefix.total);
+  const either = await search("mił OR koch");
+  assert.ok(either.total >= prefix.total);
+  const excluded = await search("(mił OR koch) NOT Bóg");
+  assert.ok(excluded.total < either.total);
+  assert.equal(excluded.unavailable.length, 0);
+  assert.ok(prefix.hits.core.every(hit => hit.source_id === "TNP"));
+});
+
+test("Real corpus pagination covers Bible, dictionary and literature with unique stable results", async () => {
+  const exp = searchExpression("λογ"), groups = [
+    {id:"core",query:"search",params:[exp]},
+    {id:"literature",query:"literatureSearch",params:[exp,null,null,null]}
+  ];
+  const coreCount = read("searchCount",[exp])[0].total;
+  const litCount = read("literatureSearchCount",[exp,null,null,null])[0].total;
+  assert.ok(coreCount > 50 && litCount > 0);
+  const first = await readSearchPage(read, groups);
+  assert.equal(first.total, coreCount + litCount);
+  assert.equal(first.hits.core.length, 50);
+  assert.deepEqual(await readSearchPage(read,groups),first);
+  const next = await readSearchPage(read, groups, 2);
+  const key = hit => JSON.stringify([hit.kind,hit.source_id,hit.target,hit.chapter,hit.verse]);
+  assert.equal(new Set([...first.hits.core,...next.hits.core].map(key)).size,100);
+  const boundary = await readSearchPage(read, groups, Math.ceil(coreCount/50));
+  assert.equal(boundary.hits.core.length + boundary.hits.literature.length, 50);
+  const last = await readSearchPage(read,groups,first.pages);
+  assert.equal(last.hits.core.length+last.hits.literature.length, first.total%50 || 50);
+  const scoped = await readSearchPage(read,[{id:"core",query:"filteredBibleSearch",params:[searchExpression("λόγος"),"TR","J","grc"]}]);
+  assert.ok(scoped.total > 0);
+  assert.ok(scoped.hits.core.every(hit => hit.source_id === "TR" && hit.target === "J" && hit.language === "grc"));
+});
+
+test("Partial failure does not report unavailable corpus as verified", async () => {
+  const groups = [{id:"core",query:"search",params:['"mil"*']},{id:"literature",query:"literatureSearch",params:['"mil"*',null,null,null]}];
+  const result = await readSearchPage((name, params) => {
+    if (name.startsWith("literature")) throw new Error("Unavailable");
+    return read(name,params);
+  },groups);
+  assert.deepEqual(result.unavailable,["literature"]);
+  assert.ok(result.hits.core.length);
+});

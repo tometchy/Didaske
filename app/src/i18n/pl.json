@@ -309,7 +309,13 @@
   "searchGreekWord": "Greckie słowo",
   "searchPolishPhrase": "Polska fraza",
   "searchEnglishPhrase": "Angielska fraza",
-  "searchOperators": "Łącz wyrażenia przez AND, OR lub NOT. Grupuj je nawiasami.",
+  "searchOperators": "Początki słów bez cudzysłowów; dokładne słowa i frazy w cudzysłowach. Łącz przez AND, OR, NOT i nawiasy.",
   "searchSyntax": "Sprawdź składnię zapytania. Frazy ujmij w cudzysłów, a między wyrażeniami wpisz AND, OR lub NOT.",
-  "searchEnterText": "Wpisz słowo lub frazę, której szukasz."
+  "searchEnterText": "Wpisz słowo lub frazę, której szukasz.",
+  "searchTotal": "Liczba wyników",
+  "searchPages": "Strona",
+  "searchPrevious": "Poprzednia",
+  "searchNext": "Następna",
+  "searchSearching": "Wyszukiwanie…",
+  "searchHelp": "Wpisz początek słowa (np. mil lub mił*) albo ujmij całe słowo lub frazę w cudzysłów. Wielkość liter i znaki diakrytyczne nie mają znaczenia. Użyj podpowiedzi translation:, book:, in: i lang: oraz operatorów AND, OR, NOT i nawiasów. Przechodź między stronami po 50 wyników."
 }
