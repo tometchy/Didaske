@@ -11,6 +11,7 @@ import { chrome, esc } from "./views/html.js";
 import { view } from "./views/reader.js";
 import { mountSearch } from "./search-ui.js";
 import { beginSearchActivity } from "./search-activity.js";
+import { beginContinuousActivity, observeChapterBounds, setAnnotationPlaceholders, clearAnnotations, renderAnnotations } from "./reader-loading.js";
 import { mountDesktopUpdater } from "./desktop-updater.js";
 import { mountDownloads } from "./downloads.js";
 import { createReadingPanes } from "./reading-panes.js";
@@ -65,9 +66,9 @@ function staticModel(doc,route) {
   model.crumbs=[...main.querySelectorAll(".crumbs a")].map(anchor=>anchor.outerHTML);
   return {...model,html:reader?.outerHTML ?? chrome(route,model)};
 }
-async function load(route,continuous=false) {
+async function load(route,continuous=false,onBounds=()=>{}) {
   if (continuous && route.kind === "chapter") {
-    const vm = await view(route,read,layers,true);
+    const vm = await view(route,observeChapterBounds(read,route,onBounds),layers,true);
     return {html:chrome(route,vm),...vm};
   }
   const url = localized(route,route.locale);
@@ -135,40 +136,32 @@ function annotation(word, [key,label,lang], t) {
   return gloss;
 }
 
-function annotate(row, readings, columns, t) {
-  const elements = [...row.children];
-  if (elements.length !== readings.length) return;
-  elements.forEach((element, index) => {
-    let unit = element;
-    if (!element.classList.contains("unit")) {
-      unit = document.createElement("span");
-      unit.className = "unit";
-      element.before(unit);
-      unit.append(document.createElement("span"), element);
-    }
-    const glosses = columns.map(column => annotation(readings[index], column, t));
-    unit.firstElementChild.replaceChildren(...glosses);
-  });
-}
-
 async function applyLayers() {
   const version=++layerVersion;
   for (const input of document.querySelectorAll("[data-layer]")) input.checked=Boolean(layers[input.dataset.layer]);
   const rows=[...document.querySelectorAll(".aligned")];
   const columns = annotationLayers.filter(([key]) => layers[key]);
-  const t = catalog[page?.locale ?? "pl"];
+  const locale=page?.locale ?? "pl", t=catalog[locale];
   if (!columns.length) {
     for (const row of rows) {
       renderedLayers.delete(row);
-      for (const unit of row.querySelectorAll(".unit")) unit.replaceWith(unit.lastElementChild);
+      clearAnnotations(row);
     }
     return;
   }
-  const key = columns.map(([id])=>id).join(",") + page.locale;
+  const key = columns.map(([id])=>id).join(",") + locale;
+  // Paint every waiting word before awaiting the first chapter. Placeholders
+  // contain no text and never alter the source passage or clipboard contents.
+  for (const row of rows) {
+    if (renderedLayers.get(row) !== key) {
+      renderedLayers.delete(row);
+      setAnnotationPlaceholders(row,columns.length);
+    }
+  }
   try {
     for (const row of rows) {
-      if (renderedLayers.get(row) === key) continue;
-      if (version!==layerVersion || !row.isConnected) return;
+      if (version!==layerVersion) return;
+      if (!row.isConnected || renderedLayers.get(row) === key) continue;
       if (!layerData.has(row)) {
         const {book,chapter,verse}=row.dataset;
         const pending=row.hasAttribute("data-father") ? patristicReadings(read,row.textContent)
@@ -176,11 +169,17 @@ async function applyLayers() {
         layerData.set(row,pending.catch(error=>{layerData.delete(row);throw error;}));
       }
       const readings=await layerData.get(row);
-      if (version!==layerVersion || !row.isConnected) return;
-      annotate(row,readings,columns,t);
+      if (version!==layerVersion) return;
+      if (!row.isConnected) continue;
+      renderAnnotations(row,readings,columns,(word,column)=>annotation(word,column,t));
       renderedLayers.set(row,key);
     }
-  } catch(error) { if (version===layerVersion) errorBox(error); }
+  } catch(error) {
+    if (version===layerVersion) {
+      for (const row of rows) clearAnnotations(row,true);
+      errorBox(error);
+    }
+  }
 }
 document.addEventListener("change",event=>{
   const input=event.target.closest("[data-layer]");
@@ -229,15 +228,20 @@ async function navigate(url, mode="push", options={}) {
   const version=++generation;
   const finishSearch = beginSearchActivity(app, target.kind === "search" && target.q ? catalog[target.locale].searchSearching : "",
     element => !element.closest("[data-pane]") || element.closest("[data-pane]").dataset.pane === "main");
+  const root = app.querySelector('[data-pane="main"] .reading-pane-body') ?? app;
+  const continuous = workspace.current().continuous;
+  let activity = beginContinuousActivity(root,page ?? parseRoute(location.href),target,continuous,catalog[target.locale]);
   try {
-  let next = await load(target,workspace.current().continuous);
+  let next = await load(target,continuous,activity.bounds);
   const choice = options.editionChoice;
   if (generation!==version) return;
   if (!choice && !options.switching && (mode==="push" || options.preferEdition) && !new URL(url, location.href).hash) {
     const preferred = await preferredEdition(target, next);
     if (generation!==version) return;
     if (preferred) {
-      const alternate = await load(preferred);
+      activity.finish();
+      activity = beginContinuousActivity(root,page ?? parseRoute(location.href),preferred,continuous,catalog[preferred.locale]);
+      const alternate = await load(preferred,continuous,activity.bounds);
       if (!alternate.missing) {
         target=preferred;
         next=alternate;
@@ -276,7 +280,7 @@ async function navigate(url, mode="push", options={}) {
   else if (!options.keepScroll) app.querySelector("main")?.focus({preventScroll:true});
   } catch (error) {
     if (version === generation) throw error;
-  } finally { finishSearch(); }
+  } finally { activity.finish(); finishSearch(); }
 }
 function handleReaderClick(event) {
   if (event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
