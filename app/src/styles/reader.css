@@ -265,3 +265,28 @@ dialog.magnifier { max-height:80dvh; }
   .pane-view[data-edge=left] { grid-template-columns:46% minmax(0,1fr); }
   .pane-view[data-edge=right] { grid-template-columns:minmax(0,1fr) 46%; }
 }
+
+/* The same text-free shimmer marks both asynchronous reader operations. */
+.reader-skeleton::before {
+  content: "";
+  display: block;
+  height: .55rem;
+  border-radius: .25rem;
+  background: linear-gradient(100deg, #8885 20%, #8882 50%, #8885 80%);
+  background-size: 220% 100%;
+  animation: reader-shimmer 1.4s linear infinite;
+}
+@keyframes reader-shimmer { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+.annotation-placeholder {
+  display: block;
+  height: 1.014rem;
+  min-width: 1.2rem;
+  padding-block-start: .23rem;
+  user-select: none;
+  pointer-events: none;
+}
+.continuous-placeholder { margin-block: 1rem; padding-block: .3rem; }
+.continuous-placeholder::before { height: .75rem; width: 96%; }
+@media (prefers-reduced-motion: reduce) {
+  .reader-skeleton::before { animation: none; background: #8885; }
+}
