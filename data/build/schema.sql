@@ -10,6 +10,8 @@ CREATE TABLE search_documents(doc_id INTEGER PRIMARY KEY, kind TEXT NOT NULL,sou
 CREATE VIRTUAL TABLE corpus_fts USING fts5(normalized, content='search_documents',content_rowid='doc_id',tokenize='unicode61');
 CREATE TABLE verse_footnotes(source_id TEXT,book_id TEXT,chapter INTEGER,verse INTEGER,note_ordinal INTEGER, label TEXT NOT NULL,body TEXT NOT NULL,raw_body TEXT NOT NULL, start_offset INTEGER NOT NULL,end_offset INTEGER NOT NULL, PRIMARY KEY(source_id,book_id,chapter,verse,note_ordinal), FOREIGN KEY(source_id,book_id,chapter,verse) REFERENCES verses(source_id,book_id,chapter,verse)) WITHOUT ROWID;
 CREATE TABLE verse_runs(source_id TEXT,book_id TEXT,chapter INTEGER,verse INTEGER,ordinal INTEGER,kind TEXT NOT NULL,text TEXT NOT NULL,styles TEXT NOT NULL,note_ordinal INTEGER,raw_text TEXT NOT NULL,locator TEXT NOT NULL, PRIMARY KEY(source_id,book_id,chapter,verse,ordinal), FOREIGN KEY(source_id,book_id,chapter,verse) REFERENCES verses(source_id,book_id,chapter,verse), FOREIGN KEY(source_id,book_id,chapter,verse,note_ordinal) REFERENCES verse_footnotes) WITHOUT ROWID;
+CREATE INDEX verse_notes_reference ON verse_footnotes(book_id,chapter,verse,source_id,note_ordinal);
+CREATE INDEX verse_runs_reference ON verse_runs(book_id,chapter,verse,source_id,ordinal);
 CREATE TABLE fathers_works(work_id TEXT PRIMARY KEY,name_en TEXT NOT NULL,position INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE fathers_passages(work_id TEXT REFERENCES fathers_works,chapter INTEGER CHECK(chapter>=0),ordinal INTEGER CHECK(ordinal>=1),text TEXT NOT NULL,PRIMARY KEY(work_id,chapter,ordinal)) WITHOUT ROWID;
 CREATE TABLE tags(slug TEXT PRIMARY KEY,title TEXT NOT NULL,description TEXT NOT NULL,markdown TEXT NOT NULL) WITHOUT ROWID;

@@ -13,7 +13,15 @@ async function showLayers(page) {
 for (const locale of ['pl', 'en']) {
   test('Greek layers and credits on the comparison page in ' + locale, async ({ page }) => {
     await page.goto('/' + locale + '/Biblia/Werset/J/1/1/');
-    const passage = page.locator('.comparison [lang="grc"]');
+    // TR alone owns the interlinear layers; Family 35 is a separate Greek edition.
+    const passage = page.locator('.comparison p.aligned[lang="grc"]');
+    const familyGreek = page.locator('.comparison').filter({ has: page.locator('h2 a[href*="/Biblia/F35-GRC/"]') });
+    const familyEnglish = page.locator('.comparison').filter({ has: page.locator('h2 a[href*="/Biblia/F35-ENG/"]') });
+    await expect(page.locator('.comparison p[lang="grc"]')).toHaveCount(2);
+    await expect(familyGreek.locator('p[lang="grc"]')).toBeVisible();
+    await expect(familyEnglish.locator('p[lang="en"]')).toBeVisible();
+    await expect(familyGreek.locator('.aligned, a.token')).toHaveCount(0);
+    const familyOriginal = await familyGreek.locator('p').textContent();
     const original = await passage.textContent();
     await showLayers(page);
     const credit = page.locator('main [data-body] > .pager + .credit');
@@ -21,6 +29,9 @@ for (const locale of ['pl', 'en']) {
     await expect(credit).toContainText('UBG');
     await expect(page.locator('.comparison .credit')).toHaveCount(0);
     expect(await passage.textContent()).toBe(original);
+    expect(await familyGreek.locator('p').textContent()).toBe(familyOriginal);
+    await expect(credit).toContainText('CC BY-NC-ND 4.0');
+    await expect(credit).toContainText('CC BY-SA 4.0');
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page).toHaveScreenshot(locale + '-greek-comparison.png', { fullPage: true });
     const trigger = passage.locator('a.token').nth(1);
@@ -58,3 +69,27 @@ test('Drag and copy only the original Matthew 1:1 across annotated words', async
   await expect(dock.locator('.comparison .unit')).toHaveCount(8);
   await expect(dock.locator('.panel-content > .credit')).toContainText('UBG');
 });
+
+for (const locale of ['pl', 'en']) {
+  test('Family 35 notes retain edition-qualified deep links in ' + locale, async ({ page }) => {
+    // Matthew 1:1 has notes in both editions, including two in the Greek.
+    await page.goto('/' + locale + '/Biblia/F35-GRC/Mt/');
+    await page.locator('a[href="/' + locale + '/Biblia/F35-GRC/Mt/1/"]').click();
+    const greek = page.locator('#v1 sup a[data-detail]');
+    await expect(greek).toHaveCount(2);
+    const greekTarget = await greek.first().getAttribute('href');
+    expect(greekTarget).toContain('#note-F35-GRC-1');
+    await greek.first().click();
+    await expect(page.locator('#dock [data-full]')).toHaveAttribute('href', greekTarget);
+    await expect(page.locator('#dock')).toContainText('F35-GRC');
+    await page.goto('/' + locale + '/Biblia/F35-ENG/Mt/');
+    await page.locator('a[href="/' + locale + '/Biblia/F35-ENG/Mt/1/"]').click();
+    const english = page.locator('#v1 sup a[data-detail]');
+    await expect(english).toHaveCount(1);
+    const englishTarget = await english.first().getAttribute('href');
+    expect(englishTarget).toContain('#note-F35-ENG-1');
+    await english.first().click();
+    await expect(page.locator('#dock [data-full]')).toHaveAttribute('href', englishTarget);
+    await expect(page.locator('#dock')).toContainText('There is no definite article.');
+  });
+}
