@@ -75,7 +75,9 @@ test('Tabs remember continuous reading and a detached magnifier independently', 
   await expect(continuous).toBeChecked();
   await continuous.uncheck();
   await expect(page.locator('.passage')).toHaveCount(1);
-  await expect(page.locator('main .pager')).toBeVisible();
+  await expect(page.locator('main .pager')).toHaveCount(2);
+  await expect(page.locator('main .pager').first()).toBeVisible();
+  await expect(page.locator('main .pager').last()).toBeVisible();
 });
 
 test('Collect nonconsecutive verses from different books as linked Markdown', async ({page,context}) => {
@@ -112,3 +114,41 @@ test('Collect nonconsecutive verses from different books as linked Markdown', as
   await expect(copy).toBeHidden();
   await expect(page.locator('#v16 .verse-number')).toHaveAttribute('aria-pressed','false');
 });
+
+for (const locale of ['pl','en']) {
+  test(`Navigate from both ends of a single chapter in ${locale}`, async ({page},testInfo) => {
+    const base = '/' + locale + '/Biblia/TNP/J/';
+    const before = page.locator('main .pager:has(+ .passage)');
+    const after = page.locator('main .passage + .pager');
+    const verify = async (neighbors) => {
+      await expect(page.locator('main .passage')).toHaveCount(1);
+      await expect(before).toHaveCount(1);
+      await expect(after).toHaveCount(1);
+      for (const pager of [before,after]) {
+        await expect(pager.locator('a')).toHaveCount(neighbors.length);
+        for (const [i,n] of neighbors.entries()) {
+          await expect(pager.locator('a').nth(i)).toHaveAttribute('href',base+n+'/');
+        }
+      }
+    };
+    await page.goto(base+'3/');
+    await expect(page.locator('[data-continuous]')).not.toBeChecked();
+    await verify([2,4]);
+    await before.scrollIntoViewIfNeeded();
+    await page.screenshot({path:testInfo.outputPath(locale+'-chapter-top.png'),animations:'disabled'});
+    await after.scrollIntoViewIfNeeded();
+    await page.screenshot({path:testInfo.outputPath(locale+'-chapter-bottom.png'),animations:'disabled'});
+    await after.locator('a').last().click();
+    await expect(page).toHaveURL(base+'4/');
+    await verify([3,5]);
+    await before.locator('a').first().click();
+    await expect(page).toHaveURL(base+'3/');
+    await verify([2,4]);
+    await page.goto(base+'1/');
+    await verify([2]);
+    await page.goto(base+'21/');
+    await verify([20]);
+    await page.goto('/'+locale+'/Biblia/TR/Flm/1/');
+    await expect(page.locator('main .pager')).toHaveCount(0);
+  });
+}
