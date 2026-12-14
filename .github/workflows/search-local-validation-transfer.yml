@@ -1,0 +1,41 @@
+name: Search local validation transfer
+on:
+  push:
+    branches: [codex/search-visual-offline-kit]
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '5646cdcbf85f512e5699ab18daf247d5af398b1f'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Prepare locked frontend and browser dependencies
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/didaske-playwright
+        run: bash scripts/setup-visual-tests.sh
+      - name: Archive clean source and test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/transfer"
+          git archive --format=tar HEAD | gzip -1 > "$RUNNER_TEMP/transfer/source.tar.gz"
+          tar -C app -czf "$RUNNER_TEMP/transfer/dependencies.tar.gz" node_modules
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/transfer/browser.tar.gz" didaske-playwright
+          tar -C "$(dirname "$(dirname "$(command -v node)")")" -czf "$RUNNER_TEMP/transfer/node.tar.gz" bin lib
+          git rev-parse HEAD > "$RUNNER_TEMP/transfer/revision.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-local-validation-transfer
+          path: ${{ runner.temp }}/transfer/*
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
