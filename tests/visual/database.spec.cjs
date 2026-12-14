@@ -11,7 +11,7 @@ test('Three independent search tabs query the verified SQLite snapshot', async (
     await page.locator('main input[name=q]').press('Enter');
     await expect(page).toHaveURL(new RegExp('q=' + term), {timeout:55000});
     if (term === missingTerm) {
-      await expect(page.locator('main').getByRole('status')).toHaveText(['No passages found.']);
+      await expect(page.locator('main').getByRole('status')).toHaveText(['No passages found. · Total results: 0']);
       await expect(page.locator('#main-content .hits')).toHaveCount(0);
     } else {
       const matches = page.locator('#main-content .hits li').filter({ hasText: term });

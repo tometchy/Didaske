@@ -16,40 +16,36 @@ export function searchParts(query) {
 export function searchExpression(text) {
   const tokens = text.match(/"[^"]*"|"|[()]|[^\s"()]+/gu) ?? [];
   const output = [];
-  let depth = 0, expectsText = true, phrase = [];
+  let depth = 0, expectsText = true;
   const emit = token => {
     if (!expectsText) output.push("AND");
     output.push(token);
     expectsText = token === "(";
   };
-  const emitPhrase = (value) => {
-    const folded = value.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "")
-      .replaceAll("ł", "l").replaceAll("ς", "σ");
-    if (!/[\p{L}\p{N}]/u.test(folded)) throw new SyntaxError();
-    emit('"' + folded + '"');
-  };
-  const flush = () => {
-    if (phrase.length) emitPhrase(phrase.join(" "));
-    phrase = [];
-  };
+  const fold = value => value.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "")
+    .replaceAll("ł", "l").replaceAll("ς", "σ");
   for (const token of tokens) {
     if (token === '"') throw new SyntaxError();
     if (token.startsWith('"')) {
-      flush();
-      emitPhrase(token.slice(1, -1));
+      const folded = fold(token.slice(1, -1));
+      if (!/[\p{L}\p{N}]/u.test(folded)) throw new SyntaxError();
+      emit('"' + folded + '"');
     } else if (token === "(") {
-      flush();
       emit(token);
       depth++;
     } else if (token === ")" || operators.has(token)) {
-      flush();
       if (expectsText || (token === ")" && !depth)) throw new SyntaxError();
       output.push(token);
       if (token === ")") depth--;
       else expectsText = true;
-    } else phrase.push(token);
+    } else {
+      // Each unquoted word is a prefix. Quote literal tokens and append the
+      // FTS5 prefix operator outside the quotes; never pass raw FTS syntax.
+      const words = fold(token).match(/[\p{L}\p{N}]+/gu);
+      if (!words) throw new SyntaxError();
+      for (const word of words) emit('"' + word + '"*');
+    }
   }
-  flush();
   if (depth || (expectsText && output.length)) throw new SyntaxError();
   return output.join(" ");
 }

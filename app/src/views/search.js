@@ -1,6 +1,7 @@
 import { catalog } from "../i18n/index.js";
 import { localized, pathFor } from "../routes.js";
 import { maxSearchLength, searchExpression, searchParts } from "../search-query.js";
+import { readSearchPage, searchPageSize } from "../search-results.js";
 import { editionLanguage } from "./literature.js";
 import { esc, link, section } from "./html.js";
 
@@ -8,11 +9,11 @@ export async function searchView(route, read) {
   const {locale, q = "", author, work, edition} = route, scope = route.scope ?? "all";
   const t = catalog[locale], to = (kind, properties = {}) => ({kind, locale, ...properties});
   const searchForm = {kind:"search", locale};
-  const restricted = (scope === "literature" && author) || (scope === "bible" && route.source);
-  let selector;
+  const restricted = scope !== "all";
+  let selector = "";
   if (restricted) {
     const person = author && (await read("literatureAuthors")).find(row => row.author_id === author);
-    const labels = [route.source || person?.["name_" + locale] || author];
+    const labels = [route.source || person?.["name_" + locale] || author || (scope === "bible" ? t.catalog : t.literature)];
     if (work) {
       const currentWork = (await read("literatureWorks", [author])).find(row => row.work_id === work);
       labels.push(currentWork?.["title_" + locale] ?? work);
@@ -25,10 +26,6 @@ export async function searchView(route, read) {
       ["scope", "source", "author", "work", "edition"].filter(key => route[key])
         .map(key => `<input type="hidden" name="${key}" value="${esc(route[key])}">`).join("") +
       `<a href="${esc(localized({...searchForm, q}, locale))}">${esc(t.showAllSearch)}</a>`;
-  } else {
-    const options = [["all", t.allSources], ["bible", t.catalog], ["literature", t.literature]];
-    selector = `<label for="scope">${esc(t.searchScope)}</label><select name="scope" id="scope">` +
-      options.map(([value, name]) => `<option value="${value}"${scope === value ? " selected" : ""}>${esc(name)}</option>`).join("") + "</select>";
   }
   let body = `<form action="${pathFor(searchForm)}" class="search">${selector}<label for="q">${esc(t.searchLibrary)}</label>` +
     `<div><input id="q" type="search" name="q" value="${esc(q)}" maxlength="${maxSearchLength}"><button>${t.search}</button></div></form>` +
@@ -49,25 +46,27 @@ export async function searchView(route, read) {
     expression = searchExpression(text);
     if (!validCollection) throw new SyntaxError();
   } catch {
+    expression = undefined;
     body += `<p role="status">${esc(t.searchSyntax)}</p>`;
   }
   if (expression === "" && q.trim()) body += `<p role="status">${esc(t.searchEnterText)}</p>`;
   if (expression) {
-    const [coreResult, literaryResult] = await Promise.allSettled([
-      !bible ? [] : coreOnly ? read("filteredBibleSearch", [expression, source, book, language]) :
-        read("search", [expression]),
-      !literature ? [] : language ? read("filteredLiteratureSearch", [expression, author ?? null, work ?? null, edition ?? null, language]) :
-        read("literatureSearch", [expression, author ?? null, work ?? null, edition ?? null])
-    ]);
-    const core = coreResult.status === "fulfilled" ? coreResult.value : [];
-    const literary = literaryResult.status === "fulfilled" ? literaryResult.value : [];
-    const unavailable = [];
-    if (coreResult.status === "rejected") unavailable.push(coreOnly ? t.catalog : t.catalog + " · " + t.dictionary);
-    if (literaryResult.status === "rejected") unavailable.push(t.literature);
-    if (unavailable.length) body += `<p role="status">${esc(unavailable.join(" · "))} — ${esc(t.searchUnavailable)}</p>`;
+    const groups = [];
+    if (bible) groups.push({id:"core", query:coreOnly ? "filteredBibleSearch" : "search",
+      params:coreOnly ? [expression, source, book, language] : [expression]});
+    if (literature) groups.push({id:"literature", query:language ? "filteredLiteratureSearch" : "literatureSearch",
+      params:[expression, author ?? null, work ?? null, edition ?? null, ...(language ? [language] : [])]});
+    const {hits, total, page, pages, unavailable} = await readSearchPage(read, groups, route.page);
+    const core = hits.core ?? [], literary = hits.literature ?? [];
+    if (unavailable.length) {
+      const labels = unavailable.map(id => id === "literature" ? t.literature : coreOnly ? t.catalog : t.catalog + " · " + t.dictionary);
+      body += `<p role="status">${esc(labels.join(" · "))} — ${esc(t.searchUnavailable)}</p>`;
+    } else if (total) {
+      body += `<p role="status" class="search-count">${esc(t.searchTotal)}: ${total.toLocaleString(locale)}</p>`;
+    }
     const result = (anchor, text, language) =>
       `<li>${anchor}<p lang="${esc(language ?? "und")}">${esc(text.slice(0,400))}</p></li>`;
-    const coreItems = core.filter(hit => hit.kind !== "fathers").map(hit => {
+    const coreItems = core.map(hit => {
       const anchor = hit.kind === "entry" ? link(to("entry", {key:hit.target}), hit.target, {detail:true}) :
         link(to("chapter", {source:hit.source_id, book:hit.target, chapter:hit.chapter}),
           `${hit.source_id} · ${hit.target} ${hit.chapter},${hit.verse}`, {fragment:"v" + hit.verse});
@@ -82,10 +81,18 @@ export async function searchView(route, read) {
         {fragment:(hit.legacy_work_id ? "v" : "s-") + hit.section_id});
       return result(anchor, hit.text, hit.language);
     });
-    const list = items => '<ol class="hits">' + items.join("") + '</ol>';
-    if (coreItems.length) body += scope === "all" ? section(coreOnly ? t.catalog : t.catalog + " · " + t.dictionary, list(coreItems)) : list(coreItems);
-    if (litItems.length) body += scope === "all" ? section(t.literature, list(litItems)) : list(litItems);
-    if (!coreItems.length && !litItems.length && !unavailable.length) body += `<p role="status">${t.noHits}</p>`;
+    const list = (items, offset) => `<ol class="hits" start="${offset + 1}">` + items.join("") + '</ol>';
+    const offset = (page - 1) * searchPageSize;
+    if (coreItems.length) body += scope === "all" ? section(coreOnly ? t.catalog : t.catalog + " · " + t.dictionary, list(coreItems, offset)) : list(coreItems, offset);
+    if (litItems.length) body += scope === "all" ? section(t.literature, list(litItems, offset + coreItems.length)) : list(litItems, offset + coreItems.length);
+    if (!coreItems.length && !litItems.length && !unavailable.length) body += `<p role="status">${esc(t.noHits)} · ${esc(t.searchTotal)}: 0</p>`;
+    if (pages > 1) {
+      const pageLink = (number, label) => `<a data-search-page href="${esc(localized({...route, page:number}, locale))}">${esc(label)}</a>`;
+      body += `<div class="pager search-pager" aria-label="${esc(t.searchPages)}">` +
+        (page > 1 ? pageLink(page - 1, t.searchPrevious) : "") +
+        `<span aria-current="page">${esc(t.searchPages)} ${page} / ${pages}</span>` +
+        (page < pages ? pageLink(page + 1, t.searchNext) : "") + "</div>";
+    }
   }
   return {title:t.search, group:"search", crumbs:[link(to("home"), "Didaske")], body};
 }

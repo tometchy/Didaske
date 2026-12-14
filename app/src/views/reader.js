@@ -271,6 +271,6 @@ export async function view(route, read, layers = {}, continuous = false) {
       ((tokens.length || fathers.length) ? layerSelector(t,layers) : "")+section(t.references,editions+fatherRows));
   }
   if (kind === "application") return model(t.application,downloadsView(locale));
-  if (kind === "help") return model(t.help,`<p>${t.helpBody}</p><p>${t.helpDock}</p><p>${t.helpPanels}</p>`);
+  if (kind === "help") return model(t.help,`<p>${t.helpBody}</p><p>${t.helpDock}</p><p>${t.helpPanels}</p><p>${t.searchHelp}</p>`);
   return missing();
 }
