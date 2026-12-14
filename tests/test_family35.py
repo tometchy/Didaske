@@ -1,4 +1,3 @@
-import json
 import sys
 import unittest
 from pathlib import Path
@@ -20,7 +19,7 @@ class Family35Test(unittest.TestCase):
                 self.assertGreater(sum(len(r[5]) for r in rows), 4000)
                 for book, chapter, verse, text, runs, notes in rows:
                     self.assertEqual(''.join(r[2] for r in runs if r[1]=='text'), text)
-                    self.assertEqual([r[5] for r in runs if r[1]=='footnoteRef'], [n[0] for n in notes])
+                    self.assertEqual([r[4] for r in runs if r[1]=='footnoteRef'], [n[0] for n in notes])
                     self.assertTrue(all(0 <= n[4] <= n[5] <= len(text) for n in notes))
                     for note in notes:
                         self.assertEqual(ET.fromstring(note[3]).tag, 'f')
