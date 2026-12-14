@@ -32,10 +32,81 @@ jobs:
           tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/transfer/browser.tar.gz" didaske-playwright
           tar -C "$(dirname "$(dirname "$(command -v node)")")" -czf "$RUNNER_TEMP/transfer/node.tar.gz" bin lib
           git rev-parse HEAD > "$RUNNER_TEMP/transfer/revision.txt"
+      - name: Split archive for transfer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/chunks"
+          (cd "$RUNNER_TEMP/transfer" && sha256sum *.tar.gz revision.txt > SHA256SUMS)
+          tar -C "$RUNNER_TEMP/transfer" -cf - . | split -b 75M -d -a 2 - "$RUNNER_TEMP/chunks/part-"
+          ls -lh "$RUNNER_TEMP/chunks"
       - uses: actions/upload-artifact@v4
         with:
-          name: search-local-validation-transfer
-          path: ${{ runner.temp }}/transfer/*
+          name: search-local-validation-part-00
+          path: ${{ runner.temp }}/chunks/part-00
           retention-days: 1
           compression-level: 0
-          if-no-files-found: error
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-local-validation-part-01
+          path: ${{ runner.temp }}/chunks/part-01
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-local-validation-part-02
+          path: ${{ runner.temp }}/chunks/part-02
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-local-validation-part-03
+          path: ${{ runner.temp }}/chunks/part-03
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-local-validation-part-04
+          path: ${{ runner.temp }}/chunks/part-04
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-local-validation-part-05
+          path: ${{ runner.temp }}/chunks/part-05
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-local-validation-part-06
+          path: ${{ runner.temp }}/chunks/part-06
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-local-validation-part-07
+          path: ${{ runner.temp }}/chunks/part-07
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-local-validation-part-08
+          path: ${{ runner.temp }}/chunks/part-08
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-local-validation-part-09
+          path: ${{ runner.temp }}/chunks/part-09
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
