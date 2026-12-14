@@ -75,6 +75,8 @@ export function parseRoute(url) {
       }
       if (kind === "search") {
         route.q = searchParams.get("q")?.slice(0, maxSearchLength) ?? "";
+        const page = searchParams.get("page");
+        if (/^[1-9]\d*$/.test(page ?? "") && Number.isSafeInteger(Number(page)) && Number(page) > 1) route.page = Number(page);
         route.scope = ["bible","literature"].includes(searchParams.get("scope")) ? searchParams.get("scope") : "all";
         if (route.scope === "bible" && searchParams.get("source")) route.source = searchParams.get("source");
         if (route.scope === "literature") {
@@ -95,6 +97,7 @@ export function localized(route, locale) {
   if (route.kind !== "search") return path;
   const params = new URLSearchParams();
   if (route.q) params.set("q", route.q);
+  if (Number.isSafeInteger(route.page) && route.page > 1) params.set("page", String(route.page));
   if (route.scope && route.scope !== "all") params.set("scope", route.scope);
   if (route.scope === "bible" && route.source) params.set("source", route.source);
   if (route.scope === "literature") {

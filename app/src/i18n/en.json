@@ -307,7 +307,13 @@
   "searchGreekWord": "Greek word",
   "searchPolishPhrase": "Polish phrase",
   "searchEnglishPhrase": "English phrase",
-  "searchOperators": "Combine terms with AND, OR or NOT. Group with parentheses.",
+  "searchOperators": "Unquoted words match prefixes; quote exact words and phrases. Combine with AND, OR, NOT and parentheses.",
   "searchSyntax": "Check the search syntax. Use quotes for phrases and place AND, OR or NOT between terms.",
-  "searchEnterText": "Enter the word or phrase to search for."
+  "searchEnterText": "Enter the word or phrase to search for.",
+  "searchTotal": "Total results",
+  "searchPages": "Page",
+  "searchPrevious": "Previous",
+  "searchNext": "Next",
+  "searchSearching": "Searching…",
+  "searchHelp": "Enter the beginning of a word (e.g. grac or grac*) or enclose an exact word or phrase in quotes. Case and diacritics are ignored. Use the translation:, book:, in: and lang: suggestions, AND, OR, NOT and parentheses. Navigate through pages of 50 results."
 }

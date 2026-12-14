@@ -10,6 +10,7 @@ import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
 import { view } from "./views/reader.js";
 import { mountSearch } from "./search-ui.js";
+import { beginSearchActivity } from "./search-activity.js";
 import { mountDesktopUpdater } from "./desktop-updater.js";
 import { mountDownloads } from "./downloads.js";
 import { createReadingPanes } from "./reading-panes.js";
@@ -226,6 +227,9 @@ function metadata(route, data) {
 async function navigate(url, mode="push", options={}) {
   let target=parseRoute(url); if (!target) return;
   const version=++generation;
+  const finishSearch = beginSearchActivity(app, target.kind === "search" && target.q ? catalog[target.locale].searchSearching : "",
+    element => !element.closest("[data-pane]") || element.closest("[data-pane]").dataset.pane === "main");
+  try {
   let next = await load(target,workspace.current().continuous);
   const choice = options.editionChoice;
   if (generation!==version) return;
@@ -270,6 +274,9 @@ async function navigate(url, mode="push", options={}) {
   applyLayers();
   if (options.switching) app.querySelector('[data-pane="main"] [aria-selected="true"]')?.focus({preventScroll:true});
   else if (!options.keepScroll) app.querySelector("main")?.focus({preventScroll:true});
+  } catch (error) {
+    if (version === generation) throw error;
+  } finally { finishSearch(); }
 }
 function handleReaderClick(event) {
   if (event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -279,6 +286,7 @@ function handleReaderClick(event) {
   if (!anchor || anchor.target || anchor.origin!==location.origin || anchor.hasAttribute("download") || anchor.getAttribute("href").startsWith("#")) return;
   const route=parseRoute(anchor.href); if (!route) return;
   event.preventDefault();
+  if (anchor.hasAttribute("data-search-pending")) return;
   if (anchor.hasAttribute("data-detail")) { workspace.show(route,anchor).catch(errorBox); return; }
   const pane = anchor.closest("[data-pane]")?.dataset.pane;
   const returnDetail = anchor.closest(".magnifier") && pane === "main" ? workspace.current().detail : null;
@@ -297,6 +305,7 @@ document.addEventListener("keydown",event=>{
 document.addEventListener("submit",event=>{
   if (!event.target.matches("form.search")) return;
   event.preventDefault();
+  if (event.target.hasAttribute("data-search-pending")) return;
   const url=new URL(event.target.action);
   url.search=new URLSearchParams(new FormData(event.target));
   if (workspace.go(event.target.closest("[data-pane]")?.dataset.pane,url)) return;

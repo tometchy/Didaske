@@ -87,6 +87,13 @@ html { scroll-padding-top:calc(var(--reader-header-height, 0px) + 2.5rem); }
 .search-suggestions button:focus-visible { outline-offset:-3px; }
 .search-suggestions p { margin:.4rem .7rem; }
 .search-operators { display:flex; flex-wrap:wrap; gap:.3rem; padding:0 .4rem .3rem; }
+.search-activity-stack { position:fixed; z-index:100; inset:auto 1rem 1rem; display:grid; justify-items:center; gap:.4rem; pointer-events:none; }
+.search-activity { display:flex; align-items:center; gap:.6rem; padding:.75rem 1rem; background:#fffdf7; color:var(--ink); border:1px solid var(--rule); border-radius:.3rem; box-shadow:0 .2rem .8rem #0002; }
+.search-spinner { width:1.15rem; height:1.15rem; border:.15rem solid var(--rule); border-top-color:var(--primary); border-radius:50%; animation:search-spin .8s linear infinite; }
+@keyframes search-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .search-spinner { animation:none; } }
+.search button:disabled, .search-pager a[aria-disabled=true] { opacity:.55; cursor:not-allowed; }
+.search-pager { gap:.7rem; }
 @media(max-width:50rem) {
   .header-search { flex-basis:100%; order:1; }
   .top:has(.header-search) { gap:.6rem; padding-block-end:.35rem; }
