@@ -1,5 +1,11 @@
 # Didaske implementation checkpoint
 
+## Always-visible Bible chapter headings, 14 December 2026
+
+Task branch `codex/always-show-chapter-heading` starts from `597397d435f817477db160361c8b757563a86f96` (merged loading placeholders). Reuse the existing localized passage heading in both single-chapter and continuous modes, with no change to the page title, navigation, chapter anchors, style or corpus. Added a regression covering both modes and locales and the first verse anchors. Open Family 35 PR #21 edits the reader for edition support but does not change the heading condition; retain both changes and both checkpoint entries when integrating.
+
+GitHub API verified the master revision, relevant source and open PR list. Local `git ls-remote https://github.com/tometchy/Didaske.git HEAD` failed with `Could not resolve host: github.com`; local checkout, reader tests and mandatory screenshot comparison cannot run. Publish a draft for hosted validation, consistent with the owner's prior direction. No screenshots or baseline changes fabricated. Next inspect hosted reader/build results, review affected PL/EN phone/desktop screenshot changes, update only reviewed baselines and run `env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh` in a functional checkout before declaring readiness. No merge or deployment authorized.
+
 ## Reader loading placeholders, 14 December 2026
 
 Task branch `codex/reader-loading-placeholders` starts from `f08363ffdaece84009842e0fd350a80575f4b14d`. Open Family 35 PR #21 changes the corpus and reader view; this task leaves the view and all corpus/SQLite/static routes untouched, observing the existing chapter list in the runtime instead. Both tasks update this checkpoint, so retain both entries when integrating. The shared shimmer is text-free and reduced-motion compatible. Greek rows reserve one slot per selected layer before the first await and discard pending placeholders on failure or cancellation. The existing continuous reader retains the displayed chapter and indicates the actual available previous/next boundaries while loading the book; new navigation without a matching single chapter uses a general in-region placeholder. The whole-book rendering and scroll/fragment contract are unchanged. Added PL/EN worker-gated browser regression and evidence captures plus focused chapter-boundary tests.
