@@ -1,8 +1,7 @@
 name: Build postmarketOS ARM64 preview
 
 on:
-  pull_request:
-    paths: ['.github/workflows/postmarketos.yml']
+  workflow_call:
   push:
     branches: [master]
   workflow_dispatch:
