@@ -1,0 +1,50 @@
+{
+  "id": "com.didaske.Didaske.Dev",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "command": "didaske",
+  "finish-args": [
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--share=ipc",
+    "--share=network",
+    "--device=dri"
+  ],
+  "branch": "alpha",
+  "modules": [
+    {
+      "name": "didaske",
+      "buildsystem": "simple",
+      "build-commands": [
+        "install -Dm755 didaske /app/bin/didaske",
+        "install -Dm644 com.didaske.Didaske.Dev.desktop /app/share/applications/com.didaske.Didaske.Dev.desktop",
+        "install -Dm644 icon.png /app/share/icons/hicolor/128x128/apps/com.didaske.Didaske.Dev.png",
+        "install -Dm644 com.didaske.Didaske.Dev.metainfo.xml /app/share/metainfo/com.didaske.Didaske.Dev.metainfo.xml",
+        "install -Dm644 LICENSE /app/share/licenses/com.didaske.Didaske.Dev/LICENSE"
+      ],
+      "sources": [
+        {
+          "type": "file",
+          "path": "didaske"
+        },
+        {
+          "type": "file",
+          "path": "com.didaske.Didaske.Dev.desktop"
+        },
+        {
+          "type": "file",
+          "path": "icon.png"
+        },
+        {
+          "type": "file",
+          "path": "com.didaske.Didaske.Dev.metainfo.xml"
+        },
+        {
+          "type": "file",
+          "path": "LICENSE"
+        }
+      ]
+    }
+  ]
+}

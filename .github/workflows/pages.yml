@@ -11,10 +11,41 @@ on:
         default: false
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: didaske-pages-${{ github.ref }}
   queue: max
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      date: ${{ steps.version.outputs.date }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve the existing desktop release version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/master ]]; then
+            # Reuse the Verify reader and corpus push run number, including manual retries.
+            run=''
+            for i in {1..100}; do
+              run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" --jq '[.workflow_runs[] | select(.name == "Verify reader and corpus")][0] // empty')
+              [[ -n "$run" ]] && break
+              sleep 5
+            done
+            number=$(jq -er '.run_number' <<< "$run")
+          else
+            # Rehearsal only; never published.
+            number=$GITHUB_RUN_NUMBER
+          fi
+          echo "version=0.1.$number" >> "$GITHUB_OUTPUT"
+          echo "date=$(git show -s --format=%cs HEAD)" >> "$GITHUB_OUTPUT"
   site:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -48,30 +79,218 @@ jobs:
         if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.publish)
         run: |
           git fetch --no-tags --depth=1 origin master
-          echo "Built source commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
           else
             echo "A newer master revision supersedes this build."
           fi
-      - name: Prepare verified Pages artifact
-        run: mv build/pages.tar "$RUNNER_TEMP/artifact.tar"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.release.outputs.publish == 'true' && 'github-pages' || 'didaske-www' }}
+          name: verified-site-tar
+          path: build/pages.tar
+          retention-days: 7
+          if-no-files-found: error
+  alpha:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      RELEASE_DATE: ${{ needs.version.outputs.date }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: rustup default 1.100.0
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf flatpak flatpak-builder ostree appstream
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.gnome.Platform//51 org.gnome.Sdk//51
+      - name: Build versioned reader without standalone updater
+        working-directory: app
+        run: |
+          npm ci
+          jq -n --arg version "$VERSION" '{version:$version}' > "$RUNNER_TEMP/alpha-config.json"
+          npm run tauri -- build --no-bundle --config "$RUNNER_TEMP/alpha-config.json" -- --locked
+          src-tauri/target/release/didaske --self-test
+      - name: Package native architecture
+        run: |
+          app/src-tauri/flatpak/alpha-package.sh app/src-tauri/target/release/didaske "$RUNNER_TEMP/repo" "$VERSION" "$RELEASE_DATE"
+          tar -C "$RUNNER_TEMP/repo" -cf "$RUNNER_TEMP/${{ matrix.arch }}.tar" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha-stage-${{ matrix.arch }}
+          path: ${{ runner.temp }}/${{ matrix.arch }}.tar
+          if-no-files-found: error
+          retention-days: 7
+  sign:
+    needs: [site, version, alpha]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ needs.site.outputs.publish == 'true' && vars.DIDASKE_FLATPAK_ENABLED == 'true' && 'github-pages' || 'flatpak-rehearsal' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak ostree gnupg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: alpha-stage-*
+          merge-multiple: true
+          path: stages
+      - run: |
+          for arch in aarch64 x86_64; do
+            mkdir -p "stages/$arch"
+            tar -xf "stages/$arch.tar" -C "stages/$arch"
+          done
+      - name: Production signing (master only)
+        if: needs.site.outputs.publish == 'true' && vars.DIDASKE_FLATPAK_ENABLED == 'true'
+        env:
+          DIDASKE_FLATPAK_GPG_KEY_BASE64: ${{ secrets.DIDASKE_FLATPAK_GPG_KEY_BASE64 }}
+          DIDASKE_FLATPAK_GPG_FINGERPRINT: ${{ vars.DIDASKE_FLATPAK_GPG_FINGERPRINT }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/master && "$GITHUB_EVENT_NAME" != pull_request ]]
+          app/src-tauri/flatpak/sign-alpha.sh stages signed "$VERSION" "$GITHUB_SHA" true
+      - name: Disposable signing rehearsal
+        if: needs.site.outputs.publish != 'true' || vars.DIDASKE_FLATPAK_ENABLED != 'true'
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: app/src-tauri/flatpak/sign-alpha.sh stages signed "$VERSION" "$GITHUB_SHA" false
+      - name: Preserve signed repository and previous test state
+        run: tar -C signed -cf "$RUNNER_TEMP/signed.tar" flatpak previous
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-alpha
+          path: ${{ runner.temp }}/signed.tar
+          retention-days: 7
+          if-no-files-found: error
+  verify-alpha:
+    needs: sign
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak ostree gnupg
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-alpha
+      - run: |
+          mkdir signed
+          tar -xf signed.tar -C signed
+          app/src-tauri/flatpak/test-alpha-http.sh signed
+  assemble:
+    needs: [site, verify-alpha]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-site-tar
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-alpha
+      - name: Check combined Pages size and preserve all existing content
+        run: |
+          mkdir signed
+          tar -xf signed.tar -C signed
+          python3 app/scripts/append-flatpak-pages.py pages.tar signed/flatpak "$RUNNER_TEMP/combined.tar"
+      - name: Select publication artifact
+        env:
+          PUBLISH: ${{ needs.site.outputs.publish }}
+          ENABLED: ${{ vars.DIDASKE_FLATPAK_ENABLED }}
+        run: |
+          if [[ "$PUBLISH" == true && "$ENABLED" != true ]]; then
+            status=$(curl --silent --show-error --retry 3 -o /dev/null -w '%{http_code}' https://didaske.com/flatpak/repo/config)
+            [[ "$status" == 404 ]] || { echo 'Refusing to remove an existing Flatpak repository'; exit 1; }
+            mv pages.tar "$RUNNER_TEMP/artifact.tar"
+          else
+            mv "$RUNNER_TEMP/combined.tar" "$RUNNER_TEMP/artifact.tar"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ needs.site.outputs.publish == 'true' && 'github-pages' || 'didaske-www' }}
           path: ${{ runner.temp }}/artifact.tar
           retention-days: 7
           if-no-files-found: error
   publish:
     if: needs.site.outputs.publish == 'true'
-    needs: site
+    needs: [site, assemble]
     runs-on: ubuntu-24.04
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      deployed: ${{ steps.current.outputs.deploy }}
     steps:
+      - uses: actions/checkout@v4
+      - name: Reject stale revision at deployment boundary
+        id: current
+        run: |
+          git fetch --no-tags --depth=1 origin master
+          if [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
       - id: deployment
+        if: steps.current.outputs.deploy == 'true'
         uses: actions/deploy-pages@v4
+  verify-public-alpha:
+    needs: [publish, version]
+    if: needs.publish.outputs.deployed == 'true' && vars.DIDASKE_FLATPAK_ENABLED == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak
+          curl --retry 5 --retry-all-errors --fail --silent --show-error https://didaske.com/pl/App/ -o /dev/null
+          curl --retry 5 --retry-all-errors --fail --silent --show-error https://didaske.com/en/App/ -o /dev/null
+          read -r version sha < <(curl --retry 5 --retry-all-errors --fail --silent --show-error https://didaske.com/flatpak/version.txt)
+          [[ "$version" == "$VERSION" && "$sha" == "$GITHUB_SHA" ]]
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak remote-add --user didaske https://didaske.com/flatpak/didaske.flatpakrepo
+          flatpak install --user -y --noninteractive didaske com.didaske.Didaske.Dev//alpha
+          flatpak run --branch=alpha com.didaske.Didaske.Dev --self-test
+          arch=$(flatpak --default-arch)
+          expected=$(curl --fail --silent --show-error "https://didaske.com/flatpak/$arch.commit")
+          [[ "$(flatpak info --user --show-commit com.didaske.Didaske.Dev//alpha)" == "$expected" ]]
