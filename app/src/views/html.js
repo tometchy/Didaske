@@ -10,10 +10,13 @@ export function link(route, text, options = {}) {
 }
 export const grid = (items, className = "") => `<ul class="grid ${className}">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
 export const section = (title, body) => `<section><h2>${esc(title)}</h2>${body}</section>`;
-export function editionSwitcher(label, selected, links, workKey, searchContext) {
+export function searchMetadata(context, labels = {}) {
+  return ` data-search-context="${esc(composeSearch(context))}" data-search-labels="${esc(JSON.stringify(labels))}"`;
+}
+export function editionSwitcher(label, selected, links, workKey, searchContext, searchLabels) {
   const caption = esc(label + " · " + selected);
   const work = workKey ? ` data-edition-work="${esc(workKey)}"` : "";
-  const context = searchContext ? ` data-search-context="${esc(composeSearch(searchContext))}"` : "";
+  const context = searchContext ? searchMetadata(searchContext, searchLabels) : "";
   return links.length
     ? `<details class="edition-switcher"${work}${context}><summary>${caption}</summary><div>${links.join("")}</div></details>`
     : `<p class="edition-line"${context}>${caption}</p>`;

@@ -35,7 +35,8 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   const input = form.elements.q;
   const row = input.parentElement;
   row.classList.add("search-input-row");
-  const displayed = searchParts(contextRoot.querySelector("[data-search-context]")?.dataset.searchContext ?? "").filters;
+  const metadata = contextRoot.querySelector("[data-search-context]");
+  const displayed = searchParts(metadata?.dataset.searchContext ?? "").filters;
   let filters = initialContextFilters(route, displayed);
   if (route.kind === "search") input.value = searchParts(route.q ?? "").text;
   const chips = document.createElement("div");
@@ -45,7 +46,19 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   row.prepend(chips);
   const names = {in:t.searchScope, translation:t.translation, book:t.searchBook, lang:t.language,
     author:t.searchAuthor, work:t.searchWork, edition:t.edition};
+  // Static pages already contain their reading context. Do not initialize the
+  // SQLite worker (and download an entire corpus) just to render a filter.
   const labels = new Map();
+  try {
+    const rendered = JSON.parse((metadata ?? contextRoot.querySelector("[data-search-labels]"))?.dataset.searchLabels ?? "{}");
+    for (const [key,label] of Object.entries(rendered)) {
+      if (filters[key] && typeof label === "string" && label) labels.set(key + ":" + filters[key],label);
+    }
+  } catch { /* The stable qualifier identifier is always a safe fallback. */ }
+  if (route.kind === "literaryAuthor" && filters.author) {
+    const title = contextRoot.querySelector("h1")?.textContent;
+    if (title) labels.set("author:" + filters.author,title);
+  }
   function labelFor(key,value) {
     if (key === "in") return value === "bible" ? t.catalog : value === "literature" ? t.literature : value;
     if (key === "lang") return t.languageNames[value] ?? value;
@@ -110,17 +123,21 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     const context = {...filters};
     const set = (key,value,label) => { if (label) labels.set(key + ":" + value,label); };
     try {
-      if (context.book) {
+      if (context.book && !labels.has("book:" + context.book)) {
         const [book] = await read("lookupBook", [context.book]);
         if (book) set("book", context.book, bookName(locale,book));
       }
       if (context.author) {
-        const authors = await read("literatureAuthors");
-        set("author", context.author, authors.find(item => item.author_id === context.author)?.["name_" + locale]);
+        if (!labels.has("author:" + context.author)) {
+          const authors = await read("literatureAuthors");
+          set("author", context.author, authors.find(item => item.author_id === context.author)?.["name_" + locale]);
+        }
         if (context.work) {
-          const works = await read("literatureWorks", [context.author]);
-          set("work", context.work, works.find(item => item.work_id === context.work)?.["title_" + locale]);
-          if (context.edition) {
+          if (!labels.has("work:" + context.work)) {
+            const works = await read("literatureWorks", [context.author]);
+            set("work", context.work, works.find(item => item.work_id === context.work)?.["title_" + locale]);
+          }
+          if (context.edition && !labels.has("edition:" + context.edition)) {
             const editions = await read("literatureEditions", [context.author,context.work]);
             set("edition", context.edition, editions.find(item => item.edition_id === context.edition)?.name);
           }
@@ -136,7 +153,8 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
       chip.setAttribute("aria-label", t.searchRemoveFilter + " " + names[key] + ": " + label);
     }
   }
-  void resolveLabels();
+  // Results have already executed their search; other routes stay database-free until an explicit search interaction.
+  if (route.kind === "search" && route.q) void resolveLabels();
   const suggestions = document.createElement("div");
   suggestions.className = "search-suggestions";
   suggestions.hidden = true;

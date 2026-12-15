@@ -5,7 +5,7 @@ import { downloadsView } from "../downloads.js";
 import { greekChapter, grammarDescription, knownForms, formKey, words } from "../greek.js";
 import { catalog, bookName } from "../i18n/index.js";
 import { basePath, localized } from "../routes.js";
-import { editionSwitcher, esc, grid, link, section } from "./html.js";
+import { editionSwitcher, esc, grid, link, section, searchMetadata } from "./html.js";
 
 function chapterLinks(t, chapters, anchor) {
   return grid(chapters.map(chapter => anchor(chapter, {label:t.chapter + " " + chapter})), "numbers");
@@ -143,7 +143,7 @@ export async function view(route, read, layers = {}, continuous = false) {
       const picker = editionSwitcher(t.translation, source, editions.filter(row => row.source_id !== source).map(row => {
         const target = row.chapters.includes(chapter) ? "chapter" : row.chapters.length ? "book" : "translation";
         return a(target, row.source_id, {source:row.source_id});
-      }), undefined, {translation:source, lang:editions.find(row => row.source_id === source).language});
+      }), undefined, {translation:source, lang:editions.find(row => row.source_id === source).language}, {book:name});
       if (kind === "book") return model(name, picker + section(t.chapters,
         chapterLinks(t, chapters, (chapter, options) => a("chapter", chapter, {chapter}, options))) + sourceCredit(source,t));
       if (!chapters.includes(chapter)) return missing();
@@ -182,14 +182,14 @@ export async function view(route, read, layers = {}, continuous = false) {
         return `<section class="comparison"><h2>${title} <small>${esc(s.name)}</small></h2><p lang="${esc(s.language)}"${alignment(s.source_id,id,chapter,verse)}>${text}</p></section>`;
       }).join("");
       const credits = sourceCredit(rows.map(row=>row.source_id),t);
-      return model(ref,`<p class="edition-line">${t.compare}</p>`+items+((tr.length || rows.some(s=>s.source_id==="F35-GRC")) ? layerSelector(t,layers) : "")+(tags.length ? section(t.tags,grid(tags.map(tag=>a("tag",tag.title,{slug:tag.slug},{detail:true})))) : "")+back(rows[0].source_id)+'<div class="pager">'+neighbors.map(n=>a("verse",t[n.direction],n)).join("")+'</div>'+credits, rows[0].text);
+      return model(ref,`<p class="edition-line"${searchMetadata({book:route.book},{book:name})}>${t.compare}</p>`+items+((tr.length || rows.some(s=>s.source_id==="F35-GRC")) ? layerSelector(t,layers) : "")+(tags.length ? section(t.tags,grid(tags.map(tag=>a("tag",tag.title,{slug:tag.slug},{detail:true})))) : "")+back(rows[0].source_id)+'<div class="pager">'+neighbors.map(n=>a("verse",t[n.direction],n)).join("")+'</div>'+credits, rows[0].text);
     }
     if (kind === "note") {
       const edition = source ?? "TNP";
       const [note] = edition === "TNP" ? await read("note",[id,chapter,verse,route.ordinal])
         : await read("editionNote",[edition,id,chapter,verse,route.ordinal]);
       if (!note) return missing();
-      return model(`${ref} · ${t.note} ${route.ordinal}`,`<p class="edition-line">${esc(edition)} · ${esc(note.label)}</p><blockquote lang="${edition === "TNP" ? "pl" : "en"}">${esc(note.body)}</blockquote>`+back(edition)+sourceCredit(edition,t));
+      return model(`${ref} · ${t.note} ${route.ordinal}`,`<p class="edition-line"${searchMetadata({book:route.book},{book:name})}>${esc(edition)} · ${esc(note.label)}</p><blockquote lang="${edition === "TNP" ? "pl" : "en"}">${esc(note.body)}</blockquote>`+back(edition)+sourceCredit(edition,t));
     }
     if (kind === "word") {
       const [word] = await read("word",[id,chapter,verse,route.ordinal]);
@@ -234,7 +234,7 @@ export async function view(route, read, layers = {}, continuous = false) {
     const [work] = await read("literatureLegacyWork", [route.work]);
     const navigation = work && await literatureNavigation(read, {
       locale, author:work.author_id, work:work.work_id, legacyWork:work.legacy_work_id,
-      legacy:true, division:chapter?.toString()
+      legacy:true, division:chapter?.toString(), searchLabels:{author:t.author,work:w}
     });
     const picker = navigation?.picker ?? "";
     const links = section(t.chapters, chapterLinks(t, chapters, (chapter, options) => a("passage", chapter, {chapter}, options)));

@@ -15,7 +15,7 @@ function editionLabel(row, editions, t) {
   return [language, row.name, matches.length > 1 ? row.edition_id : null].filter(Boolean).join(" · ");
 }
 
-export async function literatureNavigation(read, {locale, author, work, legacyWork, edition, division, legacy}) {
+export async function literatureNavigation(read, {locale, author, work, legacyWork, edition, division, legacy, searchLabels = {}}) {
   const t = catalog[locale];
   const editions = await read("literatureEditions", [author, work]);
   const selected = legacy ? editions.find(row => row.legacy)
@@ -33,7 +33,7 @@ export async function literatureNavigation(read, {locale, author, work, legacyWo
   }));
   const label = editionLabel(selected, editions, t);
   const key = editionPreferenceKey(legacyWork ? {kind:"work", work:legacyWork} : {kind:"literaryWork", author, work});
-  return {selected, divisions, label, picker:editionSwitcher(t.edition, label, links, key, {author,work,edition:selected.edition_id,lang:selected.language})};
+  return {selected, divisions, label, picker:editionSwitcher(t.edition, label, links, key, {author,work,edition:selected.edition_id,lang:selected.language}, {...searchLabels,edition:selected.name})};
 }
 
 function credit(edition, t) {
@@ -83,7 +83,7 @@ export async function literatureView(route, read) {
   const selectedWork = works.find(row => row.work_id === work);
   if (!selectedWork) return missing();
   const title = localTitle(selectedWork, locale);
-  const navigation = await literatureNavigation(read, {...route, legacyWork:selectedWork.legacy_work_id});
+  const navigation = await literatureNavigation(read, {...route, legacyWork:selectedWork.legacy_work_id, searchLabels:{author:name,work:title}});
   if (!navigation) return missing();
   const {selected, divisions, label, picker} = navigation;
   if (kind !== "literaryWork") {

@@ -139,3 +139,25 @@ for (const locale of ['pl','en']) {
     await expect(page.locator('.hits a').first()).toHaveAttribute('href',/\/Teksty\/philo\/tlg001\/1st1K-eng1\//);
   });
 }
+
+
+test('Passive Bible reading renders contextual labels without initializing SQLite', async ({page}) => {
+  await page.addInitScript(() => {
+    const original = Worker.prototype.postMessage;
+    window.__searchMetadataQueries = [];
+    Worker.prototype.postMessage = function(message,...rest) {
+      if (message?.name === 'lookupBook') window.__searchMetadataQueries.push(message.name);
+      return original.call(this,message,...rest);
+    };
+  });
+  const snapshots = [];
+  page.on('request', request => {
+    if (/\/data\/(?:content|literature)\.sqlite3\.gz(?:[?#]|$)/.test(request.url())) snapshots.push(request.url());
+  });
+  await page.goto('/en/Biblia/TNP/J/3/');
+  const book = page.locator('header .search-filter-chip[data-filter=book]');
+  await expect(book).toHaveText('John×');
+  await expect(page.locator('[data-pane="main"] #v16')).toBeVisible();
+  expect(await page.evaluate(() => window.__searchMetadataQueries)).toEqual([]);
+  expect(snapshots).toEqual([]);
+});
