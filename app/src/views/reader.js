@@ -1,4 +1,5 @@
 import { isLiteratureRoute, literatureNavigation, literatureView } from "./literature.js";
+import { wordBody } from "../word-study.js";
 import { searchView } from "./search.js";
 import { downloadsView } from "../downloads.js";
 import { greekChapter, grammarDescription, knownForms, formKey, words } from "../greek.js";
@@ -208,9 +209,10 @@ export async function view(route, read, layers = {}, continuous = false) {
         [analyzed?.translationKind==="dictionary" ? t.greekDictionaryMeaning : t.glossEn,analyzed?.english.join(" / "),"en"],
         [t.pronunciation,analyzed?.pronunciation.join(" / ")],[t.definition,word.definition,"en"]];
       const rows=await read("senses",[word.form_key]);
-      return model(word.greek,`<p>TR · ${esc(ref)}</p><p lang="grc">${context}</p>` +
-        "<dl>"+lines.filter(([,value])=>value).map(([label,value,lang])=>`<dt>${esc(label)}<dd${lang ? ` lang=${lang}` : ""}>${esc(value)}`).join("")+"</dl>" +
-        (rows.length ? a("entry",t.dictionary,{key:word.form_key},{detail:true}) : "")+back("TR"));
+      const wordStudy={reference:`<p>TR · ${esc(ref)}</p>`,context,lines,
+        dictionary:rows.length ? a("entry",t.dictionary,{key:word.form_key},{detail:true}) : "",
+        back:back("TR"),englishDictionary:analyzed?.translationKind==="dictionary"};
+      return {...model(word.greek,wordBody(wordStudy.reference,context,lines,wordStudy.dictionary,wordStudy.back)),wordStudy};
     }
   }
   if (kind === "dictionary") {

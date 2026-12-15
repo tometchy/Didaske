@@ -16,10 +16,12 @@ jobs:
     uses: ./.github/workflows/postmarketos.yml
   signing:
     uses: ./.github/workflows/release-check.yml
+  performance:
+    uses: ./.github/workflows/web-performance.yml
   merge-gate:
     name: PR verification complete
     if: always()
-    needs: [reader, native, pages, mobile, musl, signing]
+    needs: [reader, native, pages, mobile, musl, signing, performance]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -29,4 +31,4 @@ jobs:
       - name: Require success from every verification workflow
         run: |
           printf '%s\n' "$RESULTS"
-          jq -e 'length == 6 and all(.[]; .result == "success")' <<< "$RESULTS"
+          jq -e 'length == 7 and all(.[]; .result == "success")' <<< "$RESULTS"

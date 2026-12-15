@@ -118,7 +118,7 @@ Open `http://127.0.0.1:8000/pl/` or `http://127.0.0.1:8000/en/`. The sample incl
 
 ## Verify a checkout
 
-GitHub Actions is authoritative for technical PR readiness. Every PR runs the [complete verification workflow](.github/workflows/pr-verification.yml), including the six verification groups described in the [CI audit](docs/migration/ci-audit.md). Require the actual successful `PR verification complete` check for the latest integrated PR revision and review applicable visual/manual gates. Agents open Draft PRs and mark them Ready for review only when these requirements pass. The following equivalent local commands are optional for development or diagnosis, not a second merge gate.
+GitHub Actions is authoritative for technical PR readiness. Every PR runs the [complete verification workflow](.github/workflows/pr-verification.yml), including the seven verification groups described in the [CI audit](docs/migration/ci-audit.md). Require the actual successful `PR verification complete` check for the latest integrated PR revision and review applicable visual/manual gates. Agents open Draft PRs and mark them Ready for review only when these requirements pass. The following equivalent local commands are optional for development or diagnosis, not a second merge gate.
 
 ```sh
 bash scripts/setup-visual-tests.sh --with-deps
