@@ -1,4 +1,4 @@
-name: Recover reviewed PR 28 visual baselines
+name: Archive final reviewed PR 28 comparators
 on:
   push:
     branches: [codex/pr28-evidence-recovery]
@@ -6,91 +6,45 @@ permissions:
   actions: read
   contents: write
 jobs:
-  recover:
+  archive:
     if: github.repository == 'tometchy/Didaske'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - name: Archive retained reports and apply only explicitly reviewed captures
+      - name: Archive original PNGs only
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gh api 'repos/tometchy/Didaske/contents/scripts/publish-visual-diffs.py?ref=d4950ff25041cc3bfdb6a6dfd0810af83fc6adb3' --jq .content | base64 --decode > /tmp/publish-visual-diffs.py
           python3 - <<'PY'
-          import base64, hashlib, importlib.util, re
+          import hashlib, importlib.util
           spec = importlib.util.spec_from_file_location("publisher", "/tmp/publish-visual-diffs.py")
           p = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(p)
           gh = p.GitHub("tometchy/Didaske")
-          head, base = "114712f498fe08e582a1f6f4621473289a11d32c", "d4950ff25041cc3bfdb6a6dfd0810af83fc6adb3"
-          branch = "codex/contextual-search-filters"
-          pr = gh.api("pulls/28")
-          assert pr["state"] == "open" and pr["draft"] and pr["head"]["sha"] == head and pr["base"]["sha"] == base
-          assert pr["head"]["ref"] == branch and pr["head"]["repo"]["full_name"] == gh.repo
-          allowed = {
-              "desktop/pl-reading-panels.png": "011a481cb4f380a28ce48aeff2c0309425c26996",
-              "phone/pl-reading-panels.png": "5f613e58f766ba9935648bbb4d7ce83a7bf09e29",
-              "phone/en-reading-panels.png": "573af86ca2949a169eb15c17a6fab5b3df9b57e3",
-              "desktop/en-note.png": "72374917cd98c54682c64b2a78e956b703de62f0",
-              "phone/en-bottom.png": "d8078c6880a471de4e181695f8704cf138c4c121",
-              "desktop/pl-bottom.png": "07befe726992cf32cd1f88045e64f51d1db4fc87",
-              "phone/pl-bottom.png": "e14cca915dcb3aa48585516a8ba032ff11f788c4",
-              "desktop/tag-editor-en-revoked.png": "95ce9aabb177cba384fbfe64c2f21f23dabe74a9",
-              "phone/tag-editor-en-revoked.png": "f02089ef29ab9b31c7b8e5df2c1c22964fb9088c",
-              "desktop/tag-editor-pl-revoked.png": "4b7db9ee200f384806228cc41786aae7ea883645",
-              "phone/tag-editor-pl-revoked.png": "97a172555cdaa84160401db3dd47acb0b39b5614",
-          }
-          allowed = {p.PREFIX + path: sha for path, sha in allowed.items()}
-          evidence_branch, old, manifest = gh.read_evidence(28)
-          known = {(p.record_key(r), p.run_key(r)) for r in manifest["records"]}
-          added, blobs = [], {}
-          for run_id, artifact_id, revision, digest in [
-              (49578511819, 16901215400, "2da2d3ef7030c2bbdbe9a67bcd565ccadc46a9dc", "9d84e19188a7dab1030ef337490576c3dc84ee3bda8a218c067e8001d2806ca7"),
-              (49583441546, 16901318602, head, "01b37c68fd3f4aa3510bf7f2d7d66345d9be70c232bfdd62d42886461baa16bd"),
-          ]:
-              run = gh.api(f"actions/runs/{run_id}")
-              assert run["head_sha"] == revision and run["head_branch"] == branch and run["event"] == "pull_request"
-              artifact = gh.api(f"actions/artifacts/{artifact_id}")
-              assert artifact["workflow_run"]["id"] == run_id and artifact["name"] == "reader-test-report"
-              assert not artifact["expired"] and artifact["size_in_bytes"] <= 256 * 1024 * 1024
-              data = gh.api(f"actions/artifacts/{artifact_id}/zip", binary=True)
-              assert hashlib.sha256(data).hexdigest() == digest
-              found, images = p.parse_report(data, run_id, revision, run["run_attempt"])
-              for record in found:
-                  p.validate_record(record)
-              if run_id == 49583441546:
-                  assert len(found) == len(allowed) and {r["path"]:r["after"] for r in found} == allowed
-                  reviewed = found
-              for record in found:
-                  if (p.record_key(record),p.run_key(record)) not in known:
-                      added.append(record)
-                      known.add((p.record_key(record),p.run_key(record)))
-              blobs.update(images)
-              manifest["attempts"][str(run_id)] = run["run_attempt"]
+          run_id, artifact_id = 49599122370, 16909099545
+          run = gh.api(f"actions/runs/{run_id}")
+          assert run["head_sha"] == "563513f184a8fd77d10e7e21774c1f80a62e0131" and run["head_branch"] == "codex/contextual-search-filters" and run["event"] == "pull_request"
+          artifact = gh.api(f"actions/artifacts/{artifact_id}")
+          assert artifact["workflow_run"]["id"] == run_id and artifact["name"] == "reader-test-report"
+          assert not artifact["expired"] and artifact["size_in_bytes"] <= 4 * 1024 * 1024
+          data = gh.api(f"actions/artifacts/{artifact_id}/zip", binary=True)
+          assert hashlib.sha256(data).hexdigest() == "759c8a20972d5c2165d232d084674c793f4fc85725687fede789b905189dbe74"
+          records, images = p.parse_report(data,run_id,run["head_sha"],run["run_attempt"])
+          allowed = {"desktop/en-dock.png":"20a0ade5c3e12f9c240c6a5f354f3869114d3ab7","phone/en-dock.png":"31112b220c9497ef2b48693322e91c2a11496067","phone/en-note.png":"416504fd31f7464accc869ad9585facca8437f03","desktop/pl-dock.png":"1929e55e81b656a2a8e16a4704ee834e49ecb4ef","desktop/pl-note.png":"f8afd62fde121952381ab19f0bdbbea5a2474835","phone/pl-dock.png":"b9958260e659ec043e0cbe6be9932ffaa6302d06","phone/pl-note.png":"2783459339c17f7c8810c2a530412241f2df63fa"}
+          assert {r["path"]:r["after"] for r in records} == {p.PREFIX+k:v for k,v in allowed.items()}
+          for record in records:
+              p.validate_record(record)
+          branch, old, manifest = gh.read_evidence(28)
+          known = {(p.record_key(r),p.run_key(r)) for r in manifest["records"]}
+          added = [r for r in records if (p.record_key(r),p.run_key(r)) not in known]
           manifest["records"].extend(added)
+          manifest["attempts"][str(run_id)] = run["run_attempt"]
           manifest["processed"] = sorted(map(int,manifest["attempts"]))
-          evidence = gh.write_evidence(evidence_branch,old,manifest,added,blobs)
-          current = gh.baseline_hashes(head)
-          assert all(current[r["path"]] == r["before"] for r in reviewed)
-          entries = [{"path":path,"mode":"100644","type":"blob","sha":sha} for path,sha in allowed.items()]
-          def read_text(path):
-              return base64.b64decode(gh.api(f"contents/{path}?ref={head}")["content"]).decode()
-          for path, count in [("tests/visual/reader.spec.cjs",3),("tests/visual/tag-editor.spec.cjs",2)]:
-              original = read_text(path)
-              updated,n = re.subn(r"await expect\((page|editor)\)\.toHaveScreenshot",r"await expect.soft(\1).toHaveScreenshot",original)
-              assert n == count
-              entries.append({"path":path,"mode":"100644","type":"blob","content":updated})
-          path = "docs/migration/progress.md"
-          original = read_text(path)
-          marker = "## Contextual search chips, 15 December 2026"
-          assert marker in original
-          updated = original.replace(marker,marker+"\n\nRun 49583441546: both Lighthouse profiles and every non-reader verification job passed. Passive chapter test passed on both viewports. Reader: 111 passed, 11 failed visual comparisons. Reviewed exact actual PNGs from artifact 16901318602 (verified ZIP and Git blob hashes): full localized book names in header, layout shift, note dialog, and minor tag-editor alignment. Accept only these eleven reviewed captures; use soft screenshot assertions for sequential reader/tag-editor captures to report all remaining differences in one run while retaining a failing test. Recover earlier oversized report 16901215400 to unblock trusted master publisher. No tolerance or budget changes; fresh full verification required.",1)
-          entries.append({"path":path,"mode":"100644","type":"blob","content":updated})
-          assert gh.api("pulls/28")["head"]["sha"] == head
-          assert gh.api("git/ref/heads/master")["object"]["sha"] == base
-          tree = gh.api("git/trees","POST",{"base_tree":gh.api(f"git/commits/{head}")["tree"]["sha"],"tree":entries})["sha"]
-          commit = gh.api("git/commits","POST",{"message":"Accept reviewed localized search screenshots and collect sequential comparisons","tree":tree,"parents":[head]})["sha"]
-          gh.api(f"git/refs/heads/{branch}","PATCH",{"sha":commit,"force":False})
-          print(f"Archived evidence {evidence}; committed 11 reviewed baselines at {commit}")
+          if added:
+              evidence = gh.write_evidence(branch,old,manifest,added,images)
+              print(f"Archived {len(added)} reviewed comparisons at {evidence}")
+          else:
+              print("Already archived")
           PY
