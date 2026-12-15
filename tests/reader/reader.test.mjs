@@ -135,3 +135,19 @@ test("Whole books use the edition's chapters and retain direct verse, note and w
     if (source==="TR") assert.match(body,/Werset\/Flm\/1\/1\/#word-1/);
   }
 });
+
+test("Chapter headings appear immediately before the first verse in both reading modes and locales", async () => {
+  for (const [locale,label] of [["pl","Rozdział"],["en","Chapter"]]) {
+    const route = parseRoute(`/${locale}/Biblia/TNP/J/3/`);
+    for (const continuous of [false,true]) {
+      const {body} = await view(route,read,{},continuous);
+      const headings = [...body.matchAll(/<div class="passage" data-chapter="(\d+)"><h2>([^<]+)<\/h2><p class="verse" id="([^"]+)"/g)];
+      const expected = continuous ? read("chapters",["TNP","John"]).map(row => row.chapter) : [3];
+      assert.deepEqual(headings.map(match => Number(match[1])),expected);
+      for (const [,number,heading,firstId] of headings) {
+        assert.equal(heading,`${label} ${number}`);
+        assert.equal(firstId,number === "3" ? "v1" : `c${number}-v1`);
+      }
+    }
+  }
+});
