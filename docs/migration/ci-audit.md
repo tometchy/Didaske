@@ -74,3 +74,5 @@ Policy: GitHub Actions is authoritative for technical PR verification. Local run
 
 ## Web performance extension (PR #29)
 The seventh required group runs the reusable `web-performance.yml` workflow. It compares PR base/head builds, checks the initial JavaScript gzip budget and critical SEO regressions, records mobile Lighthouse lab metrics and observes production response headers. A failing, skipped or cancelled performance job fails the same aggregate gate. Historical six-group measurements above remain attributed to their original revisions.
+
+Both mobile and desktop Lighthouse profiles now enforce the same versioned performance, SEO, accessibility, best-practice and payload regression budgets against the PR base and previous master on push. Three paired trials per representative route, median timing comparisons, strict automated category regressions and absolute limits; both profiles must pass the seventh verification group. See [web performance](web-performance.md).
