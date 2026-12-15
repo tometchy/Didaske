@@ -3,6 +3,7 @@ import { createReadStream,createWriteStream } from "node:fs";
 import { createGzip,gzipSync } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 import { SiteTar } from "./tar.js";
+import { HtmlCompactor } from "./compact-html.js";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -160,6 +161,7 @@ function flushMap() {
   urls=[];
 }
 const groups={};
+const compactor=new HtmlCompactor();
 for (const row of inventory()) {
   perRoute.clear();
   for (const locale of ["pl","en"]) {
@@ -167,7 +169,8 @@ for (const row of inventory()) {
     const model=await view(route,read);
     if (model.missing) throw new Error("Inventory references absent content: "+url);
     const study = await studySections(route);
-    const html=["entry","verse"].includes(route.kind) ? standaloneHtml(route,model,assets,study) : documentHtml(route,model,assets,study);
+    const original=["entry","verse"].includes(route.kind) ? standaloneHtml(route,model,assets,study) : documentHtml(route,model,assets,study);
+    const html=await compactor.compact(original,route.kind+"-"+locale);
     write(join(rel,"index.html"),html);
     groups[row.kind]=(groups[row.kind] ?? 0)+Buffer.byteLength(html);
     if (!["literatureFilter","search"].includes(route.kind)) {
@@ -200,6 +203,8 @@ report.siteBytes=bytes+core.gzipBytes+literature.gzipBytes+core.sourceManifest.l
 report.sizeBudgetBytes=800_000_000;
 report.withinSizeBudget=report.siteBytes<=report.sizeBudgetBytes;
 report.documentBytesByKind=groups;
+report.htmlOptimization=compactor.report;
+report.siteBytesBeforeHtmlOptimization=report.siteBytes+compactor.report.originalBytes-compactor.report.optimizedBytes;
 if (tar) {
   for (const file of readdirSync(dir,{recursive:true,withFileTypes:true})) {
     if (!file.isFile()) continue;
@@ -211,9 +216,26 @@ if (tar) {
   renameSync(archivePath+".partial",archivePath);
   report.memberSha256=archiveDigest.digest("hex");
   report.tarBytes=statSync(archivePath).size;
+  report.tarBytesBeforeHtmlOptimization=report.tarBytes+compactor.report.tarPayloadSavedBytes;
 }
 report.elapsedSeconds=(Date.now()-started)/1000;
 writeFileSync(join(build,sample ? "sample-site-report.json" : "full-site-report.json"),JSON.stringify(report,null,2)+"\n");
 console.log(JSON.stringify(report));
+if (archive && process.env.GITHUB_STEP_SUMMARY) {
+  const h=report.htmlOptimization;
+  const summary=[
+    "## HTML optimization (same corpus and renderer)",
+    "| Metric | Before | After |",
+    "| --- | ---: | ---: |",
+    "| Served site bytes | "+report.siteBytesBeforeHtmlOptimization+" | "+report.siteBytes+" |",
+    "| TAR bytes | "+report.tarBytesBeforeHtmlOptimization+" | "+report.tarBytes+" |",
+    "| Rendered HTML bytes | "+h.originalBytes+" | "+h.optimizedBytes+" |",
+    "",
+    "Changed documents: "+h.changed+" / "+h.documents+". Rejected candidates: "+h.rejected+"; minifier errors: "+h.errors+" (originals retained). Optimization seconds: "+h.elapsedSeconds.toFixed(2)+".",
+    "Per-route gzip/Brotli samples and whitespace candidate comparison are in full-site-report.json.",
+    ""
+  ].join("\n");
+  writeFileSync(process.env.GITHUB_STEP_SUMMARY,summary+"\n",{flag:"a"});
+}
 db.close();
 literature.db.close();

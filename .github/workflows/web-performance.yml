@@ -1,0 +1,88 @@
+name: Verify web performance and SEO
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned Lighthouse
+        run: npm install --prefix "$RUNNER_TEMP/lighthouse" --no-audit --no-fund lighthouse@12.8.2
+      - name: Build and measure head
+        run: |
+          npm ci --prefix app
+          python3 data/build/snapshot.py
+          npm --prefix app run build
+          mkdir -p "$RUNNER_TEMP/web-perf"
+          node app/scripts/measure-entry.mjs app/dist > "$RUNNER_TEMP/web-perf/head-entry.json"
+      - name: Checkout comparison base
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: $GH{{ github.event.pull_request.base.sha }}
+          path: comparison-base
+      - name: Build and measure base
+        if: github.event_name == 'pull_request'
+        run: |
+          npm ci --prefix comparison-base/app
+          (cd comparison-base && python3 data/build/snapshot.py && npm --prefix app run build)
+          node app/scripts/measure-entry.mjs comparison-base/app/dist > "$RUNNER_TEMP/web-perf/base-entry.json"
+      - name: Run Lighthouse on equivalent local builds
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          audit() {
+            local revision="$1" directory="$2" port="$3"
+            python3 -m http.server "$port" --bind 127.0.0.1 --directory "$directory" > "$RUNNER_TEMP/web-perf/$revision-http.log" 2>&1 &
+            local pid=$!
+            trap 'kill "$pid" 2>/dev/null || true' RETURN
+            for i in {1..50}; do
+              if curl -fsS "http://127.0.0.1:$port/pl/" >/dev/null; then break; fi
+              sleep .2
+            done
+            for item in home:/pl/ verse:/en/Biblia/Werset/J/3/16/; do
+              "$RUNNER_TEMP/lighthouse/node_modules/.bin/lighthouse" "http://127.0.0.1:$port/${item#*:}" \
+                --only-categories=performance,seo --chrome-flags="--headless --no-sandbox" \
+                --output=json --output-path="$RUNNER_TEMP/web-perf/${revision}-${item%%:*}.json" --quiet
+            done
+            kill "$pid" 2>/dev/null || true
+            trap - RETURN
+          }
+          if [[ -f "$RUNNER_TEMP/web-perf/base-entry.json" ]]; then audit base comparison-base/app/dist 4174; fi
+          audit head app/dist 4175
+      - name: Compare and enforce budgets
+        run: |
+          set -o pipefail
+          python3 scripts/check-web-performance.py "$RUNNER_TEMP/web-perf" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Observe production HTTP headers (not a deployment)
+        if: always()
+        run: |
+          {
+            echo '## Current production headers (not this PR)'
+            for encoding in identity gzip br; do
+              echo "### Accept-Encoding: $encoding"
+              echo '~~~'
+              curl --max-time 15 -sS -D - -o /dev/null -H "Accept-Encoding: $encoding" https://didaske.com/pl/ || true
+              echo '~~~'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-performance
+          path: ${{ runner.temp }}/web-perf/

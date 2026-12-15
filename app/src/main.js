@@ -3,7 +3,6 @@ import "./styles/reader.css";
 import { isNative, readPublic as nativeRead } from "./tauri-db.js";
 import { readPublic as webRead } from "./browser-db.js";
 import { getPreference, setPreference } from "./outbox.js";
-import { mountNotes } from "./notes-ui.js";
 import { documentPath, studyId, editionPreferenceKey, localized, parseRoute, pathFor, publicOrigin } from "./routes.js";
 import { annotationDisplay, greekChapter, patristicReadings } from "./greek.js";
 import { catalog } from "./i18n/index.js";
@@ -12,12 +11,13 @@ import { view } from "./views/reader.js";
 import { mountSearch } from "./search-ui.js";
 import { beginSearchActivity } from "./search-activity.js";
 import { beginContinuousActivity, observeChapterBounds, setAnnotationPlaceholders, clearAnnotations, renderAnnotations } from "./reader-loading.js";
-import { mountDesktopUpdater } from "./desktop-updater.js";
 import { mountDownloads } from "./downloads.js";
 import { createReadingPanes } from "./reading-panes.js";
 
 const app = document.getElementById("app");
 const native = isNative();
+// Private notes and native updates are never needed by the public web reader.
+const nativeFeatures = native ? Promise.all([import("./notes-ui.js"),import("./desktop-updater.js")]) : null;
 let state = history.state?.didaske ?? {};
 history.scrollRestoration = "manual";
 let page = null, generation = 0;
@@ -209,8 +209,12 @@ function metadata(route, data) {
   if (!native && route.kind === "application") void mountDownloads(app, route.locale);
   if (native) {
     const application = route.kind === "application" ? app.querySelector("#main-content") : null;
-    if (application) mountNotes(application, route.locale);
-    mountDesktopUpdater(route.locale, application);
+    const version=generation;
+    void nativeFeatures.then(([notes,updater])=>{
+      if (version!==generation || (application && !application.isConnected)) return;
+      if (application) notes.mountNotes(application,route.locale);
+      updater.mountDesktopUpdater(route.locale,application);
+    }).catch(errorBox);
   }
   document.title = data.title + " · Didaske";
   function set(selector, tag, attrs) {
