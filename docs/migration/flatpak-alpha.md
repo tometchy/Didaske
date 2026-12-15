@@ -13,7 +13,7 @@ gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Didas
 fingerprint=$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr"{print $10;exit}')
 gpg --batch --export-secret-keys "$fingerprint" > didaske-flatpak-private.gpg
 printf '%s\n' "$fingerprint"
-gh secret set DIDASKE_FLATPAK_GPG_KEY_BASE64 --repo tometchy/Didaske --env github-pages --body "$(base64 -w0 didaske-flatpak-private.gpg)"
+base64 -w0 didaske-flatpak-private.gpg | gh secret set DIDASKE_FLATPAK_GPG_KEY_BASE64 --repo tometchy/Didaske --env github-pages
 gh variable set DIDASKE_FLATPAK_GPG_FINGERPRINT --repo tometchy/Didaske --body "$fingerprint"
 gh variable set DIDASKE_FLATPAK_ENABLED --repo tometchy/Didaske --body true
 ```

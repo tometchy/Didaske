@@ -33,7 +33,7 @@ if [[ "$production" == true ]]; then
   case "$code" in
     200)
       curl --fail --silent --show-error --retry 3 "$base/version.txt.asc" -o "$out/old-version.asc"
-      gpg --batch --verify "$out/old-version.asc" "$out/old-version"
+      gpgv --keyring "$out/flatpak/public.gpg" "$out/old-version.asc" "$out/old-version"
       read -r old_version old_sha < "$out/old-version"
       [[ "$old_version" =~ ^0\.1\.[0-9]+$ && "$old_sha" =~ ^[0-9a-f]{40}$ ]]
       if (( 10#${old_version##*.} > 10#${version##*.} )); then

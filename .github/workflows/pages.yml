@@ -36,9 +36,13 @@ jobs:
             run=''
             for i in {1..100}; do
               run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" --jq '[.workflow_runs[] | select(.name == "Verify reader and corpus")][0] // empty')
-              [[ -n "$run" ]] && break
-              sleep 5
+              if [[ -n "$run" && "$(jq -r '.status' <<< "$run")" == completed ]]; then
+                [[ "$(jq -r '.conclusion' <<< "$run")" == success ]] || { echo "Reader verification failed"; exit 1; }
+                break
+              fi
+              sleep 10
             done
+            [[ "$(jq -r '.conclusion' <<< "$run")" == success ]]
             number=$(jq -er '.run_number' <<< "$run")
           else
             # Rehearsal only; never published.
@@ -198,7 +202,7 @@ jobs:
           persist-credentials: false
       - run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak ostree gnupg
+          sudo apt-get install -y --no-install-recommends flatpak ostree gnupg xvfb xauth dbus-x11 xdotool
       - uses: actions/download-artifact@v4
         with:
           name: signed-alpha
@@ -224,6 +228,7 @@ jobs:
         run: |
           mkdir signed
           tar -xf signed.tar -C signed
+          python3 -m unittest discover -s tests -p test_flatpak_pages.py
           python3 app/scripts/append-flatpak-pages.py pages.tar signed/flatpak "$RUNNER_TEMP/combined.tar"
       - name: Select publication artifact
         env:
@@ -279,18 +284,34 @@ jobs:
     timeout-minutes: 30
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      EXPECTED_FINGERPRINT: ${{ vars.DIDASKE_FLATPAK_GPG_FINGERPRINT }}
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-alpha
       - run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak
+          sudo apt-get install -y --no-install-recommends flatpak gnupg
+          mkdir signed
+          tar -xf signed.tar -C signed
+          key=$(gpg --batch --show-keys --with-colons signed/flatpak/public.gpg | awk -F: '$1=="fpr"{print $10;exit}')
+          [[ "$key" == "$EXPECTED_FINGERPRINT" ]]
+          curl --retry 5 --retry-all-errors --fail --silent --show-error https://didaske.com/flatpak/public.gpg -o live.gpg
+          cmp signed/flatpak/public.gpg live.gpg
           curl --retry 5 --retry-all-errors --fail --silent --show-error https://didaske.com/pl/App/ -o /dev/null
           curl --retry 5 --retry-all-errors --fail --silent --show-error https://didaske.com/en/App/ -o /dev/null
-          read -r version sha < <(curl --retry 5 --retry-all-errors --fail --silent --show-error https://didaske.com/flatpak/version.txt)
-          [[ "$version" == "$VERSION" && "$sha" == "$GITHUB_SHA" ]]
+          for attempt in {1..20}; do
+            curl --fail --silent --show-error -H 'Cache-Control: no-cache' https://didaske.com/flatpak/version.txt -o live-version.txt
+            if cmp -s signed/flatpak/version.txt live-version.txt; then break; fi
+            sleep 10
+          done
+          cmp signed/flatpak/version.txt live-version.txt
+          curl --fail --silent --show-error https://didaske.com/flatpak/version.txt.asc -o live-version.txt.asc
+          gpgv --keyring "$PWD/live.gpg" live-version.txt.asc live-version.txt
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak remote-add --user didaske https://didaske.com/flatpak/didaske.flatpakrepo
           flatpak install --user -y --noninteractive didaske com.didaske.Didaske.Dev//alpha
           flatpak run --branch=alpha com.didaske.Didaske.Dev --self-test
           arch=$(flatpak --default-arch)
-          expected=$(curl --fail --silent --show-error "https://didaske.com/flatpak/$arch.commit")
+          expected=$(cat "signed/flatpak/$arch.commit")
           [[ "$(flatpak info --user --show-commit com.didaske.Didaske.Dev//alpha)" == "$expected" ]]
