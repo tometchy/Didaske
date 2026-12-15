@@ -51,7 +51,7 @@ class VisualEvidenceTests(unittest.TestCase):
         section = report.render_section('owner/repo', self.base_sha, self.head_sha, self.evidence_sha,
                                         records, {}, {}, [], '')
         self.assertIn('Reference missing', section)
-        self.assertIn('did not produce a diff PNG', section)
+        self.assertIn('| Reference missing | Playwright did not produce a diff PNG for this failure. | ![After]', section)
 
     def test_invalid_png_rejected(self):
         with self.assertRaises(ValueError):
@@ -85,6 +85,22 @@ class VisualEvidenceTests(unittest.TestCase):
         self.assertIn(f'{self.head_sha}/{self.path}', updated)
         self.assertIn(f'{self.evidence_sha}/{report.archive_prefix(self.record)}/diff.png', updated)
         self.assertEqual(updated.count(report.START), 1)
+
+    def test_diff_is_middle_column_and_preserves_crlf_caption(self):
+        marker = report.caption_marker(self.record)
+        old = 'Human introduction\r\n' + report.START + '\r\n' + marker + '\r\nReviewed change.\r\n' + report.END
+        section = report.render_section('owner/repo', self.base_sha, self.head_sha, self.evidence_sha,
+                                        [self.record], {self.path: self.record['before']},
+                                        {self.path: self.record['after']}, [], old)
+        self.assertIn('Reviewed change.\n\n| Before (PR base) | Diff · [failing CI run 17]', section)
+        self.assertIn(' | After (PR head) |\n|---|---|---|', section)
+        rows = [line for line in section.splitlines() if line.startswith('| ![Before]')]
+        self.assertEqual(len(rows), 1)
+        cells = rows[0].strip('|').split('|')
+        self.assertEqual(len(cells), 3)
+        for cell, label in zip(cells, ('Before', 'Diff', 'After')):
+            self.assertTrue(cell.strip().startswith(f'![{label}]('))
+        self.assertEqual(section.count('![Diff]('), 1)
 
     def test_intermediate_reference_not_mislabeled_as_base(self):
         section = report.render_section('owner/repo', self.base_sha, self.head_sha, self.evidence_sha,

@@ -117,7 +117,7 @@ def caption_marker(record):
 
 
 def captions_from(body):
-    return dict(re.findall(r"(<!-- didaske-caption:[^\n]+? -->)\n([^\n]+)", body or ""))
+    return dict(re.findall(r"(<!-- didaske-caption:[^\n]+? -->)\n([^\n]+)", (body or "").replace("\r\n", "\n")))
 
 
 def replace_section(body, section):
@@ -132,7 +132,7 @@ def replace_section(body, section):
 def render_section(repo, base_sha, head_sha, evidence_sha, records, base, head, missing, old_body):
     captions = captions_from(old_body)
     raw = f"https://raw.githubusercontent.com/{repo}/"
-    lines = [START, "## Visual comparison failures — Before / After / Diff", "",
+    lines = [START, "## Visual comparison failures — Before / Diff / After", "",
              "Only failed Playwright screenshot comparisons are included. Red highlights come from the original Playwright diff PNG; no extra comparison below the configured tolerance. Review unexpected changes before accepting baselines.", ""]
     if not records:
         lines += ["No archived failed screenshot comparisons match the current revision.", ""]
@@ -148,10 +148,11 @@ def render_section(repo, base_sha, head_sha, evidence_sha, records, base, head, 
         marker = caption_marker(r)
         caption = captions.get(marker, "Unreviewed: Playwright reported a visual mismatch; inspect the highlighted region and document the cause.")
         before_md = f"![Before]({before})" if before else "Reference missing"
+        diff_md = f"![Diff]({prefix}/diff.png)" if r.get("diff") else "Playwright did not produce a diff PNG for this failure."
+        diff_label = f"Diff · [failing CI run {r['run']}](https://github.com/{repo}/actions/runs/{r['run']})"
         lines += [f"### {name} · {project}", "", marker, caption, "",
-                  f"| {before_label} | {after_label} |", "|---|---|", f"| {before_md} | ![After]({after}) |", "",
-                  f"**Diff** · [failing CI run {r['run']}](https://github.com/{repo}/actions/runs/{r['run']})", "",
-                  f"![Diff]({prefix}/diff.png)" if r.get("diff") else "Playwright did not produce a diff PNG for this failure.", ""]
+                  f"| {before_label} | {diff_label} | {after_label} |", "|---|---|---|",
+                  f"| {before_md} | {diff_md} | ![After]({after}) |", ""]
     if missing:
         lines += ["**Evidence gap:** changed baseline files without a matching archived failing comparison (not displayed as verified diffs):", ""]
         lines += [f"- `{path}`" for path in missing] + [""]
