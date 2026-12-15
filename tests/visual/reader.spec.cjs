@@ -63,6 +63,17 @@ for (const locale of ['pl','en']) {
       const detail = page.locator('#word-2:target');
       await expect(detail.getByRole('heading', {name:'ἀρχῇ'})).toBeVisible();
       await expect(detail).toContainText('G746');
+      // When the smaller shared table is selected, all visible values and real
+      // headers are present without JavaScript; only the addressed row is shown.
+      if (await detail.evaluate(node=>node.tagName==="TR")) {
+        await expect(page.locator('#word-table th').filter({hasText:locale==="pl"?"Strong":"Strong"}).first()).toBeVisible();
+        await expect(page.locator('#word-1 h1')).toBeHidden();
+        await expect(detail.locator('a[hreflang]')).toHaveAttribute('href','/'+(locale==="pl"?"en":"pl")+'/Biblia/Werset/J/1/1/#word-2');
+        await expect(page.locator('#word-study [data-word-back] a')).toBeVisible();
+        await page.goto(comparison+'#word-1');
+        await expect(page.locator('#word-1 h1')).toBeVisible();
+        await expect(page.locator('#word-2 h1')).toBeHidden();
+      }
       await expect(page.locator('#app')).toBeHidden();
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://didaske.com' + comparison);
     } finally { await ctx.close(); }

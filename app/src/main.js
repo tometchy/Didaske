@@ -7,6 +7,7 @@ import { documentPath, studyId, editionPreferenceKey, localized, parseRoute, pat
 import { annotationDisplay, greekChapter, patristicReadings } from "./greek.js";
 import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
+import { readWordStudy } from "./word-study.js";
 import { view } from "./views/reader.js";
 import { mountSearch } from "./search-ui.js";
 import { beginSearchActivity } from "./search-activity.js";
@@ -59,6 +60,10 @@ function staticModel(doc,route) {
   const id = studyId(route);
   const reader = id ? null : doc.querySelector("#reader");
   const main = id ? doc.getElementById(id) : reader?.querySelector("main") ?? doc.querySelector("#app > main");
+  if (route.kind==="word" && main?.tagName==="TR") {
+    const model={...readWordStudy(doc,main),group:"catalog",crumbs:[],description:doc.querySelector('meta[name="description"]')?.content};
+    return {...model,html:chrome(route,model)};
+  }
   const body = main?.querySelector("[data-body]");
   if (!body) return null;
   const group = {entry:"dictionary", literaryNote:"literature"}[route.kind] ?? "catalog";
