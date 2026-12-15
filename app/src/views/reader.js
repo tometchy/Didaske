@@ -168,9 +168,9 @@ export async function view(route, read, layers = {}, continuous = false) {
         }).join("");
         passages.push(`<div class="passage" data-chapter="${number}">${heading}${body}</div>`);
       }
-      const navigation = continuous ? "" : pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t);
+      const navigation = continuous || chapters.length < 2 ? "" : pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t);
       return model(continuous ? name : ref, picker+(["TR","F35-GRC"].includes(source) ? layerSelector(t,layers) : "")+
-        passages.join("")+navigation+sourceCredit(source,t), description);
+        navigation+passages.join("")+navigation+sourceCredit(source,t), description);
     }
     if (kind === "verse") {
       const [rows,runs,tags,neighbors] = await Promise.all([read("comparison",[id,chapter,verse]),read("verseRuns",[id,chapter,verse]),read("verseTags",[id,chapter,verse]),read("neighbors",[id,chapter,verse,id,chapter,verse])]);

@@ -154,3 +154,24 @@ test("Chapter headings appear immediately before the first verse in both reading
     }
   }
 });
+
+for (const locale of ["pl","en"]) {
+  test(`Chapter navigation brackets the text and follows edition boundaries in ${locale}`, async () => {
+    for (const [source,book,chapter,neighbors] of [
+      ["TNP","J",1,[2]], ["TNP","J",3,[2,4]], ["TNP","J",21,[20]], ["TR","Flm",1,[]]
+    ]) {
+      const base = `/${locale}/Biblia/${source}/${book}/`;
+      const {body} = await render(base + chapter + "/");
+      const pagers = [...body.matchAll(/<div class="pager">([\s\S]*?)<\/div>/g)];
+      assert.equal(pagers.length, neighbors.length ? 2 : 0);
+      if (!neighbors.length) continue;
+      const passage = body.indexOf('<div class="passage"');
+      assert.ok(passage > pagers[0].index);
+      assert.ok(passage < pagers[1].index);
+      assert.equal(pagers[0][0], pagers[1][0]);
+      for (const pager of pagers) {
+        assert.deepEqual([...pager[1].matchAll(/href="([^"]+)"/g)].map(m=>m[1]), neighbors.map(n=>base+n+"/"));
+      }
+    }
+  });
+}
