@@ -118,6 +118,8 @@ Open `http://127.0.0.1:8000/pl/` or `http://127.0.0.1:8000/en/`. The sample incl
 
 ## Verify a checkout
 
+GitHub Actions is authoritative for technical PR readiness. Every PR runs the [complete verification workflow](.github/workflows/pr-verification.yml), including the seven verification groups described in the [CI audit](docs/migration/ci-audit.md). Require the actual successful `PR verification complete` check for the latest integrated PR revision and review applicable visual/manual gates. Agents open Draft PRs and mark them Ready for review only when these requirements pass. The following equivalent local commands are optional for development or diagnosis, not a second merge gate.
+
 ```sh
 bash scripts/setup-visual-tests.sh --with-deps
 python3 -m unittest discover -s tests
@@ -132,7 +134,7 @@ The screenshot runner builds the current sources, serves them at an isolated loo
 
 ### Develop a reader feature with ATDD
 
-Start with a reader-visible example before changing the implementation. For a printed footnote, specify the passage, the marker the reader sees and the explanation it opens. The [John examples](tests/fixtures/tnp-notes.cjs) distinguish two different notes in 3:16 from two references to one note in 1:42. The [reader DSL](tests/dsl/reader.cjs) expresses that rule once. The [browser driver](tests/drivers/browser.cjs) follows the links on the built site, through the detail panel or with JavaScript disabled. Run the example, observe the failure for the intended reason, implement the behavior and rerun the checkout checks. [Review findings and test boundaries](docs/migration/testing-and-ci.md#current-didaske-acceptance-suite)
+Start with a reader-visible example before changing the implementation. For a printed footnote, specify the passage, the marker the reader sees and the explanation it opens. The [John examples](tests/fixtures/tnp-notes.cjs) distinguish two different notes in 3:16 from two references to one note in 1:42. The [reader DSL](tests/dsl/reader.cjs) expresses that rule once. The [browser driver](tests/drivers/browser.cjs) follows the links on the built site, through the detail panel or with JavaScript disabled. Run the example locally or in a Draft PR, observe the failure for the intended reason, implement the behavior and verify the complete hosted checks. [Review findings and test boundaries](docs/migration/testing-and-ci.md#current-didaske-acceptance-suite)
 
 In Codex, invoke `$msec-atdd` in Didaske. The project skill reads the current upstream command each time. Claude Code uses the project marketplace setting for `msec@cd-training` with automatic updates enabled. Run `/msec:atdd-review tests/` there for the corresponding review. Both clients use the CD.Training content server, which requires a browser sign-in. These tools are for development and are independent of the application build. [Upstream plugin and sign-in instructions](https://github.com/cd-training-courses/claude-skills)
 

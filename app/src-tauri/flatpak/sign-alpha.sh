@@ -11,9 +11,12 @@ export GNUPGHOME=$(mktemp -d)
 chmod 700 "$GNUPGHOME"
 trap 'gpgconf --kill all || true; rm -rf "$GNUPGHOME"' EXIT
 if [[ "$production" == true ]]; then
-  test -n "${DIDASKE_FLATPAK_GPG_KEY_BASE64:-}" && test -n "${DIDASKE_FLATPAK_GPG_FINGERPRINT:-}"
+  test -n "${DIDASKE_FLATPAK_GPG_KEY_BASE64:-}" || { echo "Missing github-pages signing secret DIDASKE_FLATPAK_GPG_KEY_BASE64" >&2; exit 1; }
   printf '%s' "$DIDASKE_FLATPAK_GPG_KEY_BASE64" | base64 -d | gpg --batch --import
-  fingerprint="$DIDASKE_FLATPAK_GPG_FINGERPRINT"
+  mapfile -t keys < <(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="sec"{primary=1;next} primary && $1=="fpr"{print $10;primary=0}')
+  [[ "${#keys[@]}" -eq 1 ]] || { echo 'Expected exactly one primary signing key' >&2; exit 1; }
+  fingerprint="${keys[0]}"
+  [[ -z "${DIDASKE_FLATPAK_GPG_FINGERPRINT:-}" || "$fingerprint" == "$DIDASKE_FLATPAK_GPG_FINGERPRINT" ]] || { echo 'Signing fingerprint mismatch' >&2; exit 1; }
 else
   gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Didaske CI rehearsal' rsa3072 sign 1d
   fingerprint=$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr"{print $10;exit}')

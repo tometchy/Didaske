@@ -10,22 +10,34 @@ for (const locale of ['pl', 'en']) {
     // restores its scroll position. Scroll the mounted verse, not the static one.
     await page.locator('[data-pane="main"] .reading-pane-body #v30').scrollIntoViewIfNeeded();
     await expect(field).toBeInViewport();
+    const chips = page.locator('header .search-input-row .search-filter-chips');
+    await expect(chips.locator('[data-filter=in]')).toHaveAttribute('data-value','bible');
+    await expect(chips.locator('[data-filter=translation]')).toHaveAttribute('data-value','TNP');
+    await expect(chips.locator('[data-filter=book]')).toHaveAttribute('data-value','J');
+    await expect(chips.locator('[data-filter=lang]')).toHaveAttribute('data-value','pl');
+    await expect(chips.locator('[data-filter=book]')).toContainText(polish ? 'Ewangelia Jana' : 'John');
     await field.click();
     await expect(suggestions.getByRole('button', {name:'AND', exact:true})).toBeVisible();
-    await expect(page).toHaveScreenshot(locale + '-search-suggestions.png');
+    await expect(field.locator('..').locator('.search-filter-chip')).toHaveCount(4);
+    await expect.soft(page).toHaveScreenshot(locale + '-search-suggestions.png');
     await suggestions.getByRole('button', {name:polish ? /^Przekład/ : /^Translation/}).click();
     await suggestions.getByRole('button', {name:/UBG/}).click();
     await suggestions.getByRole('button', {name:/book:/}).click();
     await suggestions.getByRole('button', {name:polish ? /^Ewangelia Jana/ : /^John/}).click();
     await suggestions.getByRole('button', {name:/lang:pl/}).click();
-    await expect(field).toHaveValue('translation:UBG book:J lang:pl ""');
+    await expect(field).toHaveValue('""');
+    await expect(chips.locator('[data-filter=translation]')).toHaveAttribute('data-value','UBG');
+    await chips.locator('[data-filter=in]').click();
+    await expect(chips.locator('[data-filter=in]')).toHaveCount(0);
+    await expect(chips.locator('button')).toHaveCount(3);
+    await field.click();
     await field.press('Escape');
     await expect(suggestions).toBeHidden();
     const query = 'translation:UBG book:J lang:pl ("życie wieczne" OR świat) AND Jezus';
     await field.fill('translation:UBG book:J lang:pl "życie wieczne"');
     await field.click();
     await suggestions.getByRole('button', {name:'OR', exact:true}).click();
-    await expect(field).toHaveValue('translation:UBG book:J lang:pl "życie wieczne" OR ');
+    await expect(field).toHaveValue('"życie wieczne" OR ');
     await field.fill(query);
     await field.press('Enter');
     const hits = page.locator('.hits li');
@@ -39,7 +51,8 @@ for (const locale of ['pl', 'en']) {
     await first.click();
     await expect(page).toHaveURL(target.href);
     await page.goBack();
-    await expect(page.locator('main input[name=q]')).toHaveValue(query);
+    await expect(page.locator('main input[name=q]')).toHaveValue('("życie wieczne" OR świat) AND Jezus');
+    await expect(page.locator('main .search-filter-chip')).toHaveCount(3);
     await expect(hits.first()).toBeVisible();
   });
 }
@@ -55,4 +68,96 @@ test('Greek word search, NOT and malformed Boolean syntax', async ({page}) => {
   await field.press('Enter');
   await expect(page.getByRole('status')).toContainText('Check the search syntax');
   await expect(hits).toHaveCount(0);
+});
+
+
+for (const locale of ['pl','en']) {
+  test('Context chips are removable independently on literature and Bible routes in ' + locale, async ({page}) => {
+    await page.goto('/' + locale + '/Teksty/');
+    const header = page.locator('header form.search');
+    const chips = header.locator('.search-filter-chip');
+    await expect(chips).toHaveCount(1);
+    await expect(chips.first()).toHaveAttribute('data-value','literature');
+    await expect(page.locator('main a[href*="Search"]')).toHaveCount(0);
+    await chips.first().click();
+    await expect(chips).toHaveCount(0);
+    await header.locator('input').fill('λογος');
+    await header.locator('input').press('Enter');
+    await expect(page).toHaveURL(/[?&]q=([^&]+)$/);
+    expect(new URL(page.url()).searchParams.get('q')).toBe('λογος');
+    await page.goto('/' + locale + '/Biblia/TNP/J/3/');
+    await expect(chips).toHaveCount(4);
+    await header.locator('[data-filter=book]').click();
+    await expect(header.locator('[data-filter=book]')).toHaveCount(0);
+    await expect(chips).toHaveCount(3);
+    await header.locator('input').fill('mił');
+    await header.locator('input').press('Enter');
+    await expect(page.locator('.hits li').first()).toBeVisible();
+    const query = new URL(page.url()).searchParams.get('q');
+    expect(query).toContain('translation:TNP');
+    expect(query).toContain('lang:pl');
+    expect(query).not.toContain('book:');
+    await expect(page.locator('main .search-filter-chip')).toHaveCount(3);
+  });
+}
+
+
+for (const locale of ['pl','en']) {
+  test('Inline chips support typed and dropdown qualifiers in ' + locale, async ({page}) => {
+    await page.goto('/' + locale + '/Search/');
+    const form = page.locator('header form.search');
+    const field = form.locator('input[name=q]');
+    const row = form.locator('.search-input-row');
+    const chips = row.locator('.search-filter-chip');
+    const menu = row.locator('.search-suggestions');
+    await field.fill('translation:TN');
+    await expect(chips).toHaveCount(0);
+    await expect(menu.getByRole('button',{name:/TNP/})).toBeVisible();
+    await field.fill('translation:TNP ');
+    await expect(row.locator('[data-filter=translation]')).toHaveAttribute('data-value','TNP');
+    await expect(field).toHaveValue('');
+    await field.fill('book:J');
+    await field.press('Enter');
+    await expect(row.locator('[data-filter=book]')).toHaveAttribute('data-value','J');
+    await expect(field).toHaveValue('');
+    await row.locator('[data-filter=translation]').click();
+    await row.locator('[data-filter=book]').click();
+    await field.click();
+    await menu.getByRole('button',{name:/author:/}).click();
+    await menu.getByRole('button',{name:/philo|filon/i}).click();
+    await expect(row.locator('[data-filter=author]')).toHaveAttribute('data-value','philo');
+    await menu.getByRole('button',{name:/work:/}).click();
+    await menu.getByRole('button',{name:/tlg001/}).click();
+    await expect(row.locator('[data-filter=work]')).toHaveAttribute('data-value','tlg001');
+    await menu.getByRole('button',{name:/edition:/}).click();
+    await menu.getByRole('button',{name:/1st1K-eng1/}).click();
+    await expect(row.locator('[data-filter=edition]')).toHaveAttribute('data-value','1st1K-eng1');
+    await field.fill('lang:en ');
+    await expect(row.locator('[data-filter=lang]')).toHaveAttribute('data-value','en');
+    await field.fill('creation');
+    await field.press('Enter');
+    await expect(page.locator('.hits a').first()).toHaveAttribute('href',/\/Teksty\/philo\/tlg001\/1st1K-eng1\//);
+  });
+}
+
+
+test('Passive Bible reading renders contextual labels without initializing SQLite', async ({page}) => {
+  await page.addInitScript(() => {
+    const original = Worker.prototype.postMessage;
+    window.__searchMetadataQueries = [];
+    Worker.prototype.postMessage = function(message,...rest) {
+      if (message?.name === 'lookupBook') window.__searchMetadataQueries.push(message.name);
+      return original.call(this,message,...rest);
+    };
+  });
+  const snapshots = [];
+  page.on('request', request => {
+    if (/\/data\/(?:content|literature)\.sqlite3\.gz(?:[?#]|$)/.test(request.url())) snapshots.push(request.url());
+  });
+  await page.goto('/en/Biblia/TNP/J/3/');
+  const book = page.locator('header .search-filter-chip[data-filter=book]');
+  await expect(book).toHaveText('John×');
+  await expect(page.locator('[data-pane="main"] #v16')).toBeVisible();
+  expect(await page.evaluate(() => window.__searchMetadataQueries)).toEqual([]);
+  expect(snapshots).toEqual([]);
 });
