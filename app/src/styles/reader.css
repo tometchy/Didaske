@@ -290,3 +290,15 @@ dialog.magnifier { max-height:80dvh; }
 @media (prefers-reduced-motion: reduce) {
   .reader-skeleton::before { animation: none; background: #8885; }
 }
+
+
+/* Context filters are independent controls; wrap on small touch screens. */
+.search > .search-filter-chips { display:flex; flex-wrap:wrap; gap:.3rem; margin-block-end:.35rem; }
+.search > .search-filter-chips[hidden] { display:none; }
+.search-filter-chip { display:inline-flex; align-items:center; justify-content:space-between; gap:.4rem;
+  max-width:100%; min-height:2rem; padding:.15rem .45rem; border-radius:.4rem;
+  font-size:.78rem; line-height:1.2; text-align:start; }
+.search-filter-chip span:first-child { overflow-wrap:anywhere; }
+.search-filter-chip span:last-child { font-size:1.25rem; line-height:1; padding-inline:.15rem; }
+.search-filter-chip:focus-visible { outline:2px solid #ac8050; outline-offset:2px; }
+@media (pointer:coarse) { .search-filter-chip { min-height:44px; } }
