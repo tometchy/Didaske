@@ -4,7 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {fileURLToPath} from "node:url";
 import queries from "../../app/src/queries.json" with {type:"json"};
 import literatureQueries from "../../app/src/literature-queries.json" with {type:"json"};
-import {align, describePassage, formKey, grammarDescription, greekChapter, morphology, words} from "../../app/src/greek.js";
+import {align, describePassage, describeFamilyToken, familyTokens, formKey, grammarDescription, greekChapter, morphology, words} from "../../app/src/greek.js";
 import {catalog} from "../../app/src/i18n/index.js";
 
 const db=new DatabaseSync(fileURLToPath(new URL("../../build/content.sqlite3",import.meta.url)),{readOnly:true});
@@ -108,4 +108,51 @@ test("comparisons and tagged excerpts link attested words, marked TNP notes and 
   } finally {
     for (const table of tables) db.exec("DROP TABLE temp." + table);
   }
+});
+
+
+test("Family 35 preserves its own Strong identifiers and refuses shifted or homographic glosses",()=>{
+  const text="λόγος θεός";
+  const tagged=familyTokens(text,[{text:"λόγος",locator:"usfx:strong:G3056"},{text:" ",locator:"usfx"},{text:"θεός",locator:"usfx:strong:G2316"}]);
+  assert.deepEqual(tagged,[{greek:"λόγος",strong:3056},{greek:"θεός",strong:2316}]);
+  assert.deepEqual(familyTokens(text,[{text:"θεός",locator:"usfx:strong:G2316"}]),
+    [{greek:"λόγος",strong:null},{greek:"θεός",strong:null}]);
+  const form_key=formKey("λόγος");
+  const forms=[{polish:"słowo",english:"word",code:"N-NSM",pronunciation:"logos"}];
+  const id={form_key,strong:3056,grammar:"N-NSM"};
+  const good=describeFamilyToken(tagged[0],forms,[id]);
+  assert.equal(good.source.strong,3056);
+  assert.deepEqual(good.code,["N-NSM"]);
+  assert.deepEqual(good.polish,["słowo"]);
+  assert.deepEqual(good.english,["word"]);
+  assert.deepEqual(good.morphology.values,["słowo"]);
+  assert.deepEqual(good.pronunciation,["logos"]);
+  const ambiguous=describeFamilyToken(tagged[0],forms,[id,{...id,grammar:"N-VSM"}]);
+  assert.deepEqual(ambiguous.code,["N-NSM","N-VSM"]);
+  assert.equal(ambiguous.source.grammar,null);
+  assert.equal(ambiguous.morphology.state,"unavailable");
+  const wrong=describeFamilyToken(tagged[0],forms,[{...id,strong:9999}]);
+  assert.deepEqual(wrong.code,[]);
+  assert.deepEqual(wrong.polish,[]);
+  assert.deepEqual(wrong.english,[]);
+  assert.equal(wrong.source.strong,3056);
+  assert.deepEqual(wrong.pronunciation,["logos"]);
+  const homograph=describeFamilyToken(tagged[0],forms,[id,{...id,strong:9999}]);
+  assert.deepEqual(homograph.polish,[]);
+  assert.equal(homograph.morphology.state,"unavailable");
+});
+
+test("real Family 35 John 1:1 has all five layers on matching forms and an independent chapter cache",async()=>{
+  const family=await greekChapter(read,"John",1,"F35-GRC");
+  const tr=await greekChapter(read,"John",1);
+  assert.notEqual(family,tr);
+  const verse=family.get(1);
+  assert.equal(verse.length,17);
+  assert.equal(verse[2].source.strong,1510);
+  assert.equal(verse[4].greek,"Λόγος");
+  assert.equal(verse[4].source.strong,3056);
+  assert.ok(verse[4].code.includes("N-NSM"));
+  for(const field of ["polish","english","pronunciation"]) assert.ok(verse[4][field].length,field);
+  assert.ok(verse[4].morphology.values.length);
+  assert.deepEqual(verse.map(token=>token.greek),words(read("chapter",["F35-GRC","John",1])[0].text));
 });

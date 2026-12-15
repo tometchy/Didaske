@@ -89,13 +89,13 @@ async function batches(read,query,values) {
 }
 
 const caches=new WeakMap();
-export function greekChapter(read,book,chapter) {
+export function greekChapter(read,book,chapter,source="TR") {
   let cache=caches.get(read);
   if (!cache) { cache={chapters:new Map()}; caches.set(read,cache); }
-  const ref=book+"/"+chapter;
+  const ref=source+"/"+book+"/"+chapter;
   if (!cache.chapters.has(ref)) {
     if (cache.chapters.size>=4) cache.chapters.delete(cache.chapters.keys().next().value);
-    const loading=analyzeChapter(read,cache,book,chapter).catch(e=>{cache.chapters.delete(ref);throw e;});
+    const loading=(source==="F35-GRC" ? analyzeFamilyChapter(read,book,chapter) : analyzeChapter(read,cache,book,chapter)).catch(e=>{cache.chapters.delete(ref);throw e;});
     cache.chapters.set(ref,loading);
   }
   return cache.chapters.get(ref);
@@ -126,6 +126,57 @@ async function analyzeChapter(read,cache,book,chapter) {
   }
   const ctx=group(interlinear,r=>r.verse), tr=group(strong,r=>r.verse);
   return new Map(selected.map(([verse,selection])=>[verse,describePassage(selection,ctx.get(verse) ?? [],tr.get(verse) ?? [],senses,compatible)]));
+}
+
+// Family 35 supplies Strong numbers but no inflection codes. Derive only
+// attested, exact-form candidates, never transfer a token by verse position.
+export function familyTokens(text,runs) {
+  const selected=words(text);
+  const tagged=runs.flatMap(run=>{
+    const tokens=words(run.text);
+    const match=/^usfx:strong:G([0-9]+)$/i.exec(run.locator);
+    return tokens.map(greek=>({greek,strong:tokens.length===1 && match ? Number(match[1]) || null : null}));
+  });
+  // Editorial markup can divide a surface form. Do not shift identifiers.
+  return tagged.length===selected.length && tagged.every((token,i)=>token.greek===selected[i])
+    ? tagged : selected.map(greek=>({greek,strong:null}));
+}
+
+export function describeFamilyToken(token,forms,identities) {
+  const key=formKey(token.greek);
+  const codes=[...new Set(identities.filter(row=>row.strong===token.strong).map(row=>row.grammar))].sort(ordinal);
+  const compatible=identities.length>0 && identities.every(row=>row.strong===token.strong);
+  // A homograph with another Strong number cannot safely lend its gloss.
+  // Codes are candidates, not source-supplied morphology; keep alternatives.
+  const readings=compatible && codes.length ? forms.filter(row=>row.code?.toUpperCase().split("/").some(code=>codes.includes(code.trim().toUpperCase()))) : [];
+  const grammar=codes.length===1 ? codes[0] : null;
+  const source=token.strong ? {strong:token.strong,form_key:key,grammar} : null;
+  const morph=grammar && compatible
+    ? morphology(source,[key],new Map([[key,readings]]))
+    : {state:"unavailable",values:[]};
+  return {greek:token.greek,source,family35:true,polish:distinct(readings,"polish"),english:distinct(readings,"english"),
+    code:codes,pronunciation:distinct(forms,"pronunciation"),
+    translationKind:"dictionary",match:codes.length>1 ? "ambiguous" : codes.length ? "form" : "missing",
+    morphology:morph,dictionaryKey:forms.length ? key : null};
+}
+
+async function analyzeFamilyChapter(read,book,chapter) {
+  const [passages,runs]=await Promise.all([
+    read("chapter",["F35-GRC",book,chapter]),read("familyGreekRuns",[book,chapter])]);
+  const byVerse=group(runs,r=>r.verse);
+  const selected=passages.map(r=>[r.verse,familyTokens(r.text,byVerse.get(r.verse) ?? [])]);
+  const keys=selected.flatMap(([,tokens])=>tokens.map(token=>formKey(token.greek)));
+  const [senseRows,identityRows]=await Promise.all([
+    batches(read,"greekSenses",keys),batches(read,"greekFormIdentities",keys)]);
+  const senses=group(senseRows,r=>r.form_key), identities=group(identityRows,r=>r.form_key);
+  for (const [key,all] of senses) {
+    const primary=all.filter(row=>row.source!=="supplement");
+    if (primary.length) senses.set(key,primary);
+  }
+  return new Map(selected.map(([verse,tokens])=>[verse,tokens.map(token=>{
+    const key=formKey(token.greek);
+    return describeFamilyToken(token,senses.get(key) ?? [],identities.get(key) ?? []);
+  })]));
 }
 
 // Both catalogs use the same Ross grammar and independent UI labels.

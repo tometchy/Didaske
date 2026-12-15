@@ -87,7 +87,7 @@ function layerSelector(t,layers) {
   return `<details class="layer-selector"><summary>${t.layers}</summary><fieldset><legend>${t.alignedTitle}</legend>${Object.entries(annotationKeys).map(([key,label])=>`<label><input type="checkbox" data-layer="${key}" ${layers[key] ? "checked" : ""}> ${t[label]}</label>`).join("")}</fieldset></details>`;
 }
 function alignment(source,book,chapter,verse) {
-  return source === "TR" ? ` class="aligned" data-book="${esc(book)}" data-chapter="${chapter}" data-verse="${verse}"` : "";
+  return ["TR","F35-GRC"].includes(source) ? ` class="aligned" data-book="${esc(book)}" data-chapter="${chapter}" data-verse="${verse}"${source==="F35-GRC" ? ' data-greek-source="F35-GRC"' : ""}` : "";
 }
 function definitionList(items) {
   return '<dl>' + items.filter(([,v]) => v != null && v !== "").map(([label,value,lang]) => `<div><dt>${esc(label)}</dt><dd${lang ? ` lang="${lang}"` : ""}>${esc(value)}</dd></div>`).join("") + '</dl>';
@@ -169,7 +169,7 @@ export async function view(route, read, layers = {}, continuous = false) {
         passages.push(`<div class="passage" data-chapter="${number}">${heading}${body}</div>`);
       }
       const navigation = continuous ? "" : pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t);
-      return model(continuous ? name : ref, picker+(source==="TR" ? layerSelector(t,layers) : "")+
+      return model(continuous ? name : ref, picker+(["TR","F35-GRC"].includes(source) ? layerSelector(t,layers) : "")+
         passages.join("")+navigation+sourceCredit(source,t), description);
     }
     if (kind === "verse") {
@@ -182,7 +182,7 @@ export async function view(route, read, layers = {}, continuous = false) {
         return `<section class="comparison"><h2>${title} <small>${esc(s.name)}</small></h2><p lang="${esc(s.language)}"${alignment(s.source_id,id,chapter,verse)}>${text}</p></section>`;
       }).join("");
       const credits = sourceCredit(rows.map(row=>row.source_id),t);
-      return model(ref,`<p class="edition-line">${t.compare}</p>`+items+(tr.length ? layerSelector(t,layers) : "")+(tags.length ? section(t.tags,grid(tags.map(tag=>a("tag",tag.title,{slug:tag.slug},{detail:true})))) : "")+back(rows[0].source_id)+'<div class="pager">'+neighbors.map(n=>a("verse",t[n.direction],n)).join("")+'</div>'+credits, rows[0].text);
+      return model(ref,`<p class="edition-line">${t.compare}</p>`+items+((tr.length || rows.some(s=>s.source_id==="F35-GRC")) ? layerSelector(t,layers) : "")+(tags.length ? section(t.tags,grid(tags.map(tag=>a("tag",tag.title,{slug:tag.slug},{detail:true})))) : "")+back(rows[0].source_id)+'<div class="pager">'+neighbors.map(n=>a("verse",t[n.direction],n)).join("")+'</div>'+credits, rows[0].text);
     }
     if (kind === "note") {
       const edition = source ?? "TNP";
@@ -268,7 +268,7 @@ export async function view(route, read, layers = {}, continuous = false) {
     const known=await knownForms(read,fathers.map(f=>f.text));
     const fatherRows=fathers.map(f=>`<p>${a("passage",(t.works[f.work_id] ?? f.work_id)+" "+f.chapter+","+f.ordinal,{work:f.work_id,chapter:f.chapter},{fragment:"v"+f.ordinal})} ${fatherPassage(f,route,known)}</p>`).join("");
     return model(tag.title,`<p>${esc(tag.description)}</p><p>${ranges.map(r=>esc(r.fragment)).join(" · ")}</p>`+
-      ((tokens.length || fathers.length) ? layerSelector(t,layers) : "")+section(t.references,editions+fatherRows));
+      ((tokens.length || fathers.length || texts.some(row=>row.source_id==="F35-GRC")) ? layerSelector(t,layers) : "")+section(t.references,editions+fatherRows));
   }
   if (kind === "application") return model(t.application,downloadsView(locale));
   if (kind === "help") return model(t.help,`<p>${t.helpBody}</p><p>${t.helpDock}</p><p>${t.helpPanels}</p><p>${t.searchHelp}</p>`);

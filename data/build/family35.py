@@ -49,7 +49,7 @@ def parse_usfx(root):
             nonlocal verse, events
             parts, notes, runs = [], [], []
             offset = 0
-            for kind, value, styles in events:
+            for kind, value, styles, locator in events:
                 if kind == 'note':
                     ordinal = len(notes) + 1
                     body = normalized(''.join(value.itertext()))
@@ -69,7 +69,7 @@ def parse_usfx(root):
                     continue
                 parts.append(text)
                 offset += len(text)
-                runs.append((len(runs)+1, 'text', text, json.dumps(styles, separators=(',', ':')), None, value, 'usfx'))
+                runs.append((len(runs)+1, 'text', text, json.dumps(styles, separators=(',', ':')), None, value, locator))
             display = ''.join(parts).rstrip(' ')
             if not display:
                 raise ValueError(f'Empty verse: {usfm} {chapter}:{verse}')
@@ -85,11 +85,11 @@ def parse_usfx(root):
             rows.append((BOOKS[usfm], chapter, verse, display, runs, notes))
             verse, events = None, []
 
-        def append(text, styles):
+        def append(text, styles, locator):
             if verse is not None and text:
-                events.append(('text', text, styles))
+                events.append(('text', text, styles, locator))
 
-        def walk(node, styles=()):
+        def walk(node, styles=(), locator='usfx'):
             nonlocal chapter, verse, last_ref
             tag = node.tag
             if tag == 'c':
@@ -112,17 +112,20 @@ def parse_usfx(root):
                 return
             if tag == 'f':
                 if verse is not None:
-                    events.append(('note', node, ()))
+                    events.append(('note', node, (), 'usfx'))
                 return
             if tag in ('fig', 'vp'):
                 return
             if tag == 'optionalLineBreak':
                 return
             styles = tuple(dict.fromkeys((*styles, *STYLES.get(tag, ()))))
-            append(node.text, styles)
+            if tag == 'w' and node.get('s'):
+                # Preserve the edition's own Strong identifier, not TR positions.
+                locator = 'usfx:strong:' + node.attrib['s']
+            append(node.text, styles, locator)
             for child in node:
-                walk(child, styles)
-                append(child.tail, styles)
+                walk(child, styles, locator)
+                append(child.tail, styles, locator)
 
         walk(book)
         if verse is not None:

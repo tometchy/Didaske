@@ -24,6 +24,22 @@ class Family35Test(unittest.TestCase):
                     for note in notes:
                         self.assertEqual(ET.fromstring(note[3]).tag, 'f')
 
+    def test_greek_source_strong_tags_are_preserved(self):
+        rows = read_edition(ROOT, 'F35-GRC')
+        tagged = [run for row in rows for run in row[4]
+                  if run[1] == 'text' and run[6].startswith('usfx:strong:')]
+        self.assertGreater(len(tagged), 130000)
+        john = next(row for row in rows if row[:3] == ('John', 1, 1))
+        self.assertEqual([(run[2], run[6]) for run in john[4]
+                          if run[6].startswith('usfx:strong:')],
+                         [(word, 'usfx:strong:' + number) for word, number in [
+                             ('Ἐν','G1722'), ('ἀρχῇ','G0746'), ('ἦν','G1510'),
+                             ('ὁ','G3588'), ('Λόγος','G3056'), ('καὶ','G2532'),
+                             ('ὁ','G3588'), ('Λόγος','G3056'), ('ἦν','G1510'),
+                             ('πρὸς','G4314'), ('τὸν','G3588'), ('Θεόν','G2316'),
+                             ('καὶ','G2532'), ('Θεὸς','G2316'), ('ἦν','G1510'),
+                             ('ὁ','G3588'), ('Λόγος','G3056')]])
+
     def test_first_verse_and_notes(self):
         grc = read_edition(ROOT, 'F35-GRC')[0]
         eng = read_edition(ROOT, 'F35-ENG')[0]

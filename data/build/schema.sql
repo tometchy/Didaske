@@ -21,5 +21,6 @@ CREATE TABLE tag_fathers(slug TEXT REFERENCES tags,work_id TEXT,chapter INTEGER,
 CREATE TABLE interlinear_tokens(book_id TEXT REFERENCES books,chapter INTEGER,verse INTEGER,position INTEGER,greek TEXT NOT NULL,polish TEXT NOT NULL,english TEXT NOT NULL,grammar TEXT NOT NULL,code TEXT NOT NULL,pronunciation TEXT NOT NULL,form_key TEXT NOT NULL, PRIMARY KEY(book_id,chapter,verse,position)) WITHOUT ROWID;
 CREATE TABLE strong_tokens(book_id TEXT REFERENCES books,chapter INTEGER,verse INTEGER,position INTEGER,greek TEXT NOT NULL,form_key TEXT NOT NULL,strong INTEGER,grammar TEXT,definition TEXT,lemma TEXT,transliteration TEXT,grammar_human TEXT,raw_record TEXT NOT NULL,PRIMARY KEY(book_id,chapter,verse,position)) WITHOUT ROWID;
 CREATE INDEX strong_grammar ON strong_tokens(strong,grammar,form_key);
+CREATE INDEX strong_form_identity ON strong_tokens(form_key,strong,grammar);
 CREATE TABLE form_senses(form_key TEXT NOT NULL,form TEXT NOT NULL,source TEXT NOT NULL,polish TEXT,english TEXT,grammar TEXT,code TEXT,pronunciation TEXT,lemma TEXT,raw_record TEXT NOT NULL);
 CREATE INDEX sense_lookup ON form_senses(form_key);
