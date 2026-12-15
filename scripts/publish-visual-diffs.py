@@ -25,6 +25,8 @@ PATH = re.compile(r"tests/visual/baseline/(desktop|phone)/[A-Za-z0-9._-]+\.png")
 CAPTURE = re.compile(r"(?:screenshots/)?results/playwright/[^/]+-(desktop|phone)(?:-retry\d+)?/([A-Za-z0-9._-]+)-(actual|expected|diff)\.png")
 PNG = b"\x89PNG\r\n\x1a\n"
 MAX_ARTIFACT = 150 * 1024 * 1024
+# Legacy full diagnostic archives included traces; retain a separate bounded download cap.
+MAX_DOWNLOAD = 512 * 1024 * 1024
 MAX_IMAGE = 25 * 1024 * 1024
 
 
@@ -247,7 +249,7 @@ class GitHub:
         if not artifacts:
             return None
         artifact = max(artifacts, key=lambda a: a["id"])
-        if artifact["size_in_bytes"] > MAX_ARTIFACT:
+        if artifact["size_in_bytes"] > MAX_DOWNLOAD:
             raise ValueError(f"Reader report {artifact['id']} exceeds size limit")
         return self.api(f"actions/artifacts/{artifact['id']}/zip", binary=True)
 
