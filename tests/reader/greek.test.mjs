@@ -4,7 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {fileURLToPath} from "node:url";
 import queries from "../../app/src/queries.json" with {type:"json"};
 import literatureQueries from "../../app/src/literature-queries.json" with {type:"json"};
-import {align, describePassage, describeFamilyToken, familyTokens, formKey, grammarDescription, greekChapter, morphology, words} from "../../app/src/greek.js";
+import {align, annotationDisplay, describePassage, describeFamilyToken, familyTokens, formKey, grammarDescription, greekChapter, morphology, words} from "../../app/src/greek.js";
 import {catalog} from "../../app/src/i18n/index.js";
 
 const db=new DatabaseSync(fileURLToPath(new URL("../../build/content.sqlite3",import.meta.url)),{readOnly:true});
@@ -155,4 +155,18 @@ test("real Family 35 John 1:1 has all five layers on matching forms and an indep
   for(const field of ["polish","english","pronunciation"]) assert.ok(verse[4][field].length,field);
   assert.ok(verse[4].morphology.values.length);
   assert.deepEqual(verse.map(token=>token.greek),words(read("chapter",["F35-GRC","John",1])[0].text));
+});
+
+test("Family 35 displays bounded alternatives without changing the existing TR display",()=>{
+  const variants=["in","among","within","throughout","with"];
+  assert.equal(annotationDisplay(variants,"english",true),"in…");
+  assert.equal(annotationDisplay(variants,"english"),variants.join(" / "));
+  assert.equal(annotationDisplay(variants,"morphology"),"in…");
+  assert.equal(annotationDisplay(["N-NSM"],"code",true),"N-NSM");
+  assert.equal(annotationDisplay([],"polish",true),"—");
+  const long="a".repeat(80);
+  assert.equal(annotationDisplay([long],"english",true),"a".repeat(27)+"…");
+  assert.equal(annotationDisplay(["a".repeat(28),"b"],"english",true),"a".repeat(27)+"…");
+  assert.equal(annotationDisplay(["a".repeat(28)],"english",true),"a".repeat(28));
+  assert.deepEqual(variants,["in","among","within","throughout","with"]);
 });

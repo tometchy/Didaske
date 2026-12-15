@@ -142,6 +142,20 @@ export function familyTokens(text,runs) {
     ? tagged : selected.map(greek=>({greek,strong:null}));
 }
 
+// The Family 35 lookup is edition-independent and may return dozens of
+// attested alternatives for a single surface form. Do not let those lists
+// dominate the interlinear layout; the caller retains the full tooltip.
+export function annotationDisplay(values,key,family35=false) {
+  const full=values.join(" / ") || "—";
+  if (!family35) return key==="morphology" && values.length>1 ? values[0]+"…" : full;
+  if (!values.length) return "—";
+  const first=Array.from(values[0]);
+  const limit=28;
+  if (first.length>limit || (values.length>1 && first.length>=limit))
+    return first.slice(0,limit-1).join("")+"…";
+  return values[0]+(values.length>1 ? "…" : "");
+}
+
 export function describeFamilyToken(token,forms,identities) {
   const key=formKey(token.greek);
   const codes=[...new Set(identities.filter(row=>row.strong===token.strong).map(row=>row.grammar))].sort(ordinal);

@@ -25,6 +25,12 @@ for (const locale of ['pl', 'en']) {
     const original = await passage.textContent();
     await showLayers(page);
     await expect(familyGreek.locator('.unit')).toHaveCount(17);
+    await expect(familyGreek.locator('.gloss')).toHaveCount(17*layers.length);
+    const firstEnglish = familyGreek.locator('.unit').first().locator('.gloss.english');
+    await expect(firstEnglish).toHaveAttribute('title', /in \/ among/i);
+    await expect(firstEnglish).toHaveAttribute('data-value', /…$/);
+    expect(await familyGreek.locator('.gloss').evaluateAll(elements =>
+      elements.every(element => Array.from(element.dataset.value).length <= 28))).toBe(true);
     const logos = familyGreek.locator('.unit').nth(4);
     await expect(logos.locator('.gloss')).toHaveCount(layers.length);
     for (const layer of layers) {
@@ -41,7 +47,8 @@ for (const locale of ['pl', 'en']) {
     await expect(credit).toContainText('CC BY-NC-ND 4.0');
     await expect(credit).toContainText('CC BY-SA 4.0');
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(page).toHaveScreenshot(locale + '-greek-comparison.png', { fullPage: true });
+    // Continue the independent link assertions even if the image needs review.
+    await expect.soft(page).toHaveScreenshot(locale + '-greek-comparison.png', { fullPage: true });
     const trigger = passage.locator('a.token').nth(1);
     const target = await trigger.getAttribute('href');
     await trigger.press('Enter');
