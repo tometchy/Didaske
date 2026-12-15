@@ -15,7 +15,7 @@ The [three-tab test](../../tests/visual/database.spec.cjs) now waits for matchin
 
 Much of the search and edition-selection behavior still lives directly in Playwright scenarios. When changing one of those rules, start with a small example in reader vocabulary and reuse it across relevant channels. Keep geometric and pixel assertions in the viewport suite. The current suite establishes which behavior runs today. Whether the team agreed on an example before implementing a feature requires evidence from that feature's development.
 
-The remaining sections record the original migration design and its proposed tests. Use the [checkout commands](../../README.md#verify-a-checkout) for the standalone repository.
+The [CI verification audit](ci-audit.md) records the current executable coverage, actual hosted results and separate acceptance gates. GitHub Actions is authoritative for technical PR readiness, including the normal screenshot comparison; [checkout commands](../../README.md#verify-a-checkout) are optional local equivalents. Follow AGENTS.md for Draft/Ready status. The remaining sections record the original migration design and proposed tests, not a claim that unimplemented future coverage has passed.
 
 ## Legacy baseline at migration planning time
 

@@ -4,7 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {fileURLToPath} from "node:url";
 import queries from "../../app/src/queries.json" with {type:"json"};
 import literatureQueries from "../../app/src/literature-queries.json" with {type:"json"};
-import {align, describePassage, formKey, grammarDescription, greekChapter, morphology, words} from "../../app/src/greek.js";
+import {align, annotationDisplay, describePassage, describeFamilyToken, familyTokens, formKey, grammarDescription, greekChapter, morphology, words} from "../../app/src/greek.js";
 import {catalog} from "../../app/src/i18n/index.js";
 
 const db=new DatabaseSync(fileURLToPath(new URL("../../build/content.sqlite3",import.meta.url)),{readOnly:true});
@@ -145,4 +145,64 @@ test("each family links distinct lemmas to real examples with the same Strong id
   }
   assert.equal(db.prepare("SELECT count(*) AS n FROM greek_family_members").get().n,
     families.reduce((n,row)=>n+read("familyMembers",[row.family]).length,0));
+});
+
+test("Family 35 preserves its own Strong identifiers and refuses shifted or homographic glosses",()=>{
+  const text="λόγος θεός";
+  const tagged=familyTokens(text,[{text:"λόγος",locator:"usfx:strong:G3056"},{text:" ",locator:"usfx"},{text:"θεός",locator:"usfx:strong:G2316"}]);
+  assert.deepEqual(tagged,[{greek:"λόγος",strong:3056},{greek:"θεός",strong:2316}]);
+  assert.deepEqual(familyTokens(text,[{text:"θεός",locator:"usfx:strong:G2316"}]),
+    [{greek:"λόγος",strong:null},{greek:"θεός",strong:null}]);
+  const form_key=formKey("λόγος");
+  const forms=[{polish:"słowo",english:"word",code:"N-NSM",pronunciation:"logos"}];
+  const id={form_key,strong:3056,grammar:"N-NSM"};
+  const good=describeFamilyToken(tagged[0],forms,[id]);
+  assert.equal(good.source.strong,3056);
+  assert.deepEqual(good.code,["N-NSM"]);
+  assert.deepEqual(good.polish,["słowo"]);
+  assert.deepEqual(good.english,["word"]);
+  assert.deepEqual(good.morphology.values,["słowo"]);
+  assert.deepEqual(good.pronunciation,["logos"]);
+  const ambiguous=describeFamilyToken(tagged[0],forms,[id,{...id,grammar:"N-VSM"}]);
+  assert.deepEqual(ambiguous.code,["N-NSM","N-VSM"]);
+  assert.equal(ambiguous.source.grammar,null);
+  assert.equal(ambiguous.morphology.state,"unavailable");
+  const wrong=describeFamilyToken(tagged[0],forms,[{...id,strong:9999}]);
+  assert.deepEqual(wrong.code,[]);
+  assert.deepEqual(wrong.polish,[]);
+  assert.deepEqual(wrong.english,[]);
+  assert.equal(wrong.source.strong,3056);
+  assert.deepEqual(wrong.pronunciation,["logos"]);
+  const homograph=describeFamilyToken(tagged[0],forms,[id,{...id,strong:9999}]);
+  assert.deepEqual(homograph.polish,[]);
+  assert.equal(homograph.morphology.state,"unavailable");
+});
+
+test("real Family 35 John 1:1 has all five layers on matching forms and an independent chapter cache",async()=>{
+  const family=await greekChapter(read,"John",1,"F35-GRC");
+  const tr=await greekChapter(read,"John",1);
+  assert.notEqual(family,tr);
+  const verse=family.get(1);
+  assert.equal(verse.length,17);
+  assert.equal(verse[2].source.strong,1510);
+  assert.equal(verse[4].greek,"Λόγος");
+  assert.equal(verse[4].source.strong,3056);
+  assert.ok(verse[4].code.includes("N-NSM"));
+  for(const field of ["polish","english","pronunciation"]) assert.ok(verse[4][field].length,field);
+  assert.ok(verse[4].morphology.values.length);
+  assert.deepEqual(verse.map(token=>token.greek),words(read("chapter",["F35-GRC","John",1])[0].text));
+});
+
+test("Family 35 displays bounded alternatives without changing the existing TR display",()=>{
+  const variants=["in","among","within","throughout","with"];
+  assert.equal(annotationDisplay(variants,"english",true),"in…");
+  assert.equal(annotationDisplay(variants,"english"),variants.join(" / "));
+  assert.equal(annotationDisplay(variants,"morphology"),"in…");
+  assert.equal(annotationDisplay(["N-NSM"],"code",true),"N-NSM");
+  assert.equal(annotationDisplay([],"polish",true),"—");
+  const long="a".repeat(80);
+  assert.equal(annotationDisplay([long],"english",true),"a".repeat(27)+"…");
+  assert.equal(annotationDisplay(["a".repeat(28),"b"],"english",true),"a".repeat(27)+"…");
+  assert.equal(annotationDisplay(["a".repeat(28)],"english",true),"a".repeat(28));
+  assert.deepEqual(variants,["in","among","within","throughout","with"]);
 });

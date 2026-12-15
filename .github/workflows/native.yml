@@ -1,6 +1,6 @@
 name: Verify installed reader
 on:
-  pull_request:
+  workflow_call:
   push:
     branches: [master]
   workflow_dispatch:
@@ -107,6 +107,18 @@ jobs:
           }
       - name: Check native account and note privacy contracts
         run: cargo test --locked --manifest-path app/src-tauri/Cargo.toml --lib
+      - name: Install and test the development Windows installer
+        if: matrix.platform == 'windows-x86_64'
+        shell: pwsh
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP Didaske
+          $installer = Start-Process build/desktop-check/Didaske-windows-x86_64-development-setup.exe -ArgumentList "/S /D=$destination" -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw 'Development NSIS installation failed.' }
+          $app = Start-Process "$destination/didaske.exe" -ArgumentList '--self-test' -Wait -PassThru
+          if ($app.ExitCode -ne 0) { throw 'Installed reader self-test failed.' }
+      - name: Test the Linux updater code
+        if: runner.os == 'Linux'
+        run: cargo test --locked --manifest-path app/src-tauri/Cargo.toml --features standalone-updates --lib
       - name: Test the Windows updater code
         if: matrix.platform == 'windows-x86_64'
         shell: bash
@@ -115,6 +127,13 @@ jobs:
           controls="type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
           export CARGO_ENCODED_RUSTFLAGS="-Clink-arg=/MANIFEST:EMBED"$'\x1f'"-Clink-arg=/MANIFESTDEPENDENCY:$controls"
           cargo test --locked --manifest-path app/src-tauri/Cargo.toml --features standalone-updates --lib
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux' && success()
+        with:
+          name: native-ui-${{ matrix.platform }}
+          path: tests/visual/reports/native/
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: didaske-${{ matrix.platform }}-${{ github.sha }}

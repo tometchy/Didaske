@@ -1,11 +1,12 @@
 import { isLiteratureRoute, literatureNavigation, literatureView } from "./literature.js";
 import { dictionaryFamilies, familyView, wordParts } from "./word-families.js";
 import { searchView } from "./search.js";
+import { wordBody } from "../word-study.js";
 import { downloadsView } from "../downloads.js";
 import { greekChapter, grammarDescription, knownForms, formKey, words } from "../greek.js";
 import { catalog, bookName } from "../i18n/index.js";
 import { basePath, localized } from "../routes.js";
-import { editionSwitcher, esc, grid, link, section } from "./html.js";
+import { editionSwitcher, esc, grid, link, section, searchMetadata } from "./html.js";
 
 function chapterLinks(t, chapters, anchor) {
   return grid(chapters.map(chapter => anchor(chapter, {label:t.chapter + " " + chapter})), "numbers");
@@ -21,8 +22,15 @@ function groupByVerse(rows) {
 }
 function sourceCredit(source, t) {
   const notices = {TNP:t.tnpCredit, UBG:t.ubgCredit};
-  const credits = [source].flat().map(id => notices[id]).filter(Boolean);
-  return credits.length ? `<aside class="credit">${credits.map(esc).join("<br>")}</aside>` : "";
+  const family = {
+    "F35-GRC": ["Copyright © 2020 Wilbur N. Pickering; Dwayne Green, Robert A. Boyd", "grcf35", "CC BY-NC-ND 4.0", "by-nc-nd"],
+    "F35-ENG": ["Copyright © 2016 Wilbur N. Pickering, second edition", "engf35", "CC BY-SA 4.0", "by-sa"]
+  };
+  const credits = [source].flat().map(id => {
+    const f = family[id];
+    return f ? `${esc(f[0])} · <a href="https://ebible.org/${f[1]}/">eBible.org</a> · <a href="https://creativecommons.org/licenses/${f[3]}/4.0/">${f[2]}</a>` : notices[id] ? esc(notices[id]) : "";
+  }).filter(Boolean);
+  return credits.length ? `<aside class="credit">${credits.join("<br>")}</aside>` : "";
 }
 function verseText(text, runs, route, t) {
   if (!runs?.length) return esc(text);
@@ -35,7 +43,10 @@ function verseText(text, runs, route, t) {
     const styles = JSON.parse(run.styles);
     let value = esc(run.text);
     if (styles.includes("added_text")) value = `<i>${value}</i>`;
-    if (styles.includes("jesus_quote")) value = `<strong>${value}</strong>`;
+    if (styles.includes("jesus_quote") || styles.includes("bold")) value = `<strong>${value}</strong>`;
+    if (styles.includes("italic")) value = `<i>${value}</i>`;
+    if (styles.includes("superscript")) value = `<sup>${value}</sup>`;
+    if (styles.includes("small_caps")) value = `<span style="font-variant:small-caps">${value}</span>`;
     return value;
   }).join("");
 }
@@ -78,7 +89,7 @@ function layerSelector(t,layers) {
   return `<details class="layer-selector"><summary>${t.layers}</summary><fieldset><legend>${t.alignedTitle}</legend>${Object.entries(annotationKeys).map(([key,label])=>`<label><input type="checkbox" data-layer="${key}" ${layers[key] ? "checked" : ""}> ${t[label]}</label>`).join("")}</fieldset></details>`;
 }
 function alignment(source,book,chapter,verse) {
-  return source === "TR" ? ` class="aligned" data-book="${esc(book)}" data-chapter="${chapter}" data-verse="${verse}"` : "";
+  return ["TR","F35-GRC"].includes(source) ? ` class="aligned" data-book="${esc(book)}" data-chapter="${chapter}" data-verse="${verse}"${source==="F35-GRC" ? ' data-greek-source="F35-GRC"' : ""}` : "";
 }
 function definitionList(items) {
   return '<dl>' + items.filter(([,v]) => v != null && v !== "").map(([label,value,lang]) => `<div><dt>${esc(label)}</dt><dd${lang ? ` lang="${lang}"` : ""}>${esc(value)}</dd></div>`).join("") + '</dl>';
@@ -107,15 +118,14 @@ export async function view(route, read, layers = {}, continuous = false) {
     const selected = source ?? (sources.find(row => row.source_id === preferred) ?? sources[0])?.source_id;
     if (!selected || !sources.some(row => row.source_id === selected)) return missing();
     const books = await read("books", [selected]);
-    const search = localized({kind:"search", locale, scope:"bible", source:selected}, locale);
     const contents = [t.oldTestament, t.newTestament].map((heading, testament) => {
       const links = books.filter(row => row.new_testament === testament)
         .map(row => a("book", bookName(locale, row), {book:row.abbr, source:selected}));
       return links.length ? `<section class="testament"><h2>${esc(heading)}</h2>${grid(links, "books")}</section>` : "";
     });
     return model(t.catalog, editionSwitcher(t.translation, selected, sources.filter(row => row.source_id !== selected)
-      .map(row => a("translation", row.source_id + " · " + row.name, {source:row.source_id}))) +
-      contents.join("") + `<p><a href="${esc(search)}">${t.search} · ${esc(selected)}</a></p>` + sourceCredit(selected, t));
+      .map(row => a("translation", row.source_id + " · " + row.name, {source:row.source_id})), undefined, {translation:selected, lang:sources.find(row => row.source_id === selected).language}) +
+      contents.join("") + sourceCredit(selected, t));
   }
   if (route.book) {
     const [b] = await read("lookupBook",[route.book]);
@@ -134,7 +144,7 @@ export async function view(route, read, layers = {}, continuous = false) {
       const picker = editionSwitcher(t.translation, source, editions.filter(row => row.source_id !== source).map(row => {
         const target = row.chapters.includes(chapter) ? "chapter" : row.chapters.length ? "book" : "translation";
         return a(target, row.source_id, {source:row.source_id});
-      }));
+      }), undefined, {translation:source, lang:editions.find(row => row.source_id === source).language}, {book:name});
       if (kind === "book") return model(name, picker + section(t.chapters,
         chapterLinks(t, chapters, (chapter, options) => a("chapter", chapter, {chapter}, options))) + sourceCredit(source,t));
       if (!chapters.includes(chapter)) return missing();
@@ -144,11 +154,11 @@ export async function view(route, read, layers = {}, continuous = false) {
       for (const number of continuous ? chapters : [chapter]) {
         const part = {...route, chapter:number};
         const [rows,runs,words] = await Promise.all([read("chapter",[source,id,number]),
-          source==="TNP" ? read("chapterRuns",[source,id,number]) : [],
+          (source==="TNP" || source.startsWith("F35-")) ? read("chapterRuns",[source,id,number]) : [],
           source==="TR" ? read("words",[id,number]) : []]);
         if (number === chapter) description = rows[0]?.text;
         const grouped = groupByVerse(runs), tokens = groupByVerse(words);
-        const heading = continuous ? `<h2>${esc(t.chapter)} ${number}</h2>` : "";
+        const heading = `<h2>${esc(t.chapter)} ${number}</h2>`;
         // Keep the address of the requested chapter's #v fragment stable.
         const prefix = number === chapter ? "" : `c${number}-`;
         const body = rows.map(v=>{
@@ -159,9 +169,9 @@ export async function view(route, read, layers = {}, continuous = false) {
         }).join("");
         passages.push(`<div class="passage" data-chapter="${number}">${heading}${body}</div>`);
       }
-      const navigation = continuous ? "" : pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t);
-      return model(continuous ? name : ref, picker+(source==="TR" ? layerSelector(t,layers) : "")+
-        passages.join("")+navigation+sourceCredit(source,t), description);
+      const navigation = continuous || chapters.length < 2 ? "" : pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t);
+      return model(continuous ? name : ref, picker+(["TR","F35-GRC"].includes(source) ? layerSelector(t,layers) : "")+
+        navigation+passages.join("")+navigation+sourceCredit(source,t), description);
     }
     if (kind === "verse") {
       const [rows,runs,tags,neighbors] = await Promise.all([read("comparison",[id,chapter,verse]),read("verseRuns",[id,chapter,verse]),read("verseTags",[id,chapter,verse]),read("neighbors",[id,chapter,verse,id,chapter,verse])]);
@@ -169,16 +179,18 @@ export async function view(route, read, layers = {}, continuous = false) {
       const tr=rows.some(s=>s.source_id==="TR") ? await read("greekVerseWords",[id,chapter,verse]) : [];
       const items = rows.map(s=>{
         const title = a("chapter",s.source_id,{source:s.source_id},{fragment:"v"+verse});
-        const text = s.source_id==="TR" ? trText(s.text,tr,route) : verseText(s.text,s.source_id==="TNP" ? runs : [],route,t);
+        const text = s.source_id==="TR" ? trText(s.text,tr,route) : verseText(s.text,runs.filter(run=>(run.source_id ?? "TNP")===s.source_id),{...route,source:s.source_id},t);
         return `<section class="comparison"><h2>${title} <small>${esc(s.name)}</small></h2><p lang="${esc(s.language)}"${alignment(s.source_id,id,chapter,verse)}>${text}</p></section>`;
       }).join("");
       const credits = sourceCredit(rows.map(row=>row.source_id),t);
-      return model(ref,`<p class="edition-line">${t.compare}</p>`+items+(tr.length ? layerSelector(t,layers) : "")+(tags.length ? section(t.tags,grid(tags.map(tag=>a("tag",tag.title,{slug:tag.slug},{detail:true})))) : "")+back(rows[0].source_id)+'<div class="pager">'+neighbors.map(n=>a("verse",t[n.direction],n)).join("")+'</div>'+credits, rows[0].text);
+      return model(ref,`<p class="edition-line"${searchMetadata({book:route.book},{book:name})}>${t.compare}</p>`+items+((tr.length || rows.some(s=>s.source_id==="F35-GRC")) ? layerSelector(t,layers) : "")+(tags.length ? section(t.tags,grid(tags.map(tag=>a("tag",tag.title,{slug:tag.slug},{detail:true})))) : "")+back(rows[0].source_id)+'<div class="pager">'+neighbors.map(n=>a("verse",t[n.direction],n)).join("")+'</div>'+credits, rows[0].text);
     }
     if (kind === "note") {
-      const [note] = await read("note",[id,chapter,verse,route.ordinal]);
+      const edition = source ?? "TNP";
+      const [note] = edition === "TNP" ? await read("note",[id,chapter,verse,route.ordinal])
+        : await read("editionNote",[edition,id,chapter,verse,route.ordinal]);
       if (!note) return missing();
-      return model(`${ref} · ${t.note} ${route.ordinal}`,`<p class="edition-line">TNP · ${esc(note.label)}</p><blockquote lang="pl">${esc(note.body)}</blockquote>`+back()+sourceCredit("TNP",t));
+      return model(`${ref} · ${t.note} ${route.ordinal}`,`<p class="edition-line"${searchMetadata({book:route.book},{book:name})}>${esc(edition)} · ${esc(note.label)}</p><blockquote lang="${edition === "TNP" ? "pl" : "en"}">${esc(note.body)}</blockquote>`+back(edition)+sourceCredit(edition,t));
     }
     if (kind === "word") {
       const [word] = await read("word",[id,chapter,verse,route.ordinal]);
@@ -197,10 +209,10 @@ export async function view(route, read, layers = {}, continuous = false) {
         [analyzed?.translationKind==="dictionary" ? t.greekDictionaryMeaning : t.glossEn,analyzed?.english.join(" / "),"en"],
         [t.pronunciation,analyzed?.pronunciation.join(" / ")],[t.definition,word.definition,"en"]];
       const [rows,parts]=await Promise.all([read("senses",[word.form_key]),read("wordParts",[word.strong])]);
-      return model(word.greek,`<p class="word-context">TR · ${esc(ref)} <span lang="grc">${context}</span></p>` +
-        wordParts(parts,locale,t.families) +
-        "<dl>"+lines.filter(([,value])=>value).map(([label,value,lang])=>`<dt>${esc(label)}<dd${lang ? ` lang=${lang}` : ""}>${esc(value)}`).join("")+"</dl>" +
-        (rows.length ? a("entry",t.dictionary,{key:word.form_key},{detail:true}) : "")+back("TR"));
+      const wordStudy={reference:`TR · ${esc(ref)}`,context,lines,parts:wordParts(parts,locale,t.families),
+        dictionary:rows.length ? a("entry",t.dictionary,{key:word.form_key},{detail:true}) : "",
+        back:back("TR"),englishDictionary:analyzed?.translationKind==="dictionary"};
+      return {...model(word.greek,wordBody(wordStudy)),wordStudy};
     }
   }
   if (kind === "family") {
@@ -229,7 +241,7 @@ export async function view(route, read, layers = {}, continuous = false) {
     const [work] = await read("literatureLegacyWork", [route.work]);
     const navigation = work && await literatureNavigation(read, {
       locale, author:work.author_id, work:work.work_id, legacyWork:work.legacy_work_id,
-      legacy:true, division:chapter?.toString()
+      legacy:true, division:chapter?.toString(), searchLabels:{author:t.author,work:w}
     });
     const picker = navigation?.picker ?? "";
     const links = section(t.chapters, chapterLinks(t, chapters, (chapter, options) => a("passage", chapter, {chapter}, options)));
@@ -247,15 +259,16 @@ export async function view(route, read, layers = {}, continuous = false) {
     const [refs,ranges,texts,runs, tokens,fathers]=await Promise.all([
       read("tagReferences",[route.slug]),read("tagRanges",[route.slug]),read("greekTagTexts",[route.slug]),
       read("greekTagRuns",[route.slug]),read("greekTagWords",[route.slug]),read("greekTagFathers",[route.slug])]);
-    const notes=byReference(runs), strong=byReference(tokens);
+    const strong=byReference(tokens);
     let editions="";
     for (const {source_id:source} of await read("translations")) {
       const selected=texts.filter(row=>row.source_id===source);
+      const notes=byReference(runs.filter(row=>(row.source_id ?? "TNP")===source));
       if (!selected.length || selected.length!==refs.length) continue;
       const body=selected.map(row=>{
-        const r={...route,book:row.abbr,chapter:row.chapter,verse:row.verse}, ref=[row.book_id,row.chapter,row.verse].join("/");
+        const r={...route,source,book:row.abbr,chapter:row.chapter,verse:row.verse}, ref=[row.book_id,row.chapter,row.verse].join("/");
         const text=source==="TR" ? trText(row.text,strong.get(ref),r)
-          : verseText(row.text,source==="TNP" ? notes.get(ref) : [],r,t);
+          : verseText(row.text,notes.get(ref),r,t);
         return `<p>${link({...r,kind:"verse"},row.abbr+" "+row.chapter+","+row.verse,{detail:true})} <span lang="${esc(row.language)}"${alignment(source,row.book_id,row.chapter,row.verse)}>${text}</span></p>`;
       }).join("");
       editions+=`<details name="tag-edition"${editions ? "" : " open"}><summary>${esc(source)}</summary>${body}${sourceCredit(source,t)}</details>`;
@@ -263,7 +276,7 @@ export async function view(route, read, layers = {}, continuous = false) {
     const known=await knownForms(read,fathers.map(f=>f.text));
     const fatherRows=fathers.map(f=>`<p>${a("passage",(t.works[f.work_id] ?? f.work_id)+" "+f.chapter+","+f.ordinal,{work:f.work_id,chapter:f.chapter},{fragment:"v"+f.ordinal})} ${fatherPassage(f,route,known)}</p>`).join("");
     return model(tag.title,`<p>${esc(tag.description)}</p><p>${ranges.map(r=>esc(r.fragment)).join(" · ")}</p>`+
-      ((tokens.length || fathers.length) ? layerSelector(t,layers) : "")+section(t.references,editions+fatherRows));
+      ((tokens.length || fathers.length || texts.some(row=>row.source_id==="F35-GRC")) ? layerSelector(t,layers) : "")+section(t.references,editions+fatherRows));
   }
   if (kind === "application") return model(t.application,downloadsView(locale));
   if (kind === "help") return model(t.help,`<p>${t.helpBody}</p><p>${t.helpDock}</p><p>${t.families.help}</p><p>${t.helpPanels}</p><p>${t.searchHelp}</p>`);

@@ -1,6 +1,6 @@
 name: Verify reader and corpus
 on:
-  pull_request:
+  workflow_call:
   push:
     branches: [master]
   workflow_dispatch:
@@ -26,7 +26,21 @@ jobs:
       - run: python3 tests/data/check-content-integrity.py
       - run: node --test tests/data/integrity.test.mjs
       - run: npm --prefix app test
+      - name: Validate localized store metadata
+        run: |
+          node app/store-listings/check.mjs
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends appstream
+          appstreamcli validate --no-net app/store-listings/flathub/*.xml
+      - name: Verify the optional corpus-package experiment
+        run: python3 scripts/measure-corpus-packages.py
+      - name: Record both independently rebuilt databases
+        run: sha256sum build/content.sqlite3 build/literature.sqlite3 > "$RUNNER_TEMP/snapshot.sha256"
       - run: env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh
+      - name: Require complete visual execution and reproducible snapshots
+        run: |
+          sha256sum --check "$RUNNER_TEMP/snapshot.sha256"
+          python3 scripts/check-playwright-results.py screenshots/results/playwright-summary.json
       - uses: actions/upload-artifact@v4
         if: success()
         with:
@@ -35,10 +49,41 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
-          name: reader-test-report
+          name: reader-test-diagnostics
           path: |
             screenshots/results/
             screenshots/report/
+          retention-days: 7
+      # Keep the publisher's bounded artifact independent of large traces.
+      - name: Collect exact failed comparator PNGs
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, shutil
+          target = Path("visual-evidence-upload")
+          target.mkdir(exist_ok=True)
+          root = Path("screenshots")
+          pattern = re.compile(r"results/playwright/[^/]+-(desktop|phone)(?:-retry\d+)?/[A-Za-z0-9._-]+-(actual|expected|diff)\.png")
+          for source in root.glob("results/playwright/**/*.png"):
+              relative = source.relative_to(root)
+              if pattern.fullmatch(relative.as_posix()):
+                  dest = target / relative
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(source, dest)
+          summary = root / "results/playwright-summary.json"
+          if summary.is_file():
+              dest = target / "results/playwright-summary.json"
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(summary, dest)
+          (target / "README.txt").write_text("Original Playwright comparator PNGs; full diagnostics are separate.\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reader-test-report
+          path: visual-evidence-upload/
+          if-no-files-found: error
           retention-days: 7

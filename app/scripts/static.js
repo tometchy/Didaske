@@ -3,6 +3,9 @@ import { createReadStream,createWriteStream } from "node:fs";
 import { createGzip,gzipSync } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 import { SiteTar } from "./tar.js";
+import { HtmlCompactor } from "./compact-html.js";
+import { packWordStudy } from "../src/word-study.js";
+import { verifyWordStudy } from "./verify-word-study.js";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -106,13 +109,13 @@ function* inventory() {
     for (const {key} of db.prepare("SELECT DISTINCT form_key AS key FROM form_senses").iterate()) yield {kind:"entry",key};
   }
 }
-const notesForVerse = db.prepare("SELECT note_ordinal AS ordinal FROM verse_footnotes WHERE source_id='TNP' AND book_id=? AND chapter=? AND verse=? ORDER BY note_ordinal");
+const notesForVerse = db.prepare("SELECT source_id AS source,note_ordinal AS ordinal FROM verse_footnotes WHERE book_id=? AND chapter=? AND verse=? ORDER BY source_id,note_ordinal");
 
 function* studyRoutes(route) {
   if (route.kind === "verse") {
     const [{book_id}] = read("lookupBook", [route.book]);
     const reference = [book_id, route.chapter, route.verse];
-    for (const {ordinal} of notesForVerse.all(...reference)) yield {...route, kind:"note", ordinal};
+    for (const {source,ordinal} of notesForVerse.all(...reference)) yield {...route, kind:"note", source, ordinal};
     for (const {position} of read("greekVerseWords", reference)) yield {...route, kind:"word", ordinal:position};
   } else if (route.kind === "literaryDivision") {
     const passages = read("literaturePassages", [route.author, route.work, route.edition, route.division]);
@@ -126,13 +129,23 @@ function* studyRoutes(route) {
 }
 
 async function studySections(route) {
-  const sections = [];
+  const sections = [], notes=[], words=[];
   for (const detail of studyRoutes(route)) {
     const model = await view(detail, read);
     if (model.missing) throw new Error("Missing detail: " + pathFor(detail));
-    sections.push(`<section id="${esc(studyId(detail))}" data-study>${detailNavigation(detail)}<h1>${esc(model.title)}</h1><div data-body>${model.body}</div></section>`);
+    const section=`<section id="${esc(studyId(detail))}" data-study>${detailNavigation(detail)}<h1>${esc(model.title)}</h1><div data-body>${model.body}</div></section>`;
+    sections.push(section);
+    if(detail.kind==="word") words.push({route:detail,model});
+    else notes.push(section);
   }
-  return sections.length ? `<main class="page" id="study-sections">${sections.join("")}</main>` : "";
+  const wrap=parts=>parts ? `<main class="page" id="study-sections">${parts}</main>` : "";
+  const original=wrap(sections.join(""));
+  const packed=packWordStudy(words,route.locale);
+  if (!packed) return {original,selected:original,words:0};
+  verifyWordStudy(packed,words);
+  const candidate=wrap(notes.join("")+packed);
+  return Buffer.byteLength(candidate)<Buffer.byteLength(original)
+    ? {original,selected:candidate,words:words.length} : {original,selected:original,words:0};
 }
 
 const archivePath=join(build,"pages.tar");
@@ -162,6 +175,9 @@ function flushMap() {
   urls=[];
 }
 const groups={};
+const compactor=new HtmlCompactor();
+const studyPacking={documents:0,words:0,savedBytes:0,tarPayloadSavedBytes:0};
+const rounded=n=>Math.ceil(n/512)*512;
 for (const row of inventory()) {
   perRoute.clear();
   for (const locale of ["pl","en"]) {
@@ -169,7 +185,16 @@ for (const row of inventory()) {
     const model=await view(route,read);
     if (model.missing) throw new Error("Inventory references absent content: "+url);
     const study = await studySections(route);
-    const html=["entry","verse","family"].includes(route.kind) ? standaloneHtml(route,model,assets,study) : documentHtml(route,model,assets,study);
+    const render=["entry","verse","family"].includes(route.kind) ? standaloneHtml : documentHtml;
+    const original=render(route,model,assets,study.selected);
+    if(study.words) {
+      const before=Buffer.byteLength(render(route,model,assets,study.original));
+      const after=Buffer.byteLength(original);
+      studyPacking.documents++;studyPacking.words+=study.words;
+      studyPacking.savedBytes+=before-after;
+      studyPacking.tarPayloadSavedBytes+=rounded(before)-rounded(after);
+    }
+    const html=await compactor.compact(original,route.kind+"-"+locale);
     write(join(rel,"index.html"),html);
     groups[row.kind]=(groups[row.kind] ?? 0)+Buffer.byteLength(html);
     if (!["literatureFilter","search"].includes(route.kind)) {
@@ -202,6 +227,9 @@ report.siteBytes=bytes+core.gzipBytes+literature.gzipBytes+core.sourceManifest.l
 report.sizeBudgetBytes=800_000_000;
 report.withinSizeBudget=report.siteBytes<=report.sizeBudgetBytes;
 report.documentBytesByKind=groups;
+report.htmlOptimization=compactor.report;
+report.studyPacking=studyPacking;
+report.siteBytesBeforeHtmlOptimization=report.siteBytes+compactor.report.originalBytes-compactor.report.optimizedBytes+studyPacking.savedBytes;
 if (tar) {
   for (const file of readdirSync(dir,{recursive:true,withFileTypes:true})) {
     if (!file.isFile()) continue;
@@ -213,9 +241,27 @@ if (tar) {
   renameSync(archivePath+".partial",archivePath);
   report.memberSha256=archiveDigest.digest("hex");
   report.tarBytes=statSync(archivePath).size;
+  report.tarBytesBeforeHtmlOptimization=report.tarBytes+compactor.report.tarPayloadSavedBytes+studyPacking.tarPayloadSavedBytes;
 }
 report.elapsedSeconds=(Date.now()-started)/1000;
 writeFileSync(join(build,sample ? "sample-site-report.json" : "full-site-report.json"),JSON.stringify(report,null,2)+"\n");
 console.log(JSON.stringify(report));
+if (archive && process.env.GITHUB_STEP_SUMMARY) {
+  const h=report.htmlOptimization;
+  const summary=[
+    "## HTML optimization (same corpus and renderer)",
+    "| Metric | Before | After |",
+    "| --- | ---: | ---: |",
+    "| Served site bytes | "+report.siteBytesBeforeHtmlOptimization+" | "+report.siteBytes+" |",
+    "| TAR bytes | "+report.tarBytesBeforeHtmlOptimization+" | "+report.tarBytes+" |",
+    "| Rendered HTML bytes | "+h.originalBytes+" | "+h.optimizedBytes+" |",
+    "",
+    "Changed documents: "+h.changed+" / "+h.documents+". Rejected candidates: "+h.rejected+"; minifier errors: "+h.errors+" (originals retained). Optimization seconds: "+h.elapsedSeconds.toFixed(2)+".",
+    "Shared word-detail table: "+studyPacking.savedBytes+" bytes saved across "+studyPacking.words+" word fragments in "+studyPacking.documents+" documents.",
+    "Per-route gzip/Brotli samples and whitespace candidate comparison are in full-site-report.json.",
+    ""
+  ].join("\n");
+  writeFileSync(process.env.GITHUB_STEP_SUMMARY,summary+"\n",{flag:"a"});
+}
 db.close();
 literature.db.close();

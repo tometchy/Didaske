@@ -3,21 +3,22 @@ import "./styles/reader.css";
 import { isNative, readPublic as nativeRead } from "./tauri-db.js";
 import { readPublic as webRead } from "./browser-db.js";
 import { getPreference, setPreference } from "./outbox.js";
-import { mountNotes } from "./notes-ui.js";
 import { documentPath, studyId, editionPreferenceKey, localized, parseRoute, pathFor, publicOrigin } from "./routes.js";
-import { greekChapter, patristicReadings } from "./greek.js";
+import { annotationDisplay, greekChapter, patristicReadings } from "./greek.js";
 import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
+import { readWordStudy } from "./word-study.js";
 import { view } from "./views/reader.js";
 import { mountSearch } from "./search-ui.js";
 import { beginSearchActivity } from "./search-activity.js";
 import { beginContinuousActivity, observeChapterBounds, setAnnotationPlaceholders, clearAnnotations, renderAnnotations } from "./reader-loading.js";
-import { mountDesktopUpdater } from "./desktop-updater.js";
 import { mountDownloads } from "./downloads.js";
 import { createReadingPanes } from "./reading-panes.js";
 
 const app = document.getElementById("app");
 const native = isNative();
+// Private notes and native updates are never needed by the public web reader.
+const nativeFeatures = native ? Promise.all([import("./notes-ui.js"),import("./desktop-updater.js")]) : null;
 let state = history.state?.didaske ?? {};
 history.scrollRestoration = "manual";
 let page = null, generation = 0;
@@ -59,6 +60,10 @@ function staticModel(doc,route) {
   const id = studyId(route);
   const reader = id ? null : doc.querySelector("#reader");
   const main = id ? doc.getElementById(id) : reader?.querySelector("main") ?? doc.querySelector("#app > main");
+  if (route.kind==="word" && main?.tagName==="TR") {
+    const model={...readWordStudy(doc,main),group:"catalog",crumbs:[],description:doc.querySelector('meta[name="description"]')?.content};
+    return {...model,html:chrome(route,model)};
+  }
   const body = main?.querySelector("[data-body]");
   if (!body) return null;
   const group = {entry:"dictionary", family:"dictionary", literaryNote:"literature"}[route.kind] ?? "catalog";
@@ -126,10 +131,10 @@ function annotation(word, [key,label,lang], t) {
   const values = key === "morphology" ? word.morphology.values : word[key];
   const caption = key === "english" && word.translationKind === "dictionary" ? t.greekDictionaryMeaning : t[label];
   const full = values.join(" / ") || "—";
-  const visible = key === "morphology" && values.length > 1 ? values[0] + "…" : full;
+  const visible = annotationDisplay(values,key,word.family35);
   const gloss = document.createElement("small");
   gloss.lang = lang;
-  gloss.title = caption + " · " + full;
+  gloss.title = caption + " · " + full + (word.family35 ? " · F35" + (word.source?.strong ? " · G"+word.source.strong : "") + (key==="code" && values.length ? " · "+t.greekInferredCode : "") : "");
   gloss.className = "gloss " + key;
   // Generated content leaves the original passage as the only selectable text.
   gloss.dataset.value = visible;
@@ -163,15 +168,15 @@ async function applyLayers() {
       if (version!==layerVersion) return;
       if (!row.isConnected || renderedLayers.get(row) === key) continue;
       if (!layerData.has(row)) {
-        const {book,chapter,verse}=row.dataset;
+        const {book,chapter,verse,greekSource}=row.dataset;
         const pending=row.hasAttribute("data-father") ? patristicReadings(read,row.textContent)
-          : greekChapter(read,book,Number(chapter)).then(data=>data.get(Number(verse)) ?? []);
+          : greekChapter(read,book,Number(chapter),greekSource ?? "TR").then(data=>data.get(Number(verse)) ?? []);
         layerData.set(row,pending.catch(error=>{layerData.delete(row);throw error;}));
       }
       const readings=await layerData.get(row);
       if (version!==layerVersion) return;
       if (!row.isConnected) continue;
-      renderAnnotations(row,readings,columns,(word,column)=>annotation(word,column,t));
+      renderAnnotations(row,readings,columns,(word,column)=>annotation(word,column,t),locale);
       renderedLayers.set(row,key);
     }
   } catch(error) {
@@ -209,8 +214,12 @@ function metadata(route, data) {
   if (!native && route.kind === "application") void mountDownloads(app, route.locale);
   if (native) {
     const application = route.kind === "application" ? app.querySelector("#main-content") : null;
-    if (application) mountNotes(application, route.locale);
-    mountDesktopUpdater(route.locale, application);
+    const version=generation;
+    void nativeFeatures.then(([notes,updater])=>{
+      if (version!==generation || (application && !application.isConnected)) return;
+      if (application) notes.mountNotes(application,route.locale);
+      updater.mountDesktopUpdater(route.locale,application);
+    }).catch(errorBox);
   }
   document.title = data.title + " · Didaske";
   function set(selector, tag, attrs) {

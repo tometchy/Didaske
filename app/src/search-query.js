@@ -1,12 +1,14 @@
 export const maxSearchLength = 320;
-const qualifier = /^(translation|book|lang|in):([\p{L}\p{N}_.-]+)(?=\s|$)/iu;
+const qualifier = /^(translation|book|lang|in|author|work|edition):([\p{L}\p{N}_.-]+)(?=\s|$)/iu;
 const operators = new Set(["AND", "OR", "NOT"]);
 
-export function searchParts(query) {
+export function searchParts(query, completedOnly = false) {
   let text = query.trimStart();
   const filters = {};
   for (let match; (match = qualifier.exec(text));) {
-    filters[match[1].toLowerCase()] = match[2];
+    if (completedOnly && match[0].length === text.length) break;
+    const key = match[1].toLowerCase();
+    filters[key] = key === "in" || key === "lang" ? match[2].toLowerCase() : match[2];
     text = text.slice(match[0].length).trimStart();
   }
   return {filters, text};
@@ -48,4 +50,53 @@ export function searchExpression(text) {
   }
   if (depth || (expectsText && output.length)) throw new SyntaxError();
   return output.join(" ");
+}
+
+
+// Search URLs retain the existing qualifier syntax and legacy scoped links.
+export function mergeSearchFilters(defaults, explicit, inheritedLanguage = false) {
+  const filters = {...defaults};
+  // Replacing a parent invalidates its old children. A qualifier supplied
+  // in the same selection still wins, even for a reused edition identifier.
+  const changed = key => explicit[key] && explicit[key] !== defaults[key];
+  if (changed("author")) delete filters.work;
+  if (changed("author") || changed("work")) delete filters.edition;
+  if (inheritedLanguage && ["in","translation","author","work","edition"].some(changed)) {
+    delete filters.lang;
+  }
+  const bible = explicit.in === "bible" || explicit.translation || explicit.book;
+  const literature = explicit.in === "literature" || explicit.author || explicit.work || explicit.edition;
+  if (bible && !literature) {
+    for (const key of ["author","work","edition"]) delete filters[key];
+    if (filters.in === "literature") delete filters.in;
+  }
+  if (literature && !bible) {
+    for (const key of ["translation","book"]) delete filters[key];
+    if (filters.in === "bible") delete filters.in;
+  }
+  return {...filters, ...explicit};
+}
+export function routeSearchFilters(route) {
+  return mergeSearchFilters({
+    ...(route.scope && route.scope !== "all" ? {in:route.scope} : {}),
+    ...(route.source ? {translation:route.source} : {}),
+    ...Object.fromEntries(["author","work","edition"].filter(key => route[key]).map(key => [key,route[key]]))
+  }, searchParts(route.q ?? "").filters);
+}
+export function composeSearch(filters, text = "") {
+  return [...Object.entries(filters).map(([key,value]) => key + ":" + value), text].filter(Boolean).join(" ");
+}
+
+export function initialContextFilters(route, displayed = {}) {
+  if (route.kind === "search") return routeSearchFilters(route);
+  if (["home","catalog","translation","book","chapter","verse","note","word"].includes(route.kind)) {
+    const source = route.source ?? (route.kind === "word" ? "TR" : route.kind === "note" ? "TNP" : undefined);
+    return {in:"bible", ...(source ? {translation:source} : {}), ...(route.book ? {book:route.book} : {}), ...displayed};
+  }
+  if (["literature","literatureFilter","literaryAuthor","literaryWork","literaryEdition","literaryDivision","literaryNote","fathers","author","work","passage"].includes(route.kind)) {
+    return {in:"literature", ...(route.author ? {author:route.author} : route.kind === "author" ? {author:"ignatius"} : {}),
+      ...(route.kind.startsWith("literary") && route.work ? {work:route.work} : {}),
+      ...(route.edition ? {edition:route.edition} : {}), ...displayed};
+  }
+  return {};
 }

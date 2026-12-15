@@ -25,7 +25,8 @@ families = {
     "tag": ("Tag/{}/", "SELECT slug FROM tags"),
     "verse": ("Biblia/Werset/{}/{}/{}/", "SELECT DISTINCT b.abbr,v.chapter,v.verse FROM verses v JOIN books b USING(book_id)"),
     "chapter": ("Biblia/{}/{}/{}/", "SELECT DISTINCT source_id,b.abbr,v.chapter FROM verses v JOIN books b USING(book_id)"),
-    "note": ("Biblia/Werset/{}/{}/{}/#note-{}", "SELECT b.abbr,v.chapter,v.verse,v.note_ordinal FROM verse_footnotes v JOIN books b USING(book_id)"),
+    "note": ("Biblia/Werset/{}/{}/{}/#note-{}", "SELECT b.abbr,v.chapter,v.verse,v.note_ordinal FROM verse_footnotes v JOIN books b USING(book_id) WHERE v.source_id='TNP'"),
+    "editionNote": ("Biblia/Werset/{}/{}/{}/#note-{}-{}", "SELECT b.abbr,v.chapter,v.verse,v.source_id,v.note_ordinal FROM verse_footnotes v JOIN books b USING(book_id) WHERE v.source_id!='TNP'"),
     "word": ("Biblia/Werset/{}/{}/{}/#word-{}", "SELECT b.abbr,v.chapter,v.verse,v.position FROM strong_tokens v JOIN books b USING(book_id)"),
     "family": ("Dictionary/family/{}/", "SELECT family FROM greek_families"),
     "entry": ("Dictionary/{}/", "SELECT DISTINCT form_key FROM form_senses"),
@@ -53,7 +54,7 @@ def read_sitemap(compressed, seen, locales):
         locales[locale] += 1
 
 def study_ids(payload):
-    matches = re.findall(rb'<section id=(?:"([^"]+)"|([^ >]+)) data-study>', payload)
+    matches = re.findall(rb'<(?:section|tr) id=(?:"([^"]+)"|([^ >]+)) data-study>', payload)
     ids = {unescape((quoted or bare).decode()) for quoted, bare in matches}
     if len(ids) != len(matches):
         raise ValueError("Duplicate study fragment")

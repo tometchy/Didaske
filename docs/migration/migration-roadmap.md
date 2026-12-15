@@ -6,7 +6,7 @@ P0 blocks foundational correctness, P1 delivers parity, P2 completes distributio
 cutover. Dependencies are explicit. A row is complete only after its acceptance evidence
 is reviewed, not when code compiles. All future automated build/test/release work runs
 on hosted GitHub Actions; device users install ready artifacts and perform physical
-checks, never act as mandatory build runners.
+checks, never act as mandatory build runners. The [CI audit](ci-audit.md) and AGENTS.md define the current hosted PR gate; local repetitions are optional, and applicable manual and release evidence remains separate.
 
 Every row inherits these obligations: English repository code/docs; JavaScript tests;
 unit/contract checks for changed behavior; complete data check on every PR and default

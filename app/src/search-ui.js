@@ -1,6 +1,6 @@
 import { bookName, catalog } from "./i18n/index.js";
 import { pathFor } from "./routes.js";
-import { maxSearchLength, searchParts } from "./search-query.js";
+import { maxSearchLength, searchParts, initialContextFilters, mergeSearchFilters, composeSearch } from "./search-query.js";
 import { esc } from "./views/html.js";
 
 let headerObserver;
@@ -27,14 +27,139 @@ export function mountSearch(root, route, read) {
     headerObserver.observe(header);
   }
   for (const form of root.querySelectorAll("form.search")) {
-    if (!form.querySelector(".search-suggestions")) enhanceSearch(form, t, locale, read);
+    if (!form.querySelector(".search-suggestions")) enhanceSearch(form, t, locale, read, route, root.querySelector("#reader > main") ?? root);
   }
 }
 
-function enhanceSearch(form, t, locale, read) {
+function enhanceSearch(form, t, locale, read, route, contextRoot) {
   const input = form.elements.q;
   const row = input.parentElement;
   row.classList.add("search-input-row");
+  const metadata = contextRoot.querySelector("[data-search-context]");
+  const displayed = searchParts(metadata?.dataset.searchContext ?? "").filters;
+  let filters = initialContextFilters(route, displayed);
+  let inheritedLanguage = Boolean(displayed.lang && route.kind !== "search");
+  function applyFilters(selection) {
+    filters = mergeSearchFilters(filters, selection, inheritedLanguage);
+    if (selection.lang || !filters.lang) inheritedLanguage = false;
+  }
+  if (route.kind === "search") input.value = searchParts(route.q ?? "").text;
+  const chips = document.createElement("div");
+  chips.className = "search-filter-chips";
+  chips.setAttribute("role", "group");
+  chips.setAttribute("aria-label", t.searchScope);
+  row.prepend(chips);
+  const names = {in:t.searchScope, translation:t.translation, book:t.searchBook, lang:t.language,
+    author:t.searchAuthor, work:t.searchWork, edition:t.edition};
+  // Static pages already contain their reading context. Do not initialize the
+  // SQLite worker (and download an entire corpus) just to render a filter.
+  const labels = new Map();
+  try {
+    const rendered = JSON.parse((metadata ?? contextRoot.querySelector("[data-search-labels]"))?.dataset.searchLabels ?? "{}");
+    for (const [key,label] of Object.entries(rendered)) {
+      if (filters[key] && typeof label === "string" && label) labels.set(key + ":" + filters[key],label);
+    }
+  } catch { /* The stable qualifier identifier is always a safe fallback. */ }
+  if (route.kind === "literaryAuthor" && filters.author) {
+    const title = contextRoot.querySelector("h1")?.textContent;
+    if (title) labels.set("author:" + filters.author,title);
+  }
+  function labelFor(key,value) {
+    if (key === "in") return value === "bible" ? t.catalog : value === "literature" ? t.literature : value;
+    if (key === "lang") return t.languageNames[value] ?? value;
+    return labels.get(key + ":" + value) ?? value;
+  }
+  function renderChips() {
+    chips.replaceChildren();
+    for (const [key,value] of Object.entries(filters)) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "search-filter-chip";
+      chip.dataset.filter = key;
+      chip.dataset.value = value;
+      const label = labelFor(key,value);
+      chip.setAttribute("aria-label", t.searchRemoveFilter + " " + names[key] + ": " + label);
+      const caption = document.createElement("span");
+      caption.textContent = label;
+      chip.title = key + ":" + value;
+      const cross = document.createElement("span");
+      cross.setAttribute("aria-hidden", "true");
+      cross.textContent = "×";
+      chip.append(caption, cross);
+      chip.addEventListener("click", event => {
+        if (form.hasAttribute("data-search-pending")) return;
+        delete filters[key];
+        renderChips();
+        if (event.detail === 0) (chips.querySelector("button") ?? input).focus();
+      });
+      chips.append(chip);
+    }
+    chips.hidden = !Object.keys(filters).length;
+    input.maxLength = Math.max(0, maxSearchLength - (chips.hidden ? 0 : composeSearch(filters).length + 1));
+  }
+  renderChips();
+
+  // Existing keyboard qualifiers remain supported. Convert only complete
+  // prefixes (followed by whitespace), not half-typed qualifiers.
+  function acceptTyped(completedOnly) {
+    const typed = searchParts(input.value, completedOnly);
+    if (!Object.keys(typed.filters).length) return false;
+    applyFilters(typed.filters);
+    input.value = typed.text;
+    renderChips();
+    void resolveLabels();
+    return true;
+  }
+  input.addEventListener("input", event => {
+    if (event.isComposing) return;
+    acceptTyped(true);
+    show();
+  });
+  input.addEventListener("compositionend", () => { acceptTyped(true); show(); });
+  row.addEventListener("click", event => {
+    if (event.target === row || event.target === chips) input.focus();
+  });
+  // This also covers programmatic form submission, native and SPA routing.
+  form.addEventListener("formdata", event => {
+    const typed = searchParts(input.value);
+    event.formData.set("q", composeSearch(mergeSearchFilters(filters, typed.filters, inheritedLanguage), typed.text));
+  });
+  async function resolveLabels() {
+    const context = {...filters};
+    const set = (key,value,label) => { if (label) labels.set(key + ":" + value,label); };
+    try {
+      if (context.book && !labels.has("book:" + context.book)) {
+        const [book] = await read("lookupBook", [context.book]);
+        if (book) set("book", context.book, bookName(locale,book));
+      }
+      if (context.author) {
+        if (!labels.has("author:" + context.author)) {
+          const authors = await read("literatureAuthors");
+          set("author", context.author, authors.find(item => item.author_id === context.author)?.["name_" + locale]);
+        }
+        if (context.work) {
+          if (!labels.has("work:" + context.work)) {
+            const works = await read("literatureWorks", [context.author]);
+            set("work", context.work, works.find(item => item.work_id === context.work)?.["title_" + locale]);
+          }
+          if (context.edition && !labels.has("edition:" + context.edition)) {
+            const editions = await read("literatureEditions", [context.author,context.work]);
+            set("edition", context.edition, editions.find(item => item.edition_id === context.edition)?.name);
+          }
+        }
+      }
+    } catch { /* Stable identifiers remain visible when a catalog is unavailable. */ }
+    if (!form.isConnected) return;
+    // Do not replace a focused removal control or reintroduce a removed filter.
+    for (const chip of chips.querySelectorAll("button")) {
+      const {filter:key,value} = chip.dataset;
+      const label = labelFor(key,value);
+      chip.firstElementChild.textContent = label;
+      chip.setAttribute("aria-label", t.searchRemoveFilter + " " + names[key] + ": " + label);
+    }
+  }
+  // Results have already executed their search; other routes stay database-free until an explicit search interaction.
+  if (route.kind === "search" && route.q) void resolveLabels();
   const suggestions = document.createElement("div");
   suggestions.className = "search-suggestions";
   suggestions.hidden = true;
@@ -61,17 +186,15 @@ function enhanceSearch(form, t, locale, read) {
     element.addEventListener("click", action);
     return element;
   }
-  function choose(key, value, phrase = false) {
-    const {filters, text} = searchParts(input.value);
-    filters[key] = value;
-    if (key === "in" && value === "literature") {
-      delete filters.book;
-      delete filters.translation;
-    }
-    if (key === "book" || key === "translation") delete filters.in;
-    const prefix = Object.entries(filters).map(([field, option]) => field + ":" + option).join(" ") + " ";
+  function choose(key, value, phrase = false, parents = {}) {
+    const typed = searchParts(input.value);
+    const partial = /^(translation|book|lang|in|author|work|edition):[^\s]*$/i.test(typed.text);
+    applyFilters({...typed.filters, ...parents, [key]:value});
+    renderChips();
+    void resolveLabels();
+    const text = partial ? "" : typed.text;
     const wrap = phrase && !text;
-    replaceQuery(prefix + (wrap ? '""' : text), wrap ? prefix.length + 1 : undefined);
+    replaceQuery(wrap ? '""' : text, wrap ? 1 : undefined);
   }
   function replaceQuery(value, cursor = value.length) {
     input.value = value;
@@ -87,9 +210,14 @@ function enhanceSearch(form, t, locale, read) {
     version++;
     suggestions.replaceChildren();
     suggestions.hidden = false;
+    const partial = /^(translation|book|lang|in|author|work|edition):([^\s]*)$/i.exec(input.value);
+    if (partial) { void options(partial[1].toLowerCase(), partial[2], false); return; }
     const choices = [
       button(t.translation, () => options("translation"), "translation:"),
       button(t.searchBook, () => options("book"), "book:"),
+      button(t.searchAuthor, () => options("author"), "author:"),
+      button(t.searchWork, () => options("work"), "work:"),
+      button(t.edition, () => options("edition"), "edition:"),
       button(t.catalog, () => choose("in", "bible"), "in:bible"),
       button(t.literature, () => choose("in", "literature"), "in:literature"),
       button(t.searchGreekWord, () => choose("lang", "grc"), "lang:grc"),
@@ -103,9 +231,10 @@ function enhanceSearch(form, t, locale, read) {
     operators.append(...["AND", "OR", "NOT"].map(operator => button(operator, () => insertOperator(operator))));
     suggestions.append(...choices, operators, note);
   }
-  async function options(key) {
+  async function options(key, prefix = "", focusBack = true) {
     const request = ++version;
     const back = button(t.searchBack, () => {
+      if (/^(translation|book|lang|in|author|work|edition):[^\s]*$/i.test(input.value)) input.value = "";
       show();
       suggestions.querySelector("button")?.focus();
     });
@@ -113,20 +242,39 @@ function enhanceSearch(form, t, locale, read) {
     status.setAttribute("role", "status");
     status.textContent = t.searchLoading;
     suggestions.replaceChildren(back, status);
-    back.focus();
+    if (focusBack) back.focus();
     try {
-      const {filters} = searchParts(input.value);
-      const source = filters.translation ?? form.elements.source?.value;
-      const rows = await (key === "translation" ? read("translations") : source ? read("books", [source]) : read("searchBooks"));
+      const context = {...filters};
+      const source = context.translation;
+      let rows;
+      if (key === "translation") rows = (await read("translations")).map(item => ({value:item.source_id,label:item.name}));
+      else if (key === "book") rows = (await (source ? read("books", [source]) : read("searchBooks"))).map(item => ({value:item.abbr,label:bookName(locale,item)}));
+      else if (key === "lang") rows = Object.entries(t.languageNames).map(([value,label]) => ({value,label}));
+      else if (key === "in") rows = [{value:"bible",label:t.catalog},{value:"literature",label:t.literature}];
+      else if (key === "author") rows = (await read("literatureAuthors")).map(item => ({value:item.author_id,label:item["name_" + locale]}));
+      else {
+        const authors = (await read("literatureAuthors")).filter(item => !context.author || item.author_id === context.author);
+        const works = (await Promise.all(authors.map(async person => (await read("literatureWorks", [person.author_id]))
+          .filter(item => key === "work" || !context.work || item.work_id === context.work)
+          .map(item => ({author:person.author_id,work:item.work_id,label:person["name_" + locale] + " · " + item["title_" + locale]}))))).flat();
+        if (key === "work") rows = works.map(item => ({value:item.work,label:item.label,author:item.author}));
+        else rows = (await Promise.all(works.map(async item => (await read("literatureEditions", [item.author,item.work]))
+          .map(edition => ({value:edition.edition_id,label:item.label + " · " + edition.name,author:item.author,work:item.work}))))).flat();
+      }
+      const fold = value => String(value).toLowerCase().normalize("NFD").replace(/\p{Mn}/gu,"").replaceAll("ł","l");
+      rows = rows.filter(item => fold(item.value).includes(fold(prefix)) || fold(item.label).includes(fold(prefix)));
       if (request !== version || !suggestions.isConnected) return;
       if (!rows.length) {
         status.textContent = t.noHits;
         return;
       }
       status.replaceWith(...rows.map(item => {
-        const value = key === "translation" ? item.source_id : item.abbr;
-        const label = key === "translation" ? item.name : bookName(locale, item);
-        return button(label, () => choose(key, value), value);
+        return button(item.label, () => {
+          const parents = {};
+          if (item.author) parents.author = item.author;
+          if (item.work) parents.work = item.work;
+          choose(key, item.value, false, parents);
+        }, item.value);
       }));
     } catch {
       if (request === version) status.textContent = t.searchUnavailable;
@@ -136,6 +284,16 @@ function enhanceSearch(form, t, locale, read) {
   input.addEventListener("focus", show);
   input.addEventListener("click", () => { if (suggestions.hidden) show(); });
   input.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key === "Enter") {
+      const typed = searchParts(input.value);
+      if (Object.keys(typed.filters).length && !typed.text) {
+        event.preventDefault();
+        acceptTyped(false);
+        show();
+        return;
+      }
+    }
     if (event.key !== "ArrowDown") return;
     if (suggestions.hidden) show();
     event.preventDefault();

@@ -316,6 +316,9 @@
   "sourceEdition": "Source edition",
   "editionCredit": "Full edition credits",
   "searchLibrary": "Search the library",
+  "searchRemoveFilter": "Remove filter:",
+  "searchAuthor": "Author",
+  "searchWork": "Work",
   "searchScope": "Search in",
   "allSources": "Entire library",
   "showAllSearch": "Search the entire library",
@@ -334,5 +337,6 @@
   "searchPrevious": "Previous",
   "searchNext": "Next",
   "searchSearching": "Searching…",
-  "searchHelp": "Enter the beginning of a word (e.g. grac or grac*) or enclose an exact word or phrase in quotes. Case and diacritics are ignored. Use the translation:, book:, in: and lang: suggestions, AND, OR, NOT and parentheses. Navigate through pages of 50 results."
+  "searchHelp": "Enter the beginning of a word (e.g. grac or grac*) or enclose an exact word or phrase in quotes. Case and diacritics are ignored. Use the translation:, book:, in: and lang: suggestions, AND, OR, NOT and parentheses. Navigate through pages of 50 results.",
+  "greekInferredCode": "Code inferred from matching form and Strong number"
 }

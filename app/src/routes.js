@@ -21,6 +21,7 @@ const segments = Object.entries(patterns).map(([kind, pattern]) => [kind, patter
 // Group contextual details with the passage that owns their source text.
 export function studyId(route) {
   if (route.kind === "literaryNote") return "note-" + route.section + "-" + route.ordinal;
+  if (route.kind === "note" && ["F35-GRC", "F35-ENG"].includes(route.source)) return "note-" + route.source + "-" + route.ordinal;
   if (route.kind === "word" || route.kind === "note") return route.kind + "-" + route.ordinal;
   return "";
 }
@@ -64,6 +65,8 @@ export function parseRoute(url) {
     });
     if (matches) {
       if (kind === "verse") {
+        const editionNote = /^#note-(F35-GRC|F35-ENG)-([1-9]\d{0,4})$/.exec(hash);
+        if (editionNote) return {...route, kind:"note", source:editionNote[1], ordinal:Number(editionNote[2])};
         const detail = /^#(word|note)-([1-9]\d{0,4})$/.exec(hash);
         if (detail) return {...route, kind:detail[1], ordinal:Number(detail[2])};
       }

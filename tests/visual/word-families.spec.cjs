@@ -16,6 +16,8 @@ for (const locale of ['pl','en']) {
     await expect(panel.getByRole('link',{name:'κατά',exact:true})).toBeVisible();
     const base = panel.getByRole('link',{name:'λαμβάνω',exact:true});
     await expect(base).toBeVisible();
+    await expect(panel.locator('.word-parts')).toBeInViewport({ratio:1});
+    await expect(panel.locator('dd').first()).toBeInViewport({ratio:0.5});
     await expect(panel).toHaveScreenshot(locale+'-greek-word.png');
     await panel.getByRole('link',{name:'λαβ-',exact:true}).press('Enter');
     await expect(full).toHaveAttribute('href',rootURL);

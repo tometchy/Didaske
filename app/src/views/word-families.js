@@ -13,9 +13,10 @@ export function wordParts(parts, locale, t) {
     const values = items(role);
     if (!values.length) continue;
     const label = role === "root" && values.length > 1 ? t.roots : t[role];
-    lines.push("<div><span>"+esc(label)+"</span> "+values.join(role === "component" ? " + " : " · ")+"</div>");
+    lines.push("<span>"+esc(label)+"</span> "+values.join(role === "component" ? " + " : " · "));
   }
-  return '<div class="word-parts">'+lines.join("")+'</div>';
+  // The packed table cell and the live panel each provide their own container.
+  return lines.join("<br>");
 }
 
 function example(row, locale, label) {

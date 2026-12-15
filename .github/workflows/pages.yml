@@ -1,6 +1,5 @@
 name: Build Didaske Pages
 on:
-  pull_request:
   push:
     branches: [master]
   workflow_dispatch:
@@ -11,67 +10,80 @@ on:
         default: false
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: didaske-pages-${{ github.ref }}
   queue: max
 jobs:
   site:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    outputs:
-      publish: ${{ steps.release.outputs.publish }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: npm ci --prefix app
-      - run: python3 data/build/snapshot.py
-      - run: python3 tests/data/check-content-integrity.py
-      - run: npm --prefix app run build:pages:tar
-      - run: python3 app/scripts/check-pages.py --tar
-      - name: Check publication budget
-        run: |
-          jq -r '"Pages: \(.siteFiles) files, \(.siteBytes) / \(.sizeBudgetBytes) served bytes, \(.tarBytes) archive bytes, generated in \(.elapsedSeconds)s."' build/full-site-report.json >> "$GITHUB_STEP_SUMMARY"
-          jq -e '.withinSizeBudget and .elapsedSeconds <= 480' build/full-site-report.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: site-measurements
-          path: build/full-site-report.json
-      - name: Check the default branch before publication
-        id: release
-        if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.publish)
-        run: |
-          git fetch --no-tags --depth=1 origin master
-          echo "Built source commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "A newer master revision supersedes this build."
-          fi
-      - name: Prepare verified Pages artifact
-        run: mv build/pages.tar "$RUNNER_TEMP/artifact.tar"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ steps.release.outputs.publish == 'true' && 'github-pages' || 'didaske-www' }}
-          path: ${{ runner.temp }}/artifact.tar
-          retention-days: 7
-          if-no-files-found: error
+    uses: ./.github/workflows/pages-build.yml
+    with:
+      publish: ${{ github.event_name == 'push' || inputs.publish }}
   publish:
     if: needs.site.outputs.publish == 'true'
     needs: site
     runs-on: ubuntu-24.04
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      deployed: ${{ steps.current.outputs.deploy }}
     steps:
+      - uses: actions/checkout@v4
+      - name: Reject stale revision at deployment boundary
+        id: current
+        run: |
+          git fetch --no-tags --depth=1 origin master
+          if [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
       - id: deployment
+        if: steps.current.outputs.deploy == 'true'
         uses: actions/deploy-pages@v4
+  verify-public-alpha:
+    needs: publish
+    if: needs.publish.outputs.deployed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      EXPECTED_FINGERPRINT: ${{ vars.DIDASKE_FLATPAK_GPG_FINGERPRINT }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-alpha
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak gnupg
+          mkdir signed
+          tar -xf signed.tar -C signed
+          key=$(gpg --batch --show-keys --with-colons signed/flatpak/public.gpg | awk -F: '$1=="fpr"{print $10;exit}')
+          [[ -z "$EXPECTED_FINGERPRINT" || "$key" == "$EXPECTED_FINGERPRINT" ]]
+          curl --retry 5 --retry-all-errors --fail --silent --show-error https://didaske.com/flatpak/public.gpg -o live.gpg
+          cmp signed/flatpak/public.gpg live.gpg
+          curl --retry 5 --retry-all-errors --fail --silent --show-error https://didaske.com/flatpak/didaske.flatpakrepo -o live.flatpakrepo
+          cmp signed/flatpak/didaske.flatpakrepo live.flatpakrepo
+          curl --retry 5 --retry-all-errors --fail --silent --show-error https://didaske.com/pl/App/ -o /dev/null
+          curl --retry 5 --retry-all-errors --fail --silent --show-error https://didaske.com/en/App/ -o /dev/null
+          for attempt in {1..20}; do
+            curl --fail --silent --show-error -H 'Cache-Control: no-cache' https://didaske.com/flatpak/version.txt -o live-version.txt
+            if cmp -s signed/flatpak/version.txt live-version.txt; then break; fi
+            sleep 10
+          done
+          cmp signed/flatpak/version.txt live-version.txt
+          curl --fail --silent --show-error https://didaske.com/flatpak/version.txt.asc -o live-version.txt.asc
+          gpgv --keyring "$PWD/live.gpg" live-version.txt.asc live-version.txt
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak remote-add --user didaske "$PWD/live.flatpakrepo"
+          flatpak install --user -y --noninteractive didaske com.didaske.Didaske.Dev//alpha
+          flatpak run --branch=alpha com.didaske.Didaske.Dev --self-test
+          arch=$(flatpak --default-arch)
+          expected=$(cat "signed/flatpak/$arch.commit")
+          [[ "$(flatpak info --user --show-commit com.didaske.Didaske.Dev//alpha)" == "$expected" ]]

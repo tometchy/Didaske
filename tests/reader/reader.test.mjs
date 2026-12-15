@@ -69,6 +69,9 @@ test("Bible and literary search scopes retain their source and exact destination
   const lake = await render("/en/Search/?scope=literature&author=ignatius&work=Ef&edition=perseus-eng1&q=Theophorus");
   assert.match(lake.body, /\/en\/Teksty\/ignatius\/Ef\/perseus-eng1\/0\/#s-1/);
   assert.doesNotMatch(lake.body, /<li><a href="[^"]*Ojcowie/);
+  const qualifiers = await render("/en/Search/?" + new URLSearchParams({q:"in:literature author:philo work:tlg001 edition:1st1K-eng1 lang:en creation"}));
+  assert.match(qualifiers.body, /\/en\/Teksty\/philo\/tlg001\/1st1K-eng1\/[^/]+\/#s-/);
+  assert.doesNotMatch(qualifiers.body, /<li><a href="[^"]*Biblia/);
   const bible = await render("/en/Search/?q=creation&scope=bible");
   assert.match(bible.body, /<li><a href="\/en\/Biblia\//);
   assert.doesNotMatch(bible.body, /<li><a href="[^"]*(?:Dictionary|Teksty)/);
@@ -135,3 +138,40 @@ test("Whole books use the edition's chapters and retain direct verse, note and w
     if (source==="TR") assert.match(body,/Werset\/Flm\/1\/1\/#word-1/);
   }
 });
+
+test("Chapter headings appear immediately before the first verse in both reading modes and locales", async () => {
+  for (const [locale,label] of [["pl","Rozdział"],["en","Chapter"]]) {
+    const route = parseRoute(`/${locale}/Biblia/TNP/J/3/`);
+    for (const continuous of [false,true]) {
+      const {body} = await view(route,read,{},continuous);
+      const headings = [...body.matchAll(/<div class="passage" data-chapter="(\d+)"><h2>([^<]+)<\/h2><p class="verse" id="([^"]+)"/g)];
+      const expected = continuous ? read("chapters",["TNP","John"]).map(row => row.chapter) : [3];
+      assert.deepEqual(headings.map(match => Number(match[1])),expected);
+      for (const [,number,heading,firstId] of headings) {
+        assert.equal(heading,`${label} ${number}`);
+        assert.equal(firstId,number === "3" ? "v1" : `c${number}-v1`);
+      }
+    }
+  }
+});
+
+for (const locale of ["pl","en"]) {
+  test(`Chapter navigation brackets the text and follows edition boundaries in ${locale}`, async () => {
+    for (const [source,book,chapter,neighbors] of [
+      ["TNP","J",1,[2]], ["TNP","J",3,[2,4]], ["TNP","J",21,[20]], ["TR","Flm",1,[]]
+    ]) {
+      const base = `/${locale}/Biblia/${source}/${book}/`;
+      const {body} = await render(base + chapter + "/");
+      const pagers = [...body.matchAll(/<div class="pager">([\s\S]*?)<\/div>/g)];
+      assert.equal(pagers.length, neighbors.length ? 2 : 0);
+      if (!neighbors.length) continue;
+      const passage = body.indexOf('<div class="passage"');
+      assert.ok(passage > pagers[0].index);
+      assert.ok(passage < pagers[1].index);
+      assert.equal(pagers[0][0], pagers[1][0]);
+      for (const pager of pagers) {
+        assert.deepEqual([...pager[1].matchAll(/href="([^"]+)"/g)].map(m=>m[1]), neighbors.map(n=>base+n+"/"));
+      }
+    }
+  });
+}
