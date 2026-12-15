@@ -14,6 +14,11 @@ from zipfile import ZipFile
 from contract import TABLES, canonical
 from tag_reference import TAG_TABLES, check_tag_rows
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'data/build'))
+from family35 import EDITIONS, read_edition
+
+FAMILY = "('F35-GRC','F35-ENG')"
+
 
 def check(db_path, reference, expected_hash, tags_dir):
     started = time.monotonic()
@@ -42,11 +47,15 @@ def check(db_path, reference, expected_hash, tags_dir):
                 continue
             select = 'SELECT ' + ','.join(cols) + ' FROM ' + table
             if table == 'navigation':
-                select = 'SELECT DISTINCT book_id,chapter,verse FROM verses'
+                select = 'SELECT DISTINCT book_id,chapter,verse FROM verses WHERE source_id NOT IN ' + FAMILY
             else:
                 db_cols = [r[1] for r in db.execute(f'PRAGMA table_info({table})')]
                 if set(db_cols) != set(cols) - {'rowid'}:
                     raise ValueError(f'{table}: unexpected SQLite column set')
+            if table in ('sources', 'source_books', 'verses', 'verse_runs', 'verse_footnotes'):
+                select += ' WHERE source_id NOT IN ' + FAMILY
+            elif table == 'search_documents':
+                select += ' WHERE source NOT IN ' + FAMILY
             rows = db.execute(select + ' ORDER BY ' + ','.join(cols[:width]))
             checksum = hashlib.sha256()
             count = 0
@@ -64,6 +73,27 @@ def check(db_path, reference, expected_hash, tags_dir):
                 raise ValueError(f'{table}: golden member checksum/count mismatch')
             counts[table] = count
     counts.update(check_tag_rows(db, tags_dir))
+    # Verify each added edition against its local USFX and VPL archives without
+    # replacing or regenerating the frozen independent legacy reference.
+    repo = Path(__file__).resolve().parents[2]
+    import unicodedata
+    for edition in EDITIONS:
+        expected = read_edition(repo, edition)
+        verses = sorted((b,c,v,t) for b,c,v,t,_,_ in expected)
+        if db.execute('SELECT book_id,chapter,verse,text FROM verses WHERE source_id=? ORDER BY book_id,chapter,verse', (edition,)).fetchall() != verses:
+            raise ValueError(f'{edition}: verses differ from source')
+        for table, index in [('verse_runs', 4), ('verse_footnotes', 5)]:
+            width, fields = TABLES[table]
+            expected_rows = sorted((edition,*row[:3],*item) for row in expected for item in row[index])
+            actual_rows = db.execute('SELECT ' + ','.join(fields.split()) + ' FROM ' + table + ' WHERE source_id=? ORDER BY ' + ','.join(fields.split()[:width]), (edition,)).fetchall()
+            if actual_rows != expected_rows:
+                raise ValueError(f'{edition}: {table} differs from source')
+        if db.execute('SELECT book_id FROM source_books WHERE source_id=? ORDER BY book_id',(edition,)).fetchall() != [(book,) for book in sorted({row[0] for row in verses})]:
+            raise ValueError(f'{edition}: source_books differs')
+        expected_search = [(b,c,v,t,''.join(ch for ch in unicodedata.normalize('NFD',t.lower()) if unicodedata.category(ch)!='Mn').replace('ł','l').replace('ς','σ')) for b,c,v,t in verses]
+        if db.execute("SELECT target,chapter,verse,text,normalized FROM search_documents WHERE kind='verse' AND source=? ORDER BY target,chapter,verse",(edition,)).fetchall() != expected_search:
+            raise ValueError(f'{edition}: search_documents differs')
+        counts[edition] = len(verses)
     # FTS integrity-check requires a writable connection. Copy exactly the tested
     # database into RAM, check every indexed external-content row, then discard it.
     temp = sqlite3.connect(':memory:')
