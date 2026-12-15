@@ -292,6 +292,35 @@ dialog.magnifier { max-height:80dvh; }
 }
 
 
+/* Compact public Greek detail table. Only the addressed row is visible;
+   actual HTML headers/values remain readable and linked without scripting. */
+#word-study{display:none}
+body:has(#word-table tr:target) #app{display:none}
+#study-sections:has(#word-table tr:target){display:block}
+#word-study:has(tr:target){display:grid;grid-template-columns:max-content minmax(0,1fr)}
+#word-table,#word-table thead,#word-table tbody,#word-table thead tr,#word-table tbody tr:target{display:contents}
+#word-table tbody tr:not(:target){display:none}
+#word-study>nav{grid-column:1;grid-row:1;margin:0;padding:0 .8rem 0 0}
+#word-table th,#word-table td,#word-table caption,#word-study>[data-word-back]{grid-column:1/-1;text-align:start;min-width:0;overflow-wrap:anywhere}
+#word-table th{font-size:.9rem;color:var(--muted);font-weight:normal}
+#word-table th:nth-child(-n+3),#word-table th:last-child{display:none}
+#word-table td:first-child{grid-column:2;grid-row:1}
+#word-table td:nth-child(2){grid-row:2}
+#word-table caption{grid-row:3}
+#word-table td:nth-child(3){grid-row:4;margin:0 0 1rem}
+#word-table td:last-child{grid-row:23}
+#word-study>[data-word-back]{grid-row:24}
+#word-table th:nth-child(4){grid-row:5}#word-table td:nth-child(4){grid-row:6}#word-table:has(tbody tr:target>td:nth-child(4):empty) th:nth-child(4),#word-table td:nth-child(4):empty{display:none}
+#word-table th:nth-child(5){grid-row:7}#word-table td:nth-child(5){grid-row:8}#word-table:has(tbody tr:target>td:nth-child(5):empty) th:nth-child(5),#word-table td:nth-child(5):empty{display:none}
+#word-table th:nth-child(6){grid-row:9}#word-table td:nth-child(6){grid-row:10}#word-table:has(tbody tr:target>td:nth-child(6):empty) th:nth-child(6),#word-table td:nth-child(6):empty{display:none}
+#word-table th:nth-child(7){grid-row:11}#word-table td:nth-child(7){grid-row:12}#word-table:has(tbody tr:target>td:nth-child(7):empty) th:nth-child(7),#word-table td:nth-child(7):empty{display:none}
+#word-table th:nth-child(8){grid-row:13}#word-table td:nth-child(8){grid-row:14}#word-table:has(tbody tr:target>td:nth-child(8):empty) th:nth-child(8),#word-table td:nth-child(8):empty{display:none}
+#word-table th:nth-child(9){grid-row:15}#word-table td:nth-child(9){grid-row:16}#word-table:has(tbody tr:target>td:nth-child(9):empty) th:nth-child(9),#word-table td:nth-child(9):empty{display:none}
+#word-table th:nth-child(10){grid-row:17}#word-table td:nth-child(10){grid-row:18}#word-table:has(tbody tr:target>td:nth-child(10):empty) th:nth-child(10),#word-table td:nth-child(10):empty{display:none}
+#word-table th:nth-child(11){grid-row:19}#word-table td:nth-child(11){grid-row:20}#word-table:has(tbody tr:target>td:nth-child(11):empty) th:nth-child(11),#word-table td:nth-child(11):empty{display:none}
+#word-table th:nth-child(12){grid-row:21}#word-table td:nth-child(12){grid-row:22}#word-table:has(tbody tr:target>td:nth-child(12):empty) th:nth-child(12),#word-table td:nth-child(12):empty{display:none}
+
+
 /* One bordered search field contains chips, free text and the submit control. */
 .search .search-input-row {
   display:flex; flex-wrap:wrap; align-items:center; gap:.25rem;

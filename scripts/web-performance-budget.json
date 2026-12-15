@@ -1,0 +1,76 @@
+{
+  "routes": {
+    "home": "/pl/",
+    "verse": "/en/Biblia/Werset/J/3/16/",
+    "chapter": "/pl/Biblia/TNP/J/3/",
+    "literature": "/en/Teksty/",
+    "dictionary": "/pl/Dictionary/",
+    "word": "/en/Biblia/Werset/J/1/1/#word-2"
+  },
+  "samples": 3,
+  "categories": [
+    "performance",
+    "accessibility",
+    "best-practices",
+    "seo"
+  ],
+  "scoreTolerance": 0.05,
+  "scoreFloors": {
+    "mobile": 0.65,
+    "desktop": 0.8
+  },
+  "metrics": {
+    "first-contentful-paint": {
+      "relative": 0.1,
+      "absolute": 200,
+      "mobile": 3000,
+      "desktop": 2000
+    },
+    "largest-contentful-paint": {
+      "relative": 0.1,
+      "absolute": 250,
+      "mobile": 4000,
+      "desktop": 3000
+    },
+    "speed-index": {
+      "relative": 0.15,
+      "absolute": 300,
+      "mobile": 5000,
+      "desktop": 3500
+    },
+    "total-blocking-time": {
+      "relative": 0.2,
+      "absolute": 100,
+      "mobile": 600,
+      "desktop": 400
+    },
+    "cumulative-layout-shift": {
+      "relative": 0.1,
+      "absolute": 0.025,
+      "mobile": 0.25,
+      "desktop": 0.25
+    },
+    "total-byte-weight": {
+      "relative": 0.1,
+      "absolute": 32768
+    }
+  },
+  "assets": {
+    "bytes": {
+      "relative": 0.05,
+      "absolute": 16384
+    },
+    "gzipBytes": {
+      "relative": 0.05,
+      "absolute": 4096
+    },
+    "scriptGzipBytes": {
+      "relative": 0.05,
+      "absolute": 4096
+    }
+  },
+  "pageGzip": {
+    "relative": 0.1,
+    "absolute": 1024
+  }
+}
