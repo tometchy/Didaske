@@ -1,10 +1,11 @@
 import { isLiteratureRoute, literatureNavigation, literatureView } from "./literature.js";
 import { searchView } from "./search.js";
+import { wordBody } from "../word-study.js";
 import { downloadsView } from "../downloads.js";
 import { greekChapter, grammarDescription, knownForms, formKey, words } from "../greek.js";
 import { catalog, bookName } from "../i18n/index.js";
 import { basePath, localized } from "../routes.js";
-import { editionSwitcher, esc, grid, link, section } from "./html.js";
+import { editionSwitcher, esc, grid, link, section, searchMetadata } from "./html.js";
 
 function chapterLinks(t, chapters, anchor) {
   return grid(chapters.map(chapter => anchor(chapter, {label:t.chapter + " " + chapter})), "numbers");
@@ -116,15 +117,14 @@ export async function view(route, read, layers = {}, continuous = false) {
     const selected = source ?? (sources.find(row => row.source_id === preferred) ?? sources[0])?.source_id;
     if (!selected || !sources.some(row => row.source_id === selected)) return missing();
     const books = await read("books", [selected]);
-    const search = localized({kind:"search", locale, scope:"bible", source:selected}, locale);
     const contents = [t.oldTestament, t.newTestament].map((heading, testament) => {
       const links = books.filter(row => row.new_testament === testament)
         .map(row => a("book", bookName(locale, row), {book:row.abbr, source:selected}));
       return links.length ? `<section class="testament"><h2>${esc(heading)}</h2>${grid(links, "books")}</section>` : "";
     });
     return model(t.catalog, editionSwitcher(t.translation, selected, sources.filter(row => row.source_id !== selected)
-      .map(row => a("translation", row.source_id + " · " + row.name, {source:row.source_id}))) +
-      contents.join("") + `<p><a href="${esc(search)}">${t.search} · ${esc(selected)}</a></p>` + sourceCredit(selected, t));
+      .map(row => a("translation", row.source_id + " · " + row.name, {source:row.source_id})), undefined, {translation:selected, lang:sources.find(row => row.source_id === selected).language}) +
+      contents.join("") + sourceCredit(selected, t));
   }
   if (route.book) {
     const [b] = await read("lookupBook",[route.book]);
@@ -143,7 +143,7 @@ export async function view(route, read, layers = {}, continuous = false) {
       const picker = editionSwitcher(t.translation, source, editions.filter(row => row.source_id !== source).map(row => {
         const target = row.chapters.includes(chapter) ? "chapter" : row.chapters.length ? "book" : "translation";
         return a(target, row.source_id, {source:row.source_id});
-      }));
+      }), undefined, {translation:source, lang:editions.find(row => row.source_id === source).language}, {book:name});
       if (kind === "book") return model(name, picker + section(t.chapters,
         chapterLinks(t, chapters, (chapter, options) => a("chapter", chapter, {chapter}, options))) + sourceCredit(source,t));
       if (!chapters.includes(chapter)) return missing();
@@ -157,7 +157,7 @@ export async function view(route, read, layers = {}, continuous = false) {
           source==="TR" ? read("words",[id,number]) : []]);
         if (number === chapter) description = rows[0]?.text;
         const grouped = groupByVerse(runs), tokens = groupByVerse(words);
-        const heading = continuous ? `<h2>${esc(t.chapter)} ${number}</h2>` : "";
+        const heading = `<h2>${esc(t.chapter)} ${number}</h2>`;
         // Keep the address of the requested chapter's #v fragment stable.
         const prefix = number === chapter ? "" : `c${number}-`;
         const body = rows.map(v=>{
@@ -182,14 +182,14 @@ export async function view(route, read, layers = {}, continuous = false) {
         return `<section class="comparison"><h2>${title} <small>${esc(s.name)}</small></h2><p lang="${esc(s.language)}"${alignment(s.source_id,id,chapter,verse)}>${text}</p></section>`;
       }).join("");
       const credits = sourceCredit(rows.map(row=>row.source_id),t);
-      return model(ref,`<p class="edition-line">${t.compare}</p>`+items+((tr.length || rows.some(s=>s.source_id==="F35-GRC")) ? layerSelector(t,layers) : "")+(tags.length ? section(t.tags,grid(tags.map(tag=>a("tag",tag.title,{slug:tag.slug},{detail:true})))) : "")+back(rows[0].source_id)+'<div class="pager">'+neighbors.map(n=>a("verse",t[n.direction],n)).join("")+'</div>'+credits, rows[0].text);
+      return model(ref,`<p class="edition-line"${searchMetadata({book:route.book},{book:name})}>${t.compare}</p>`+items+((tr.length || rows.some(s=>s.source_id==="F35-GRC")) ? layerSelector(t,layers) : "")+(tags.length ? section(t.tags,grid(tags.map(tag=>a("tag",tag.title,{slug:tag.slug},{detail:true})))) : "")+back(rows[0].source_id)+'<div class="pager">'+neighbors.map(n=>a("verse",t[n.direction],n)).join("")+'</div>'+credits, rows[0].text);
     }
     if (kind === "note") {
       const edition = source ?? "TNP";
       const [note] = edition === "TNP" ? await read("note",[id,chapter,verse,route.ordinal])
         : await read("editionNote",[edition,id,chapter,verse,route.ordinal]);
       if (!note) return missing();
-      return model(`${ref} · ${t.note} ${route.ordinal}`,`<p class="edition-line">${esc(edition)} · ${esc(note.label)}</p><blockquote lang="${edition === "TNP" ? "pl" : "en"}">${esc(note.body)}</blockquote>`+back(edition)+sourceCredit(edition,t));
+      return model(`${ref} · ${t.note} ${route.ordinal}`,`<p class="edition-line"${searchMetadata({book:route.book},{book:name})}>${esc(edition)} · ${esc(note.label)}</p><blockquote lang="${edition === "TNP" ? "pl" : "en"}">${esc(note.body)}</blockquote>`+back(edition)+sourceCredit(edition,t));
     }
     if (kind === "word") {
       const [word] = await read("word",[id,chapter,verse,route.ordinal]);
@@ -208,9 +208,10 @@ export async function view(route, read, layers = {}, continuous = false) {
         [analyzed?.translationKind==="dictionary" ? t.greekDictionaryMeaning : t.glossEn,analyzed?.english.join(" / "),"en"],
         [t.pronunciation,analyzed?.pronunciation.join(" / ")],[t.definition,word.definition,"en"]];
       const rows=await read("senses",[word.form_key]);
-      return model(word.greek,`<p>TR · ${esc(ref)}</p><p lang="grc">${context}</p>` +
-        "<dl>"+lines.filter(([,value])=>value).map(([label,value,lang])=>`<dt>${esc(label)}<dd${lang ? ` lang=${lang}` : ""}>${esc(value)}`).join("")+"</dl>" +
-        (rows.length ? a("entry",t.dictionary,{key:word.form_key},{detail:true}) : "")+back("TR"));
+      const wordStudy={reference:`<p>TR · ${esc(ref)}</p>`,context,lines,
+        dictionary:rows.length ? a("entry",t.dictionary,{key:word.form_key},{detail:true}) : "",
+        back:back("TR"),englishDictionary:analyzed?.translationKind==="dictionary"};
+      return {...model(word.greek,wordBody(wordStudy.reference,context,lines,wordStudy.dictionary,wordStudy.back)),wordStudy};
     }
   }
   if (kind === "dictionary") {
@@ -233,7 +234,7 @@ export async function view(route, read, layers = {}, continuous = false) {
     const [work] = await read("literatureLegacyWork", [route.work]);
     const navigation = work && await literatureNavigation(read, {
       locale, author:work.author_id, work:work.work_id, legacyWork:work.legacy_work_id,
-      legacy:true, division:chapter?.toString()
+      legacy:true, division:chapter?.toString(), searchLabels:{author:t.author,work:w}
     });
     const picker = navigation?.picker ?? "";
     const links = section(t.chapters, chapterLinks(t, chapters, (chapter, options) => a("passage", chapter, {chapter}, options)));

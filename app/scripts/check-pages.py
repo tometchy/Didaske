@@ -53,7 +53,7 @@ def read_sitemap(compressed, seen, locales):
         locales[locale] += 1
 
 def study_ids(payload):
-    matches = re.findall(rb'<section id=(?:"([^"]+)"|([^ >]+)) data-study>', payload)
+    matches = re.findall(rb'<(?:section|tr) id=(?:"([^"]+)"|([^ >]+)) data-study>', payload)
     ids = {unescape((quoted or bare).decode()) for quoted, bare in matches}
     if len(ids) != len(matches):
         raise ValueError("Duplicate study fragment")

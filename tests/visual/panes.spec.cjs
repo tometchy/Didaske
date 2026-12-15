@@ -85,7 +85,9 @@ test('Search and reading stay independent in a two-by-two layout', async ({page,
   await expect(selected).toBeVisible();
   expect(await selected.getAttribute('id')).not.toMatch(/^v/);
   await search.locator('[data-pane-back]').click();
-  await expect(search.locator('[name=q]')).toHaveValue(query);
+  await expect(search.locator('[name=q]')).toHaveValue('"życie wieczne"');
+  await expect(search.locator('[data-filter=translation]')).toHaveAttribute('data-value','UBG');
+  await expect(search.locator('[data-filter=book]')).toHaveAttribute('data-value','J');
   await expect(result).toBeVisible();
 
   const study = main.locator('#dock');
