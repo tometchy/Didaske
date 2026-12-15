@@ -9,6 +9,7 @@ import sys
 from urllib.parse import unquote, urlsplit
 
 CONFIG = pathlib.Path(__file__).with_name("web-performance-budget.json")
+CRITICAL_SEO = {"is-crawlable", "document-title", "meta-description", "http-status-code", "canonical"}
 
 
 def read(path):
@@ -96,7 +97,8 @@ def check_pair(base, head, config, route, profile):
     for key, before in base["audits"].items():
         if key not in head["audits"]:
             errors.append(f"{prefix}: missing audit {key}")
-        elif before == 1 and head["audits"][key] not in (1, None):
+        elif before == 1 and (head["audits"][key] not in (1, None) or
+                              (key in CRITICAL_SEO and head["audits"][key] != 1)):
             errors.append(f"{prefix}: previously passing automated audit failed: {key}")
     return errors
 

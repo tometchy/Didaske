@@ -61,6 +61,12 @@ class WebPerformanceGateTests(unittest.TestCase):
                 head["audits"][audit] = 0
                 self.assertTrue(any(audit in e for e in self.check(base, head)))
 
+    def test_critical_seo_cannot_become_not_applicable(self):
+        base = self.sample()
+        head = copy.deepcopy(base)
+        head["audits"]["document-title"] = None
+        self.assertTrue(any("document-title" in e for e in self.check(base, head)))
+
     def test_absolute_limit_fails_even_without_relative_regression(self):
         base = self.sample()
         base["metrics"]["largest-contentful-paint"] = 4500
