@@ -41,6 +41,19 @@ jobs:
         with:
           name: site-measurements
           path: build/full-site-report.json
+      - name: Verify the full directory preview and route measurements
+        run: |
+          npm --prefix app run build:pages:preview
+          python3 app/scripts/check-pages.py
+          node app/scripts/measure-site.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: directory-preview-measurements
+          path: |
+            build/full-site-report.json
+            build/route-sample-report.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Check the default branch before publication
         id: release
         if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.publish)
@@ -60,16 +73,3 @@ jobs:
           path: ${{ runner.temp }}/artifact.tar
           retention-days: 7
           if-no-files-found: error
-      - name: Verify the full directory preview and route measurements
-        run: |
-          npm --prefix app run build:pages:preview
-          python3 app/scripts/check-pages.py
-          node app/scripts/measure-site.js
-      - uses: actions/upload-artifact@v4
-        with:
-          name: directory-preview-measurements
-          path: |
-            build/full-site-report.json
-            build/route-sample-report.json
-          if-no-files-found: error
-          retention-days: 7

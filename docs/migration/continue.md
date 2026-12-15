@@ -45,7 +45,7 @@ Use the corresponding row when the owner asks for that work or its prerequisites
 
 ## Verification and checkpoint
 
-Run the [checkout validation commands](../../README.md#verify-a-checkout) from the root. The Didaske screenshot runner rebuilds SQLite and Vite, checks the local tag route, then runs CodeceptJS and Playwright against its own loopback server. Its comparison uses `tests/visual/baseline/`. On failure inspect `screenshots/results/` and `screenshots/report/`. Follow AGENTS.md for setup and intentional baseline review.
+Use the current [GitHub Actions PR verification](../../.github/workflows/pr-verification.yml) as the technical source of truth; the [checkout validation commands](../../README.md#verify-a-checkout) are optional local equivalents. Follow the [CI audit](ci-audit.md) and AGENTS.md for latest-head success, Draft/Ready transitions and separate acceptance gates. The Didaske screenshot runner rebuilds SQLite and Vite, checks the local tag route, then runs CodeceptJS and Playwright against its own loopback server. Its comparison uses `tests/visual/baseline/`. On failure inspect `screenshots/results/` and `screenshots/report/`. Follow AGENTS.md for setup and intentional baseline review.
 
 The migration laptop already has a Playwright Chromium cache. From the Didaske root, the following selects the installed browser for the current lockfile. If a later revision needs a different browser version, use the setup script in the README.
 
@@ -54,7 +54,7 @@ PLAYWRIGHT_BROWSERS_PATH="$(realpath ../KazdyDzienZJezusem/artifacts/playwright)
   env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh
 ```
 
-For static output, build the full archive with `npm --prefix app run build:pages:tar`, then run `python3 app/scripts/check-pages.py --tar`. For installed-reader changes, build and test the current binary using the [native reader checks](../../app/src-tauri/README.md#build-and-check). Keep generated outputs under their ignored build paths. Open and verify the pull request as described in AGENTS.md after the applicable checks pass.
+For optional local diagnosis, build the full archive with `npm --prefix app run build:pages:tar`, then run `python3 app/scripts/check-pages.py --tar`, or use the [native reader checks](../../app/src-tauri/README.md#build-and-check). Keep generated outputs under their ignored build paths. Open a Draft PR to run the complete hosted verification and mark it Ready for review only after the actual latest-head checks and applicable separate requirements pass, as described in AGENTS.md.
 
 At each milestone and before interruption, update [progress.md](progress.md) with the following information. Keep historical results attributed to their revision.
 
