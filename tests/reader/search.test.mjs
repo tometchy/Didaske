@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import queries from "../../app/src/queries.json" with {type:"json"};
 import literatureQueries from "../../app/src/literature-queries.json" with {type:"json"};
-import { searchExpression, searchParts } from "../../app/src/search-query.js";
+import { searchExpression, searchParts, initialContextFilters, composeSearch, routeSearchFilters, mergeSearchFilters } from "../../app/src/search-query.js";
 import { readSearchPage } from "../../app/src/search-results.js";
 
 const open = name => new DatabaseSync(fileURLToPath(new URL(`../../build/${name}.sqlite3`, import.meta.url)), {readOnly:true});
@@ -86,4 +86,19 @@ test("Partial failure does not report unavailable corpus as verified", async () 
   },groups);
   assert.deepEqual(result.unavailable,["literature"]);
   assert.ok(result.hits.core.length);
+});
+
+
+test("Context filters preserve independent qualifiers and old scoped URLs", () => {
+  const initial = initialContextFilters({kind:"chapter",source:"TNP",book:"J"}, {lang:"pl"});
+  assert.deepEqual(initial, {in:"bible",translation:"TNP",book:"J",lang:"pl"});
+  delete initial.book;
+  assert.equal(composeSearch(initial,"mił"), "in:bible translation:TNP lang:pl mił");
+  const literary = initialContextFilters({kind:"literaryDivision",author:"philo",work:"tlg001",edition:"1st1K-eng1"}, {lang:"en"});
+  assert.deepEqual(literary, {in:"literature",author:"philo",work:"tlg001",edition:"1st1K-eng1",lang:"en"});
+  assert.deepEqual(routeSearchFilters({scope:"literature",author:"philo",work:"tlg001",edition:"1st1K-eng1",q:"lang:en creation"}), literary);
+  assert.deepEqual(searchParts(composeSearch(literary,"creation")), {filters:literary,text:"creation"});
+  assert.deepEqual(mergeSearchFilters(literary,{translation:"TNP",lang:"pl"}),{lang:"pl",translation:"TNP"});
+  assert.deepEqual(searchParts("translation:TN",true),{filters:{},text:"translation:TN"});
+  assert.deepEqual(searchParts("translation:TNP ",true),{filters:{translation:"TNP"},text:""});
 });

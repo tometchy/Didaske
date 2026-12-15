@@ -51,8 +51,39 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: reader-test-report
+          name: reader-test-diagnostics
           path: |
             screenshots/results/
             screenshots/report/
+          retention-days: 7
+      # Keep the publisher's bounded artifact independent of large traces.
+      - name: Collect exact failed comparator PNGs
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, shutil
+          target = Path("visual-evidence-upload")
+          target.mkdir(exist_ok=True)
+          root = Path("screenshots")
+          pattern = re.compile(r"results/playwright/[^/]+-(desktop|phone)(?:-retry\d+)?/[A-Za-z0-9._-]+-(actual|expected|diff)\.png")
+          for source in root.glob("results/playwright/**/*.png"):
+              relative = source.relative_to(root)
+              if pattern.fullmatch(relative.as_posix()):
+                  dest = target / relative
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(source, dest)
+          summary = root / "results/playwright-summary.json"
+          if summary.is_file():
+              dest = target / "results/playwright-summary.json"
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(summary, dest)
+          (target / "README.txt").write_text("Original Playwright comparator PNGs; full diagnostics are separate.\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reader-test-report
+          path: visual-evidence-upload/
+          if-no-files-found: error
           retention-days: 7

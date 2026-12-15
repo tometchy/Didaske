@@ -68,7 +68,8 @@ for (const locale of ['pl','en']) {
     expect(new Set([...first,...second]).size).toBe(100);
     await page.goBack();
     await expect(activity).toHaveCount(0,{timeout:60000});
-    await expect(field).toHaveValue('translation:TNP mił');
+    await expect(field).toHaveValue('mił');
+    await expect(form.locator('[data-filter=translation]')).toHaveAttribute('data-value','TNP');
     await expect.poll(() => results.evaluateAll(links => links.map(a=>a.href))).toEqual(first);
   });
 }

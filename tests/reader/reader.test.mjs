@@ -69,6 +69,9 @@ test("Bible and literary search scopes retain their source and exact destination
   const lake = await render("/en/Search/?scope=literature&author=ignatius&work=Ef&edition=perseus-eng1&q=Theophorus");
   assert.match(lake.body, /\/en\/Teksty\/ignatius\/Ef\/perseus-eng1\/0\/#s-1/);
   assert.doesNotMatch(lake.body, /<li><a href="[^"]*Ojcowie/);
+  const qualifiers = await render("/en/Search/?" + new URLSearchParams({q:"in:literature author:philo work:tlg001 edition:1st1K-eng1 lang:en creation"}));
+  assert.match(qualifiers.body, /\/en\/Teksty\/philo\/tlg001\/1st1K-eng1\/[^/]+\/#s-/);
+  assert.doesNotMatch(qualifiers.body, /<li><a href="[^"]*Biblia/);
   const bible = await render("/en/Search/?q=creation&scope=bible");
   assert.match(bible.body, /<li><a href="\/en\/Biblia\//);
   assert.doesNotMatch(bible.body, /<li><a href="[^"]*(?:Dictionary|Teksty)/);

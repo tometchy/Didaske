@@ -57,7 +57,7 @@ for(const [locale,t] of Object.entries(locales)) {
     await expect(editor.getByLabel(t.markdown)).toHaveValue(sample.replace('  - Mt1,18-25\n','  - Mt1,18-25\n  - J3,16\n'));
     // Keep the sticky header and tab strip out of the editor-only captures.
     await page.addStyleTag({content:'#reader > header, .reading-pane-tools { position: static; } html { scroll-padding-top:0; }'});
-    await expect(editor).toHaveScreenshot('tag-editor-'+locale+'-pending.png');
+    await expect.soft(editor).toHaveScreenshot('tag-editor-'+locale+'-pending.png');
     await page.evaluate(()=>{window.tagFixture.allow=false;});
     await editor.getByRole('button',{name:t.send}).click();
     await expect(editor.getByRole('status')).toHaveText(t.denied);
@@ -65,7 +65,7 @@ for(const [locale,t] of Object.entries(locales)) {
     await expect(editor.getByRole('button',{name:t.export})).toBeVisible();
     await expect(editor.getByRole('button',{name:t.send})).toHaveCount(0);
     expect(await page.evaluate(()=>window.tagFixture.puts)).toEqual([]);
-    await expect(editor).toHaveScreenshot('tag-editor-'+locale+'-revoked.png');
+    await expect.soft(editor).toHaveScreenshot('tag-editor-'+locale+'-revoked.png');
   });
 }
 
