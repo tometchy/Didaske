@@ -16,11 +16,11 @@ for (const locale of ['pl','en']) {
     await expect(dock).toBeVisible();
     const link = dock.locator('a[href="' + target + '"]');
     await expect(link).toBeVisible();
-    await expect.soft(page).toHaveScreenshot(locale + '-bottom.png');
+    await expect(page).toHaveScreenshot(locale + '-bottom.png');
     await dock.locator('[data-undock]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await expect.soft(page).toHaveScreenshot(locale + '-note.png');
+    await expect(page).toHaveScreenshot(locale + '-note.png');
     await dialog.locator('[data-edge-select]').selectOption('right');
     await expect(dock).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
