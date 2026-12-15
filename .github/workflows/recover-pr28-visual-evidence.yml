@@ -1,0 +1,51 @@
+name: Recover PR 28 original visual evidence
+on:
+  push:
+    branches: [codex/pr28-evidence-recovery]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  recover:
+    if: github.repository == 'tometchy/Didaske'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Archive the exact retained CI comparator images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api 'repos/tometchy/Didaske/contents/scripts/publish-visual-diffs.py?ref=d4950ff25041cc3bfdb6a6dfd0810af83fc6adb3' --jq .content | base64 --decode > /tmp/publish-visual-diffs.py
+          python3 - <<'PY'
+          import hashlib, importlib.util
+          spec = importlib.util.spec_from_file_location("publisher", "/tmp/publish-visual-diffs.py")
+          p = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(p)
+          gh = p.GitHub("tometchy/Didaske")
+          run_id, artifact_id = 49533119485, 16875938456
+          run = gh.api(f"actions/runs/{run_id}")
+          assert run["head_sha"] == "e0bb6927d7476abdb79132261eb7eb35438562e9"
+          assert run["head_branch"] == "codex/contextual-search-filters"
+          assert run["conclusion"] == "failure" and run["event"] == "pull_request"
+          artifact = gh.api(f"actions/artifacts/{artifact_id}")
+          assert artifact["workflow_run"]["id"] == run_id and artifact["name"] == "reader-test-report"
+          assert not artifact["expired"] and artifact["size_in_bytes"] <= 256 * 1024 * 1024
+          data = gh.api(f"actions/artifacts/{artifact_id}/zip", binary=True)
+          assert "sha256:" + hashlib.sha256(data).hexdigest() == "sha256:305339f4254f458f5dad1359de889ce2b1c5ebfecffa5461ea9fecd2f5552b9a"
+          found, images = p.parse_report(data, run_id, run["head_sha"], run["run_attempt"])
+          assert len(found) == 30
+          for record in found:
+              p.validate_record(record)
+          branch, old, manifest = gh.read_evidence(28)
+          known = {(p.record_key(r), p.run_key(r)) for r in manifest["records"]}
+          added = [r for r in found if (p.record_key(r), p.run_key(r)) not in known]
+          manifest["records"].extend(added)
+          manifest["attempts"][str(run_id)] = run["run_attempt"]
+          manifest["processed"] = sorted(map(int, manifest["attempts"]))
+          if added:
+              evidence = gh.write_evidence(branch, old, manifest, added, images)
+              print(f"Archived {len(added)} exact comparisons: {evidence}")
+          else:
+              print("Already archived")
+          PY
