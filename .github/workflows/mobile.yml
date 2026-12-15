@@ -1,7 +1,6 @@
 name: Verify mobile development packages
 on:
-  pull_request:
-    paths: ['.github/workflows/mobile.yml']
+  workflow_call:
   push:
     branches: [master]
   workflow_dispatch:

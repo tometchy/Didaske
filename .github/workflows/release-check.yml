@@ -1,10 +1,8 @@
 name: Rehearse release signing
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/desktop-release.yml'
-      - '.github/workflows/release-check.yml'
-      - 'app/src-tauri/*release*'
+  workflow_call:
+  push:
+    branches: [master]
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,0 +1,32 @@
+name: Verify pull request
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  reader:
+    uses: ./.github/workflows/verify.yml
+  native:
+    uses: ./.github/workflows/native.yml
+  pages:
+    uses: ./.github/workflows/pages-build.yml
+  mobile:
+    uses: ./.github/workflows/mobile.yml
+  musl:
+    uses: ./.github/workflows/postmarketos.yml
+  signing:
+    uses: ./.github/workflows/release-check.yml
+  merge-gate:
+    name: PR verification complete
+    if: always()
+    needs: [reader, native, pages, mobile, musl, signing]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      RESULTS: ${{ toJSON(needs) }}
+    steps:
+      - name: Require success from every verification workflow
+        run: |
+          printf '%s\n' "$RESULTS"
+          jq -e 'length == 6 and all(.[]; .result == "success")' <<< "$RESULTS"
