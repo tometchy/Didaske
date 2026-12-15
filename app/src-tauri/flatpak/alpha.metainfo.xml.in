@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.didaske.Didaske.Dev</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Didaske ALPHA</name>
+  <summary>Offline Bible and ancient literature reader</summary>
+  <summary xml:lang="pl">Czytnik Biblii i literatury starożytnej offline</summary>
+  <description>
+    <p>Development testing channel of the Didaske reader. Read and compare Bible translations and ancient literature offline.</p>
+  </description>
+  <launchable type="desktop-id">com.didaske.Didaske.Dev.desktop</launchable>
+  <url type="homepage">https://didaske.com/</url>
+  <developer id="com.didaske"><name>Didaske</name></developer>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="@VERSION@" date="@DATE@" type="development"/></releases>
+</component>
