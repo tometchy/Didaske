@@ -47,6 +47,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Cache Gradle dependencies
+        if: matrix.platform == 'android'
+        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+        with:
+          cache-read-only: false
       - name: Configure Android SDK and Rust target
         if: matrix.platform == 'android'
         shell: bash
@@ -60,7 +65,7 @@ jobs:
         shell: bash
         run: |
           npm run tauri -- android init --ci --skip-targets-install
-          npm run tauri -- android build --ci --debug --target aarch64 --apk --aab
+          python3 ../scripts/retry-maven-build.py npm run tauri -- android build --ci --debug --target aarch64 --apk --aab
           shopt -s globstar nullglob
           packages=(src-tauri/gen/android/app/build/outputs/apk/**/*debug.apk)
           bundles=(src-tauri/gen/android/app/build/outputs/bundle/**/*debug.aab)
