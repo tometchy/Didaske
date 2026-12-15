@@ -34,7 +34,7 @@ test('John preserves the exact quotation boundaries and separate notes', () => {
     assert.equal(quote.text, 'Czego szukacie?');
     const notes = db.prepare(`SELECT r.text,n.body FROM verse_runs r JOIN verse_footnotes n
        USING(source_id,book_id,chapter,verse,note_ordinal)
-       WHERE r.book_id='John' AND r.chapter=3 AND r.verse=16 ORDER BY r.ordinal`).all();
+       WHERE r.source_id='TNP' AND r.book_id='John' AND r.chapter=3 AND r.verse=16 ORDER BY r.ordinal`).all();
     assert.deepEqual(notes.map(n => n.text), ['*','**']);
     assert.match(notes[0].body, /houto/);
     assert.match(notes[1].body, /agapao/);
@@ -62,7 +62,7 @@ test('folded queries find complete original records across all reading sources',
 });
 
 for (const [name, mutation, table] of [
-  ['wrong target in a valid verse', "UPDATE verse_runs SET note_ordinal=2 WHERE book_id='John' AND chapter=3 AND verse=16 AND text='*' AND kind='footnoteRef'", 'verse_runs'],
+  ['wrong target in a valid verse', "UPDATE verse_runs SET note_ordinal=2 WHERE source_id='TNP' AND book_id='John' AND chapter=3 AND verse=16 AND text='*' AND kind='footnoteRef'", 'verse_runs'],
   ['narration shown as speech', `UPDATE verse_runs SET styles='["jesus_quote"]' WHERE book_id='John' AND chapter=1 AND verse=38 AND ordinal=1`, 'verse_runs'],
   ['missing FTS entry with intact external content', `INSERT INTO corpus_fts(corpus_fts,rowid,normalized)
     SELECT 'delete',doc_id,normalized FROM search_documents WHERE target='John' AND chapter=3 AND verse=16 AND source='KJV'`, 'malformed'],
