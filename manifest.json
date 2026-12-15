@@ -1,0 +1,245 @@
+{
+  "attempts": {
+    "49529936754": 1
+  },
+  "processed": [
+    49529936754
+  ],
+  "records": [
+    {
+      "after": "9cd9f320762f4034da4806f2e085685e2b6d737b",
+      "attempt": 1,
+      "before": "d2d9d6067063612e4741ae4989cdf8eb6defb08c",
+      "diff": "e47dd22c446e91d44801293d9f2568c3b7845339",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/en-bible-contents.png",
+      "run": 49529936754
+    },
+    {
+      "after": "38ce4a6f5d8176a23c32bff697381548dc5f122e",
+      "attempt": 1,
+      "before": "bf4cd7101d3a07f8edada3f91c13411e2476b6ad",
+      "diff": "63955879b3b3a0368a999724fa25206267f0238a",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/en-bottom.png",
+      "run": 49529936754
+    },
+    {
+      "after": "90fbb32974f344e41662914b1e7c7f12f1aaebdb",
+      "attempt": 1,
+      "before": "242d81dad7fea0b1b0616da08e59aee9fa9baafd",
+      "diff": "90cf2b9cb669ef41af06fec1383d06947616a8fb",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/en-continuous-selection.png",
+      "run": 49529936754
+    },
+    {
+      "after": "863bb314a80c1c983ecc3df24fd13f59aa22b731",
+      "attempt": 1,
+      "before": "7b144d2df6daedaeeba13fae9406c598533c0c9c",
+      "diff": "731928a7288a63996f1b68d1f1991ac2d8058bde",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/en-greek-comparison.png",
+      "run": 49529936754
+    },
+    {
+      "after": "0eea8f38c159a62a374dd86c88d75373d182f6f8",
+      "attempt": 1,
+      "before": "7165b5fd7bbd42c4b36eb16eb65fa603de209567",
+      "diff": "b0dc8693e38fca1cb89677d92fa52dc4cf229a97",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/en-literature.png",
+      "run": 49529936754
+    },
+    {
+      "after": "324e3e5916aece3d2b9292a5795275cd700b8861",
+      "attempt": 1,
+      "before": "2f7406cfd797c029d222fdda02d7b2a899655d70",
+      "diff": "2727be13632e42b92bac137596cbd2ca24ec6387",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/en-reading-panels.png",
+      "run": 49529936754
+    },
+    {
+      "after": "bfbb6a18b2a0bd3e9f08715f9e3e9054427b10ea",
+      "attempt": 1,
+      "before": "1a9fef0888a424558bdaa898b56628e5d95c02a5",
+      "diff": "d793edfd35ca3d13dbcbc62762c4567f51c1677b",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/en-search-suggestions.png",
+      "run": 49529936754
+    },
+    {
+      "after": "b4333c1ef27d3731a12c8ce744621f4f098992fc",
+      "attempt": 1,
+      "before": "2a08e4c12165eec8a065f4247d97a8acb970897a",
+      "diff": "69473c8c5c13b74ad9cbe9cbec65ce77e7ee850b",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/pl-bible-contents.png",
+      "run": 49529936754
+    },
+    {
+      "after": "e5c544ca3b5366959e142cbf89e7df34d1d60d40",
+      "attempt": 1,
+      "before": "1109cff4cbda52511c0847c3f75e601dfb5a82da",
+      "diff": "e21dfd61f08ff7c4f3ffac282a4b21ede7148f09",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/pl-bottom.png",
+      "run": 49529936754
+    },
+    {
+      "after": "f93edc41e71e966dd6f5bbb2460c431b82e6ffd2",
+      "attempt": 1,
+      "before": "3adc5bc218bfeb17ae8a311c4e7f28a83eee8d14",
+      "diff": "ba1785b36afe2e2ff04f9c7efb78e2cec8415b35",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/pl-greek-comparison.png",
+      "run": 49529936754
+    },
+    {
+      "after": "d3107c05a0572bde16b407024aa53a9f0f06206a",
+      "attempt": 1,
+      "before": "9dee7c827c5cfccfda65bfb995cf43c9c88c8db3",
+      "diff": "bae75711eba11cc5443236312920d575758a9759",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/pl-literature.png",
+      "run": 49529936754
+    },
+    {
+      "after": "ad1ed04d3867bff979f0ae0c6f207bd156678e58",
+      "attempt": 1,
+      "before": "2f75d81e91ad65eafe3ad619318ab15be28f60f0",
+      "diff": "f8fb446e456af41638106b6e7d9a5cea76442389",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/pl-reading-panels.png",
+      "run": 49529936754
+    },
+    {
+      "after": "c9aedd8ebc5ec5a7224a55b4f47ce016707f7185",
+      "attempt": 1,
+      "before": "8a7c8d34ba20dfc22129b60a6cd1909268f571ca",
+      "diff": "d6ffb252ee412bf34d49a0b1b0ab00e1201bf3a4",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/desktop/pl-search-suggestions.png",
+      "run": 49529936754
+    },
+    {
+      "after": "18985aea8adb90105fd0897517f51bb6bb406248",
+      "attempt": 1,
+      "before": "0facae5a7e12fac7edf5532f5b64431fc2fe1722",
+      "diff": "b6d2b77f96cca3fda53135e7990d749321e9f66b",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/en-bible-contents.png",
+      "run": 49529936754
+    },
+    {
+      "after": "b4833223cd992613d00fc903e0baa210af68cbc3",
+      "attempt": 1,
+      "before": "5678fc9393992cb4dcba09c5dc90fa96688986fc",
+      "diff": "84197d3e42d00f1aa73ae61502b490c58f72eeb9",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/en-bottom.png",
+      "run": 49529936754
+    },
+    {
+      "after": "989409676cbef267c7eb21f3e0e67f3bc16b1f9b",
+      "attempt": 1,
+      "before": "2af26553dda117a87e7f5b7e4cd0ec2aac63b472",
+      "diff": "9b46eecaba60646a6314debbe9d42cd96cdca85d",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/en-continuous-selection.png",
+      "run": 49529936754
+    },
+    {
+      "after": "484ad83a378030ef013360238f5ea365c903999a",
+      "attempt": 1,
+      "before": "b4146246361f12c8b8513ee1a0ece85645a2562c",
+      "diff": "58f0389c3efe24b1a828e9db32add5441bce31fd",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/en-greek-comparison.png",
+      "run": 49529936754
+    },
+    {
+      "after": "a91f9b49b99969c43567796c1de22aa78031a5d0",
+      "attempt": 1,
+      "before": "060c8e82664d89eb879f05e0d6b4bbc76e628eb3",
+      "diff": "4cc19a5ec13251c27022b4f699791d642ebe79d6",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/en-literature.png",
+      "run": 49529936754
+    },
+    {
+      "after": "0e744f998f681f2aa1266270094d64a68c3523bc",
+      "attempt": 1,
+      "before": "8f5a1cb9e9bda5e7c4dcebbd4e90906190293c28",
+      "diff": "123c47a068a665c2f034b34f54dd9f45274b0f5e",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/en-reading-panels.png",
+      "run": 49529936754
+    },
+    {
+      "after": "38ccf3b4038578388f4ffb10747b4857e9cb8476",
+      "attempt": 1,
+      "before": "9f2b0095b0cd8412725b4b7e65a6b8b322490e26",
+      "diff": "d831bc197eaea2c4c9bac2a1665333de72d3494a",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/en-search-suggestions.png",
+      "run": 49529936754
+    },
+    {
+      "after": "0f03c0ec7cc4a5403dc493e1716d20709ea23e20",
+      "attempt": 1,
+      "before": "054b95194e98fd988a2d3ae444b3c2e8638d6b53",
+      "diff": "6a31647dc8f83bf139464245f292cef1413ddccf",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/pl-bible-contents.png",
+      "run": 49529936754
+    },
+    {
+      "after": "fc2474a093fa7b58e878cfdeddedb83f0f9e88ed",
+      "attempt": 1,
+      "before": "ea9c08ef7fd932dda7d2d17e85a6597a9e5b2030",
+      "diff": "efe4b78800921565a13956f1448f5527c9e61268",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/pl-bottom.png",
+      "run": 49529936754
+    },
+    {
+      "after": "82f3447edd070424d26a01dee464fe260bebfab3",
+      "attempt": 1,
+      "before": "17210c17aa7c3552918a5e9806df681657ddc335",
+      "diff": "8086c7278454c097bebd928576fa4206fcf02646",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/pl-greek-comparison.png",
+      "run": 49529936754
+    },
+    {
+      "after": "d102e29cfc6a5a0d42a24058d9f54c390b70191b",
+      "attempt": 1,
+      "before": "ec80ccf64fedaad0b09521b02f64c738800c7919",
+      "diff": "14049f56a23b602b27eb2231b41740be261d20a2",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/pl-literature.png",
+      "run": 49529936754
+    },
+    {
+      "after": "2bc57872c057d03a8b68db71f4c0444022eb1a58",
+      "attempt": 1,
+      "before": "c32e25077c2be38afaba39e531b09f3a387888c6",
+      "diff": "e9f0dc670b62604b23b692061dddfa3cc0615f32",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/pl-reading-panels.png",
+      "run": 49529936754
+    },
+    {
+      "after": "407a56418987bb20b386c84f24575682008a7ae0",
+      "attempt": 1,
+      "before": "ccbcd092c1ea00a593d8c7cc047af7a015dcc22e",
+      "diff": "c711c0ffceb83e53f187e8613bcaa77ec502f2b0",
+      "head": "2611c40a845087ea91ce1d05d7fa927c69b59f46",
+      "path": "tests/visual/baseline/phone/pl-search-suggestions.png",
+      "run": 49529936754
+    }
+  ],
+  "version": 1
+}
