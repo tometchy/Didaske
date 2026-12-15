@@ -21,3 +21,18 @@ CREATE TABLE strong_tokens(book_id TEXT REFERENCES books,chapter INTEGER,verse I
 CREATE INDEX strong_grammar ON strong_tokens(strong,grammar,form_key);
 CREATE TABLE form_senses(form_key TEXT NOT NULL,form TEXT NOT NULL,source TEXT NOT NULL,polish TEXT,english TEXT,grammar TEXT,code TEXT,pronunciation TEXT,lemma TEXT,raw_record TEXT NOT NULL);
 CREATE INDEX sense_lookup ON form_senses(form_key);
+CREATE TABLE greek_examples(
+    strong INTEGER PRIMARY KEY, book_id TEXT NOT NULL, chapter INTEGER NOT NULL, verse INTEGER NOT NULL, position INTEGER NOT NULL,
+    FOREIGN KEY(book_id,chapter,verse,position) REFERENCES strong_tokens
+);
+CREATE TABLE greek_families(
+    family TEXT PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL, pl TEXT, en TEXT
+) WITHOUT ROWID;
+CREATE TABLE greek_family_members(
+    strong INTEGER REFERENCES greek_examples, family TEXT REFERENCES greek_families, role TEXT NOT NULL, ordinal INTEGER NOT NULL,
+    PRIMARY KEY(strong,family)
+) WITHOUT ROWID;
+CREATE INDEX greek_family_lookup ON greek_family_members(family);
+CREATE TABLE greek_form_lemmas(
+    form_key TEXT, strong INTEGER REFERENCES greek_examples, PRIMARY KEY(form_key,strong)
+) WITHOUT ROWID;

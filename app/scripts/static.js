@@ -94,8 +94,10 @@ function* inventory() {
       for (const {chapter} of chapters) if (!sample || (book==="J" && [1,2,3,4].includes(chapter))) yield {kind:"chapter",source,book,chapter};
     }
   }
-  const where=sample ? "WHERE b.abbr='J' AND v.chapter IN (1,2,3,4)" : "";
+  // Include the cross-book example reached through the root of John 1:5.
+  const where=sample ? "WHERE (b.abbr='J' AND v.chapter IN (1,2,3,4)) OR (b.abbr='Mt' AND v.chapter=1 AND v.verse=20)" : "";
   for (const row of db.prepare(`SELECT DISTINCT b.abbr AS book,v.chapter,v.verse FROM verses v JOIN books b USING(book_id) ${where} ORDER BY book,chapter,verse`).iterate()) yield {kind:"verse",...row};
+  for (const {family} of db.prepare("SELECT family FROM greek_families ORDER BY family").iterate()) yield {kind:"family",family};
   if (sample) {
     const rows=db.prepare("SELECT DISTINCT form_key AS key FROM form_senses WHERE form_key IN (SELECT form_key FROM strong_tokens WHERE book_id='John' AND chapter=1 AND verse=1)").all();
     for (const {key} of rows) yield {kind:"entry",key};
@@ -167,7 +169,7 @@ for (const row of inventory()) {
     const model=await view(route,read);
     if (model.missing) throw new Error("Inventory references absent content: "+url);
     const study = await studySections(route);
-    const html=["entry","verse"].includes(route.kind) ? standaloneHtml(route,model,assets,study) : documentHtml(route,model,assets,study);
+    const html=["entry","verse","family"].includes(route.kind) ? standaloneHtml(route,model,assets,study) : documentHtml(route,model,assets,study);
     write(join(rel,"index.html"),html);
     groups[row.kind]=(groups[row.kind] ?? 0)+Buffer.byteLength(html);
     if (!["literatureFilter","search"].includes(route.kind)) {

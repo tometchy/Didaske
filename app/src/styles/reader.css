@@ -290,3 +290,23 @@ dialog.magnifier { max-height:80dvh; }
 @media (prefers-reduced-motion: reduce) {
   .reader-skeleton::before { animation: none; background: #8885; }
 }
+
+.word-context, .family-summary, .family-forms, .no-parts, .family-list small {
+  color:var(--muted); font-size:.88rem;
+}
+.word-context { margin-bottom:.55rem; }
+.word-context span { display:inline-block; color:var(--ink); font-size:1.04rem; margin-inline-start:.35rem; }
+.word-context b { color:var(--accent); }
+.word-parts {
+  border-inline-start:3px solid #ac8050; background:var(--sand);
+  padding:.32rem .75rem; font-size:.93rem; overflow-wrap:anywhere;
+}
+.word-parts span { color:var(--muted); margin-inline-end:.4rem; font-size:.85rem; }
+.word-parts a, .family-forms a, .family-list a {
+  display:inline-block; padding-block:.16rem; font:600 1.05rem/1.5 Georgia,"DejaVu Serif",serif;
+}
+.family-summary b { color:var(--ink); }
+.family-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr)); gap:0 1.4rem; list-style:none; padding:0; margin:.6rem 0; overflow-wrap:anywhere; }
+.family-list li { padding:.35rem 0; border-top:1px solid var(--rule); }
+.family-list small { margin-inline-start:.35rem; white-space:nowrap; }
+.family-list span { display:block; font-size:.92rem; }

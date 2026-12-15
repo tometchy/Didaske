@@ -6,6 +6,8 @@ async function showLayers(page) {
   const selector = page.locator('.layer-selector summary');
   await selector.click();
   for (const layer of layers) await page.locator('[data-layer="' + layer + '"]').check();
+  // Wait for the selected layers to replace their placeholders before counting glosses.
+  await expect(page.locator('.aligned').first()).not.toHaveAttribute('aria-busy','true',{timeout:45000});
   await expect(page.locator('.unit').first().locator('.gloss')).toHaveCount(layers.length);
   await selector.click();
 }
