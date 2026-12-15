@@ -32,12 +32,13 @@ export class HtmlCompactor {
     // shell contract). Alias pages are already tiny; no need to reparse them.
     const offset = html.search(/<div id=(?:"app"|app)>/);
     const prefix = offset < 0 ? html : html.slice(0,offset);
-    const fragment = offset < 0 ? "" : html.slice(offset);
+    const tail = html.endsWith("</body></html>") ? "</body></html>" : "";
+    const fragment = offset < 0 ? "" : html.slice(offset,html.length-tail.length);
     const key = group;
     const sample = offset >= 0 && !Object.hasOwn(r.samples,key);
     if (offset >= 0) {
       try {
-        const candidate = prefix + await minify(fragment,safe);
+        const candidate = prefix + await minify(fragment,safe) + tail;
         // Keep the independent archive verifier's study-anchor marker contract.
         const markers = s => (s.match(/ data-study>/g) ?? []).length;
         if (bytes(candidate) < bytes(html)) {
@@ -45,7 +46,7 @@ export class HtmlCompactor {
           else r.rejected++;
         }
         if (sample) {
-          const aggressive = prefix + await minify(fragment,{...safe,collapseWhitespace:true});
+          const aggressive = prefix + await minify(fragment,{...safe,collapseWhitespace:true}) + tail;
           const measure = s => ({bytes:bytes(s),gzipBytes:gzipSync(s).length,brotliBytes:brotliCompressSync(s).length});
           r.samples[key] = {original:measure(html),selected:measure(result),
             whitespaceCandidate:{...measure(aggressive),equivalent:sameDocument(html,aggressive)}};

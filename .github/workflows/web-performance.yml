@@ -33,7 +33,7 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: actions/checkout@v4
         with:
-          ref: $GH{{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.sha }}
           path: comparison-base
       - name: Build and measure base
         if: github.event_name == 'pull_request'
@@ -56,7 +56,7 @@ jobs:
               sleep .2
             done
             for item in home:/pl/ verse:/en/Biblia/Werset/J/3/16/; do
-              "$RUNNER_TEMP/lighthouse/node_modules/.bin/lighthouse" "http://127.0.0.1:$port/${item#*:}" \
+              "$RUNNER_TEMP/lighthouse/node_modules/.bin/lighthouse" "http://127.0.0.1:$port${item#*:}" \
                 --only-categories=performance,seo --chrome-flags="--headless --no-sandbox" \
                 --output=json --output-path="$RUNNER_TEMP/web-perf/${revision}-${item%%:*}.json" --quiet
             done
