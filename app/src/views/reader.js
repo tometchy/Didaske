@@ -116,15 +116,14 @@ export async function view(route, read, layers = {}, continuous = false) {
     const selected = source ?? (sources.find(row => row.source_id === preferred) ?? sources[0])?.source_id;
     if (!selected || !sources.some(row => row.source_id === selected)) return missing();
     const books = await read("books", [selected]);
-    const search = localized({kind:"search", locale, scope:"bible", source:selected}, locale);
     const contents = [t.oldTestament, t.newTestament].map((heading, testament) => {
       const links = books.filter(row => row.new_testament === testament)
         .map(row => a("book", bookName(locale, row), {book:row.abbr, source:selected}));
       return links.length ? `<section class="testament"><h2>${esc(heading)}</h2>${grid(links, "books")}</section>` : "";
     });
     return model(t.catalog, editionSwitcher(t.translation, selected, sources.filter(row => row.source_id !== selected)
-      .map(row => a("translation", row.source_id + " · " + row.name, {source:row.source_id}))) +
-      contents.join("") + `<p><a href="${esc(search)}">${t.search} · ${esc(selected)}</a></p>` + sourceCredit(selected, t));
+      .map(row => a("translation", row.source_id + " · " + row.name, {source:row.source_id})), undefined, {translation:selected, lang:sources.find(row => row.source_id === selected).language}) +
+      contents.join("") + sourceCredit(selected, t));
   }
   if (route.book) {
     const [b] = await read("lookupBook",[route.book]);
@@ -143,7 +142,7 @@ export async function view(route, read, layers = {}, continuous = false) {
       const picker = editionSwitcher(t.translation, source, editions.filter(row => row.source_id !== source).map(row => {
         const target = row.chapters.includes(chapter) ? "chapter" : row.chapters.length ? "book" : "translation";
         return a(target, row.source_id, {source:row.source_id});
-      }));
+      }), undefined, {translation:source, lang:editions.find(row => row.source_id === source).language});
       if (kind === "book") return model(name, picker + section(t.chapters,
         chapterLinks(t, chapters, (chapter, options) => a("chapter", chapter, {chapter}, options))) + sourceCredit(source,t));
       if (!chapters.includes(chapter)) return missing();

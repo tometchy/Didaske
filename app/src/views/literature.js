@@ -1,4 +1,4 @@
-import { editionPreferenceKey, localized } from "../routes.js";
+import { editionPreferenceKey } from "../routes.js";
 import { catalog } from "../i18n/index.js";
 import { editionSwitcher, esc, grid, link, section } from "./html.js";
 
@@ -33,7 +33,7 @@ export async function literatureNavigation(read, {locale, author, work, legacyWo
   }));
   const label = editionLabel(selected, editions, t);
   const key = editionPreferenceKey(legacyWork ? {kind:"work", work:legacyWork} : {kind:"literaryWork", author, work});
-  return {selected, divisions, label, picker:editionSwitcher(t.edition, label, links, key)};
+  return {selected, divisions, label, picker:editionSwitcher(t.edition, label, links, key, {author,work,edition:selected.edition_id,lang:selected.language})};
 }
 
 function credit(edition, t) {
@@ -52,10 +52,6 @@ export async function literatureView(route, read) {
   if (kind !== "literature") crumbs.push(a("literature", t.literature));
 
   const authors = await read("literatureAuthors");
-  const search = (label) => {
-    const href = localized({kind:"search", locale, scope:"literature", author, work, edition}, locale);
-    return `<p><a href="${esc(href)}">${esc(t.search)} · ${esc(label)}</a></p>`;
-  };
   if (kind === "literature" || kind === "literatureFilter") {
     const active = route.classification ?? "all";
     if (active !== "all" && !classifications.includes(active)) return missing();
@@ -67,8 +63,7 @@ export async function literatureView(route, read) {
     const list = authors.filter(row => active === "all" || row.classification === active)
       .map(row => a("literaryAuthor", row["name_" + locale], {author:row.author_id}));
     return model(t.literature, section(t.authors,
-      `<nav class="catalog-filters" aria-label="${esc(t.authors)}">${filters}</nav>` + grid(list)) +
-      search(t.literature));
+      `<nav class="catalog-filters" aria-label="${esc(t.authors)}">${filters}</nav>` + grid(list)));
   }
 
   const person = authors.find(row => row.author_id === author);
@@ -81,7 +76,7 @@ export async function literatureView(route, read) {
       ? a("work", localTitle(row, locale), {work:row.legacy_work_id})
       : a("literaryWork", localTitle(row, locale), {work:row.work_id}));
     return model(name, (description ? `<p>${esc(description)}</p>` : "") +
-      section(t.workList, grid(items)) + search(name));
+      section(t.workList, grid(items)));
   }
 
   crumbs.push(a("literaryAuthor", name));
@@ -101,7 +96,7 @@ export async function literatureView(route, read) {
       ? a("passage", row.label, {work:selectedWork.legacy_work_id, chapter:row.division_id})
       : a("literaryDivision", row.label, {edition:selected.edition_id, division:row.division_id});
     return model(title, picker + section(selectedWork.legacy_work_id ? t.chapters : t.divisions,
-      grid(divisions.map(destination), "numbers")) + search(edition ? title + " · " + label : title) + credit(selected, t));
+      grid(divisions.map(destination), "numbers")) + credit(selected, t));
   }
 
   crumbs.push(a("literaryEdition", label));

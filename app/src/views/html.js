@@ -1,5 +1,6 @@
 import { basePath, localized, pathFor, publicOrigin } from "../routes.js";
 import { catalog } from "../i18n/index.js";
+import { composeSearch } from "../search-query.js";
 
 export const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export function link(route, text, options = {}) {
@@ -9,12 +10,13 @@ export function link(route, text, options = {}) {
 }
 export const grid = (items, className = "") => `<ul class="grid ${className}">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
 export const section = (title, body) => `<section><h2>${esc(title)}</h2>${body}</section>`;
-export function editionSwitcher(label, selected, links, workKey) {
+export function editionSwitcher(label, selected, links, workKey, searchContext) {
   const caption = esc(label + " · " + selected);
   const work = workKey ? ` data-edition-work="${esc(workKey)}"` : "";
+  const context = searchContext ? ` data-search-context="${esc(composeSearch(searchContext))}"` : "";
   return links.length
-    ? `<details class="edition-switcher"${work}><summary>${caption}</summary><div>${links.join("")}</div></details>`
-    : `<p class="edition-line">${caption}</p>`;
+    ? `<details class="edition-switcher"${work}${context}><summary>${caption}</summary><div>${links.join("")}</div></details>`
+    : `<p class="edition-line"${context}>${caption}</p>`;
 }
 export function chrome(route, model) {
   const { locale } = route, t = catalog[locale];
