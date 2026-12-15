@@ -146,9 +146,18 @@ for (const locale of ['pl','en']) {
     await verify([2,4]);
     await page.goto(base+'1/');
     await verify([2]);
-    await page.goto(base+'21/');
+    // The sample static build only emits John 1–4; use the live reader for other chapters.
+    await page.goto(base);
+    await expect(page.getByRole('tab')).toBeVisible();
+    await page.locator('main [data-body] a[href="'+base+'21/"]').click();
+    await expect(page).toHaveURL(base+'21/');
     await verify([20]);
-    await page.goto('/'+locale+'/Biblia/TR/Flm/1/');
+    const single = '/'+locale+'/Biblia/TR/Flm/';
+    await page.goto(single);
+    await expect(page.getByRole('tab')).toBeVisible();
+    await page.locator('main [data-body] a[href="'+single+'1/"]').click();
+    await expect(page).toHaveURL(single+'1/');
+    await expect(page.locator('main .passage[data-chapter="1"]')).toHaveCount(1);
     await expect(page.locator('main .pager')).toHaveCount(0);
   });
 }

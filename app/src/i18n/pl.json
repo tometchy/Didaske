@@ -320,5 +320,6 @@
   "searchPrevious": "Poprzednia",
   "searchNext": "Następna",
   "searchSearching": "Wyszukiwanie…",
-  "searchHelp": "Wpisz początek słowa (np. mil lub mił*) albo ujmij całe słowo lub frazę w cudzysłów. Wielkość liter i znaki diakrytyczne nie mają znaczenia. Użyj podpowiedzi translation:, book:, in: i lang: oraz operatorów AND, OR, NOT i nawiasów. Przechodź między stronami po 50 wyników."
+  "searchHelp": "Wpisz początek słowa (np. mil lub mił*) albo ujmij całe słowo lub frazę w cudzysłów. Wielkość liter i znaki diakrytyczne nie mają znaczenia. Użyj podpowiedzi translation:, book:, in: i lang: oraz operatorów AND, OR, NOT i nawiasów. Przechodź między stronami po 50 wyników.",
+  "greekInferredCode": "Kod wywnioskowany ze zgodnej formy i numeru Stronga"
 }

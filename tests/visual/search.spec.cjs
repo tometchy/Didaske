@@ -6,7 +6,9 @@ for (const locale of ['pl', 'en']) {
     await page.goto('/' + locale + '/Biblia/TNP/J/3/');
     const field = page.locator('header input[name=q]');
     const suggestions = page.locator('header .search-suggestions');
-    await page.locator('#v30').scrollIntoViewIfNeeded();
+    // The static chapter is visible before startup mounts the reading pane and
+    // restores its scroll position. Scroll the mounted verse, not the static one.
+    await page.locator('[data-pane="main"] .reading-pane-body #v30').scrollIntoViewIfNeeded();
     await expect(field).toBeInViewport();
     await field.click();
     await expect(suggestions.getByRole('button', {name:'AND', exact:true})).toBeVisible();
