@@ -14,8 +14,6 @@ def main():
     repo, sha = os.environ["GH_REPO"], os.environ["RELEASE_SHA"]
     deadline = time.monotonic() + 115 * 60
     while True:
-        if api(f"repos/{repo}/branches/master")["commit"]["sha"] != sha:
-            raise SystemExit("Superseded master revision; no release")
         pending = []
         version = None
         for workflow in WORKFLOWS:

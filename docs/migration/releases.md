@@ -65,9 +65,9 @@ After the draft asset digests match the signed build, the publisher makes the ta
 
 Standalone testing keeps the existing `com.didaske.Didaske.Dev` identifier and WebView origin so a subsequent install uses the existing profile. The release workflow leaves Notes sign-in disabled until both public identifiers, `DIDASKE_GITHUB_APP_ID` and `DIDASKE_GITHUB_CLIENT_ID`, are set in the release environment. Add them after the writable Notes gates pass. User authorization runs through Device Flow on the device. The updater is compiled into the standalone build only and checks that it is running from an actual AppImage or a packaged NSIS install. The reader checks on startup and at approximately 15-minute intervals while active. **Application** offers an immediate check. The signed catalog and package signatures bind each platform, version, URL, size and digest to the same release. A new version appears in the reader with **Install and restart** and **Later**. The reader defers installation while an editor has open changes or a save is in progress. Existing versions remain available in GitHub Releases for recovery.
 
-### Google Play private internal testing
+### Google Play internal testing and production
 
-The owner-approved private channel uses the existing Android identity and version sequence, a separate upload key, and the Google Play internal track only. Follow the [one-time enrollment and automated release guide](google-play.md); publication is opt-in and does not replace the direct APK or public release gates.
+The owner-approved Play channels use the existing Android identity and version sequence and separate upload, internal and production credentials. Each verified master push submits internal testing first, then immediately submits the same bundle to production when separately activated after Google grants production access and all applicable release gates are approved. Follow the [one-time enrollment and automated release guide](google-play.md).
 
 ### Android release APK and the Application page
 

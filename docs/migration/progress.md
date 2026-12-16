@@ -1,5 +1,10 @@
 # Didaske implementation checkpoint
 
+## Google Play dual-channel automation, 16 December 2026
+
+Owner requested both internal and production channels on each verified master push, with immediate production review submission rather than a weekly schedule. PR #36 now queues verified pushes, commits internal first, then independently commits production using the same existing bundle/version code, with a separate master-only environment and opt-in production flag. No waiting for Google approval; older/superseded releases are not downgraded. Google may restart review on later submissions. Production is disabled until owner completes access, rights and release gates, and configures Standard Publishing. Last verified: inspected current PR head 2011bae0e7e06bc9b7ed4c473cb56e0a7b145f70, master and open PRs; prior CI was running. Added mock promotion, rejection, no-downgrade and existing-bundle tests; new hosted results pending. Next inspect latest integrated PR checks and actual Android signing rehearsal. No live Play credentials, merge or deployment performed.
+
+
 ## Google Play internal testing, 16 December 2026
 
 Owner selected private Play Internal Testing with automatic updates after successful master verification. Base 541fa48ac05bd8725d9986d0ad3f83b33f601e4d. New opt-in workflow waits for the seven existing exact-SHA master checks, uses the shared Android version code, signs an AAB with a separate upload key and restricts publishing to the internal track. Existing direct APK and desktop/Pages distribution remain unchanged. Actual AAB signing rehearsal and publisher mock tests join the existing PR gate. Last verified: repository master, existing Android build/sign scripts and workflow triggers inspected through GitHub API. Hosted checks have not yet executed for this change. Next inspect all seven PR groups, signing rehearsal and test results, update the branch if master advances. Owner must complete Play account registration, first upload, protected environment setup, rights and physical upgrade checks as described in [Google Play setup](google-play.md). No credentials, real publication, F-Droid submission or merge authorized.
