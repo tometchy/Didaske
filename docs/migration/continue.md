@@ -1,10 +1,6 @@
-# Continue the Didaske migration
+# Continue Didaske development
 
-Read the [current checkpoint](progress.md) first. Use its next task and revision to resume after a model switch. The [roadmap](migration-roadmap.md) defines acceptance and release gates. The [literature requirements](literature-expansion.md) define the expansion the owner approved. The older planning documents describe the starting position of the migration.
-
-To start a fresh session with Sol xhigh, the owner can use this prompt:
-
-> Read AGENTS.md and docs/migration/progress.md. Complete the next available task named in the checkpoint using its specification. Verify its acceptance criteria, update the checkpoint and follow the Git workflow for this checkout.
+Migration is complete as a project phase. Start with [AGENTS.md](../../AGENTS.md), the [ADR policy](../adr/README.md), the requested change and current GitHub issues/PRs. If resuming an existing PR, read its own ADR and verify the actual head and CI. The roadmap and literature requirements are historical planning references and retain applicable acceptance and release gates.
 
 ## First five minutes
 
@@ -18,12 +14,12 @@ To start a fresh session with Sol xhigh, the owner can use this prompt:
    ps -eo pid,etime,comm | rg 'python|node|cargo|WebKit|chrom'
    ```
 
-2. Compare the checkpoint's tested revision with the checkout. Inspect intervening changes in the files relevant to the task. Use the branch and pull request workflow in AGENTS.md in every checkout. Preserve other people's staged and unstaged work.
-3. If the owner asks for a particular feature or fix, follow that request. For a general request to continue, take the first unfinished task in the checkpoint whose inputs are available. The [growth inventory](corpus-growth-inventory.md) and [Pages and library design](pages-library-design.md) describe the long-term plan. The current Philo corpus, editions and gaps are documented in the [source inventory](../../input-raw/philo/README.md).
+2. Compare the current PR ADR's tested revision with the checkout. Inspect intervening changes in the files relevant to the task. Use the branch and pull request workflow in AGENTS.md in every checkout. Preserve other people's staged and unstaged work.
+3. If the owner asks for a particular feature or fix, follow that request. For a general request to continue, inspect actionable open issues and unfinished PRs; follow the exception-only security policy in AGENTS.md. Do not treat historical records as a task queue. The [growth inventory](corpus-growth-inventory.md) and [Pages and library design](pages-library-design.md) describe the long-term plan. The current Philo corpus, editions and gaps are documented in the [source inventory](../../input-raw/philo/README.md).
 
-## Expansion work after the inventory
+## Historical expansion acceptance reference
 
-Each row gives acceptance criteria for part of the expansion. Check the latest results in the checkpoint before starting a row. The Literature implementation uses `data/build/literature-catalog.json`, `data/build/literature.py`, `app/src/literature-queries.json` and `app/src/views/literature.js`. For a quick end-to-end check, open Literature in the installed app, select either author, and for Philo open *On the Creation of the World* in Greek or English. The first division contains section 24 in both editions.
+Each row gives acceptance criteria for part of the expansion. These are historical acceptance criteria, not a current backlog. Check current code and ADR evidence when relevant to the requested work. The Literature implementation uses `data/build/literature-catalog.json`, `data/build/literature.py`, `app/src/literature-queries.json` and `app/src/views/literature.js`. For a quick end-to-end check, open Literature in the installed app, select either author, and for Philo open *On the Creation of the World* in Greek or English. The first division contains section 24 in both editions.
 
 | Work item | Starting point | Evidence needed to finish |
 | --- | --- | --- |
@@ -32,9 +28,9 @@ Each row gives acceptance criteria for part of the expansion. Check the latest r
 | **Audit and import Philo.** Source research can start independently. Integration uses the catalog and delivery decision. | Follow section 3 of the literature requirements. Pin each source revision, trace per-edition rights and preserve checksums, attribution, CTS references, extant languages and coverage gaps. Use the existing converter and verification conventions. | Account for every candidate work and edition. Two imports of admitted editions agree. Check the named passage fixtures against the source, including numbering differences and fragments. Exercise missing Polish text with the Polish UI. Add independent evidence for the new corpus while keeping the original reference check. |
 | **Verify scoped search and expanded distribution.** Use the approved editions and catalog. | Trace the FTS build, the named search query, its native/WASM callers and result links. Exercise collection, author, work and edition filters, Greek forms, English text and Bible-only queries. | The two adapters agree for available content. A partial offline library is labeled as such. Results open the correct edition and section. Repeat the inventory measurements on the expanded deliverable and run full archive verification. Record the M15 staging evidence when that gate is authorized. |
 
-## Separate migration gates
+## Applicable release and acceptance gates
 
-Use the corresponding row when the owner asks for that work or its prerequisites arrive. The checkpoint lists the evidence already collected for each target.
+Use the corresponding row when the owner asks for that work or its prerequisites arrive. The historical ADRs and current PR evidence record results for each target.
 
 | Roadmap gate | Input needed | Acceptance evidence |
 | --- | --- | --- |
@@ -43,7 +39,7 @@ Use the corresponding row when the owner asks for that work or its prerequisites
 | M04a, M06, M16–M19, installed targets | Two successive packages with stable identity/profile on the target, device access and the relevant channel credentials when signing is required. | Record package versions and hashes, OS/WebView, synthetic pending payload digest across restart and upgrade, and signed update/recovery evidence per offered channel. Mint already has a development Flatpak upgrade result. Keep simulator, CI and physical-device results individually identified. |
 | M15, M20–M21, public site and cutover | Source rights, approved staging, control of domain/HTTPS and the release prerequisites in the roadmap. | Verify actual hosting responses and the full staging deployment against 800,000,000 served bytes and eight minutes. Rehearse rollback and canary. The tag-writer handover needs explicit cutover approval. Retirement follows the observation window. |
 
-## Verification and checkpoint
+## Verification and PR ADR
 
 Use the current [GitHub Actions PR verification](../../.github/workflows/pr-verification.yml) as the technical source of truth; the [checkout validation commands](../../README.md#verify-a-checkout) are optional local equivalents. Follow the [CI audit](ci-audit.md) and AGENTS.md for latest-head success, Draft/Ready transitions and separate acceptance gates. The Didaske screenshot runner rebuilds SQLite and Vite, checks the local tag route, then runs CodeceptJS and Playwright against its own loopback server. Its comparison uses `tests/visual/baseline/`. On failure inspect `screenshots/results/` and `screenshots/report/`. Follow AGENTS.md for setup and intentional baseline review.
 
@@ -56,7 +52,7 @@ PLAYWRIGHT_BROWSERS_PATH="$(realpath ../KazdyDzienZJezusem/artifacts/playwright)
 
 For optional local diagnosis, build the full archive with `npm --prefix app run build:pages:tar`, then run `python3 app/scripts/check-pages.py --tar`, or use the [native reader checks](../../app/src-tauri/README.md#build-and-check). Keep generated outputs under their ignored build paths. Open a Draft PR to run the complete hosted verification and mark it Ready for review only after the actual latest-head checks and applicable separate requirements pass, as described in AGENTS.md.
 
-At each milestone and before interruption, update [progress.md](progress.md) with the following information. Keep historical results attributed to their revision.
+At each milestone and before interruption, update only the current PR's own [timestamped ADR](../adr/README.md) with the following information. Keep historical results attributed to their revision. Final latest-head evidence belongs in the PR description and live checks.
 
 ```text
 Tested revision and local changes:

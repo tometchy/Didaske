@@ -1,10 +1,10 @@
-# Didaske implementation workspace
+# Didaske development workspace
 
-Read `docs/migration/progress.md` before resuming. Update it at each milestone with the last verified command, remaining work and blockers so interruptions never lose project state. Follow the dependency and release gates in `docs/migration/migration-roadmap.md`. Work in this repository. Preserve the source checkout and its production service.
+The owner declared the migration phase complete on 16 December 2026. Work on Didaske as an actively developed standalone product. Read the [ADR policy](docs/adr/README.md), the relevant existing ADRs and applicable project documentation. Start from the owner's request or an actionable issue/PR, not historical migration milestones. Preserve the source checkout and production service; existing applicable security, editorial, physical-device, CI and release gates still apply.
 
-After reading the checkpoint, use the [continuation guide](docs/migration/continue.md) to locate the active task, its acceptance criteria and verification commands.
+Every human- or agent-authored development PR creates its own timestamp-only UTC ADR under `docs/adr/` and updates only that record throughout the task. Use the format `YYYY-MM-DDTHH-MM-SS.mmmZ.md`; put the title inside the file, never use sequential numbers or a shared index. Record revisions, decisions, actual results, failures, blockers, running jobs/log links and exact next actions at milestones and before interruption. Resume the same PR from its own ADR and actual Git/CI state. Do not modify previous PR records; supersede decisions with a new ADR. Routine automated dependency PRs are exempt from manual ADR creation; manual remediation is not. Keep credentials and private note contents out of ADRs. Use live PR checks/description for final verification of the ADR-containing revision.
 
-Rate limits can interrupt a session without warning, and Rider can crash at any time. Keep `docs/migration/progress.md` current throughout the task. Record the revision, changes, last successful validation, failures, decisions, running jobs and their log locations, and the next concrete command. Update it when starting long-running work and when each result arrives. When the conversation context grows large, update the checkpoint and compact the conversation. On resumption, read the checkpoint and inspect Git, running jobs, and their logs before repeating work. Keep credentials and private note contents out of checkpoints.
+Use the [development continuation guide](docs/migration/continue.md) for workflow and applicable acceptance criteria.
 
 This is the standalone Tauri 2 and static web repository. The Git and reader conventions below apply here. The legacy ASP.NET, Redis, Compose, GtdSystem and Cloudflared service belongs to the source repository. Didaske screenshot checks run against a fresh Didaske build in GitHub Actions (or an optional development checkout), never against production. Preserve historical baselines separately. Publishing Pages, signed packages, data releases and switching the domain require the respective migration gates.
 
@@ -59,9 +59,9 @@ These rules apply to laptop and hosted checkouts.
 2. Preserve local and remote history and unrelated staged and unstaged work. Use an isolated worktree if needed to leave the user's working branch intact.
 3. Implement and commit only task changes. Optional local checks can accelerate development; publish the task branch and open a Draft PR targeting the default branch so the complete hosted verification can execute.
 4. Check the remote default branch before publishing and before declaring readiness. Integrate incoming changes without rewriting shared history and verify the resulting revision in CI.
-5. Inspect the complete GitHub Actions results for the latest PR head, review required visual evidence and applicable manual gates, fix failures and resolve conflicts. Record actual verification and limitations in the PR description and checkpoint.
+5. Inspect the complete GitHub Actions results for the latest PR head, review required visual evidence and applicable manual gates, fix failures and resolve conflicts. Record actual verification and limitations in the PR description and the PR's own ADR.
 6. Verify the PR is open and targets the correct repository and branch. Mark Ready for review only after all requirements pass; otherwise leave or return to Draft. Give the owner the direct PR URL and the actual validation results.
-7. Leave merge and release to the owner unless explicitly authorized. Follow the Didaske migration gates for deployment, preserve the legacy service, and verify post-merge checks and related functionality until green after any authorized merge.
+7. Leave merge and release to the owner unless explicitly authorized. Follow the applicable Didaske release gates for deployment, preserve the legacy service, and verify post-merge checks and related functionality until green after any authorized merge.
 
 ## Safety
 

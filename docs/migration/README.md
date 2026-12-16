@@ -1,6 +1,6 @@
-# Didaske migration plan
+# Didaske migration plan (historical)
 
-For ongoing work, start with the [implementation checkpoint](progress.md) and [continuation guide](continue.md). The architecture review below records the original plan.
+Migration is complete as a project phase. For ongoing development, start with the [ADR policy](../adr/README.md) and [continuation guide](continue.md). The architecture review below records the original plan, not the current backlog. Applicable release gates remain in force.
 
 Architecture review, 19 November 2026. The [repository audit](repository-audit.md)
 is based on the reader and corpus at [fe43220](https://github.com/tometchy/KazdyDzienZJezusem/commit/fe4322096769fe01b2e23fb6efa7594cfd6f13b5).

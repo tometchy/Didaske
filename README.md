@@ -146,6 +146,6 @@ Accepted changes become visible in the public reader when the matching snapshot 
 
 ## Project status and sources
 
-Read the [implementation checkpoint](docs/migration/progress.md) for verified behavior and remaining release gates. The [roadmap](docs/migration/migration-roadmap.md) records the complete migration and cutover criteria. Public web reading is anonymous and read-only. Native GitHub sign-in requires registration of a GitHub App and a configured build.
+Read the [development ADRs](docs/adr/README.md) for decisions and historical verification evidence; consult current issues, PRs and applicable release gates for active work. The [roadmap](docs/migration/migration-roadmap.md) records the complete migration and cutover criteria. Public web reading is anonymous and read-only. Native GitHub sign-in requires registration of a GitHub App and a configured build.
 
 The transferred texts retain their original notices. Application code is licensed under the root [LICENSE](LICENSE). Source and channel-specific conditions are recorded in the [redistribution matrix](docs/migration/repository-audit.md).
