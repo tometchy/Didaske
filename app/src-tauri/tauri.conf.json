@@ -18,7 +18,7 @@
   },
   "bundle": {
     "active": true,
-    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "icon": ["icons/icon.png", "icons/256x256.png", "icons/512x512.png", "icons/icon.ico"],
     "shortDescription": "A bilingual offline Bible reader",
     "category": "Education"
   }
