@@ -15,7 +15,7 @@ export function searchParts(query, completedOnly = false) {
 }
 
 // Compile text and operators separately. Only this function generates FTS syntax.
-export function searchExpression(text) {
+export function searchExpression(text, core = false) {
   const tokens = text.match(/"[^"]*"|"|[()]|[^\s"()]+/gu) ?? [];
   const output = [];
   let depth = 0, expectsText = true;
@@ -31,7 +31,10 @@ export function searchExpression(text) {
     if (token.startsWith('"')) {
       const folded = fold(token.slice(1, -1));
       if (!/[\p{L}\p{N}]/u.test(folded)) throw new SyntaxError();
-      emit('"' + folded + '"');
+      // Annotation keywords are a set, not continuous source prose. Only
+      // genuine text may satisfy a quoted multi-token phrase.
+      const phrase = (folded.match(/[\p{L}\p{N}]+/gu) ?? []).length > 1;
+      emit((core && phrase ? "normalized : " : "") + '"' + folded + '"');
     } else if (token === "(") {
       emit(token);
       depth++;
@@ -40,6 +43,12 @@ export function searchExpression(text) {
       output.push(token);
       if (token === ")") depth--;
       else expectsText = true;
+    } else if (/^g0*[1-9][0-9]*$/i.test(token)) {
+      // Strong identifiers are exact, not prefixes (G26 must not match G260).
+      emit('"g' + token.slice(1).replace(/^0+/, "") + '"');
+    } else if (/^(?:[NATPRDFI]-[NGDAV][SP][MFN]|P-[123][NGDAV][SP]|V-[12]?[PIFARLX][AMPDNE][ISOMNP](?:-(?:[123][SP]|[NGDAV][SP][MFN]))?)(?:-[A-Z]{1,2})?$/i.test(token)) {
+      // Keep morphology codes atomic rather than matching unrelated fragments.
+      emit('"morph' + token.toLowerCase().replaceAll("-", "") + '"');
     } else {
       // Each unquoted word is a prefix. Quote literal tokens and append the
       // FTS5 prefix operator outside the quotes; never pass raw FTS syntax.
