@@ -1,5 +1,9 @@
 # Didaske implementation checkpoint
 
+## Unified Didaske icon, 16 December 2026
+
+The owner selected the slate-blue cover, dark spine and white cross. The vector master is `app/public/favicon.svg` (site palette `#354558`, `#29323a`, white cross). The web and Windows share the same multi-size ICO, and both Flatpak channels install 128/256/512 px PNGs and a scalable icon. Mobile development and Android release regenerate icons from the master after platform initialization. The vector is a clean reconstruction of the original closed-book outline. OS masking and iOS background requirements may affect the surrounding area. No release or merge authorized. The hosted PR verification is pending; inspect all seven groups, any screenshot evidence and the current base before marking ready. Physical launcher appearance and cache refresh must still be checked on the actual device.
+
 ## Flatpak signing secret in the reusable Pages build, 16 December 2026
 
 Inspected [failed production job 152902369582](https://github.com/tometchy/Didaske/actions/runs/49639519283/job/152902369582) at `1b8e6cd` using filtered `gh api` results. The master-only `github-pages` environment already had the named secret when signing started. The job received an empty value and stopped before GPG import. The [GitHub reusable workflow contract](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow) requires the caller to pass even an environment secret. A local YAML check reproduced the missing mapping on master `f8c738430134d4190d8f63f88f36c1cce21ccfbf`. Its existing [Pages run 49736508322](https://github.com/tometchy/Didaske/actions/runs/49736508322) started before the fix.
