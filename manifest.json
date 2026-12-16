@@ -1,0 +1,83 @@
+{
+  "attempts": {
+    "49876770880": 1
+  },
+  "processed": [
+    49876770880
+  ],
+  "records": [
+    {
+      "after": "fff6157d415d5dd1adbdd971fa7751560f0e8e1f",
+      "attempt": 1,
+      "before": "42a9610cc122e1cf976c3e68642d98b5713ebb6e",
+      "diff": "c03c1a77c106166c76e547edb6de32ec7920c6f4",
+      "head": "cb6098fe8ec2b42598131316f01622c9af02db6c",
+      "path": "tests/visual/baseline/phone/en-bible-contents.png",
+      "run": 49876770880
+    },
+    {
+      "after": "6db3447d9005a5952d94280ae5fb9c230de75c25",
+      "attempt": 1,
+      "before": "7dbfef3fb5c38f3715b446f1669371e9de300ede",
+      "diff": "f7f73a66727be8b8ebf152e7cc4d2f6677b25052",
+      "head": "cb6098fe8ec2b42598131316f01622c9af02db6c",
+      "path": "tests/visual/baseline/phone/en-greek-comparison.png",
+      "run": 49876770880
+    },
+    {
+      "after": "5a0bd6ad604039162404843315c94425f56370cf",
+      "attempt": 1,
+      "before": "8a7870d94b1a2dd08c810a4f527c171cd9947770",
+      "diff": "f882480267aa64bb01f8fa4f387d7872f768c48a",
+      "head": "cb6098fe8ec2b42598131316f01622c9af02db6c",
+      "path": "tests/visual/baseline/phone/pl-bible-contents.png",
+      "run": 49876770880
+    },
+    {
+      "after": "1d89ab641bd651cd39d85dd2cb579baa62aaa84f",
+      "attempt": 1,
+      "before": "81da1b0290a31915362aac6441145a37404088a8",
+      "diff": "04f183807c51356175e8bde6cd11e7837582fadd",
+      "head": "cb6098fe8ec2b42598131316f01622c9af02db6c",
+      "path": "tests/visual/baseline/phone/pl-greek-comparison.png",
+      "run": 49876770880
+    },
+    {
+      "after": "e4fc3fac7b553cafb72d1457f79ae4edbeedcb67",
+      "attempt": 1,
+      "before": "9abc4423c751a652adf08453f4c15db0fb984eff",
+      "diff": "f816ee8d71ca7db9e5eb825bcfcc6cbe276f26da",
+      "head": "cb6098fe8ec2b42598131316f01622c9af02db6c",
+      "path": "tests/visual/baseline/phone/tag-editor-en-pending.png",
+      "run": 49876770880
+    },
+    {
+      "after": "018cafa1c8c2750d52cb406c7f50bda6cb2cc9c8",
+      "attempt": 1,
+      "before": "f02089ef29ab9b31c7b8e5df2c1c22964fb9088c",
+      "diff": "c668030a6159af5c0be0811685a0f60b2fba5ca2",
+      "head": "cb6098fe8ec2b42598131316f01622c9af02db6c",
+      "path": "tests/visual/baseline/phone/tag-editor-en-revoked.png",
+      "run": 49876770880
+    },
+    {
+      "after": "0a2c9e8f1bc000ec6446a1d360e9569da65e2503",
+      "attempt": 1,
+      "before": "e29877dab81adec1e6b77e9eaf4eb82f00669ed3",
+      "diff": "dc8d54245332feb4d4ccc0937c7787aba8225d25",
+      "head": "cb6098fe8ec2b42598131316f01622c9af02db6c",
+      "path": "tests/visual/baseline/phone/tag-editor-pl-pending.png",
+      "run": 49876770880
+    },
+    {
+      "after": "0744882806e61283e7d4aa51081437b8b8c30cbb",
+      "attempt": 1,
+      "before": "97a172555cdaa84160401db3dd47acb0b39b5614",
+      "diff": "b6f042567937d3d2f8e9b1b9bdc3f6af44094d95",
+      "head": "cb6098fe8ec2b42598131316f01622c9af02db6c",
+      "path": "tests/visual/baseline/phone/tag-editor-pl-revoked.png",
+      "run": 49876770880
+    }
+  ],
+  "version": 1
+}
