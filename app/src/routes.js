@@ -9,7 +9,7 @@ const patterns = {
   chapter: "Biblia/:source/:book/:chapter", verse: "Biblia/Werset/:book/:chapter/:verse",
   note: "Study/TNP/:book/:chapter/:verse/notes/:ordinal",
   word: "Study/TR/:book/:chapter/:verse/words/:ordinal",
-  dictionary: "Dictionary", dictionaryLetter: "Dictionary/letters/:initial", entry: "Dictionary/:key",
+  dictionary: "Dictionary", family: "Dictionary/family/:family", dictionaryLetter: "Dictionary/letters/:initial", entry: "Dictionary/:key",
   fathers: "Ojcowie", author: "Ojcowie/Ignatius", work: "Ojcowie/Ignatius/:work", passage: "Ojcowie/Ignatius/:work/:chapter",
   literatureFilter: "Teksty/filters/:classification", literaryAuthor: "Teksty/:author",
   literaryWork: "Teksty/:author/:work", literaryEdition: "Teksty/:author/:work/:edition",

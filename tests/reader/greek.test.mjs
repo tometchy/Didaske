@@ -110,6 +110,42 @@ test("comparisons and tagged excerpts link attested words, marked TNP notes and 
   }
 });
 
+test("John 1:5 links the inflected compound to its components and root",async()=>{
+  const {view}=await import("../../app/src/views/reader.js");
+  const word=await view({kind:"word",locale:"pl",book:"J",chapter:1,verse:5,ordinal:13},read);
+  assert.match(word.body,/G2638/);
+  for(const id of ["G2596","G2983","lab"]) assert.ok(word.body.includes('/pl/Dictionary/family/'+id+'/'),id);
+});
+
+test("roots and direct derivations remain distinct and negative alpha is not the letter",()=>{
+  const keys=strong=>read("wordParts",[strong]).map(row=>row.family);
+  assert.deepEqual(keys(2424),[]); // Hebrew origin
+  assert.ok(!keys(3441).includes("G3306")); // only a proposed derivation
+  assert.ok(!keys(1232).includes("G1123")); // inconsistent source reference
+  assert.ok(keys(249).includes("negative"));
+  assert.ok(!keys(249).includes("G1"));
+  assert.deepEqual(keys(3056),["G3004","G3056","leg"]);
+  const roots=read("familyMembers",["leg"]).map(row=>row.strong);
+  assert.ok(roots.includes(3004) && roots.includes(3056) && roots.includes(3053));
+  assert.ok(!read("familyMembers",["G3004"]).some(row=>row.strong===3053));
+  assert.deepEqual(read("familyForms",["γνῶσιν"]).map(row=>row.strong),[1097,1108]);
+});
+
+test("each family links distinct lemmas to real examples with the same Strong identity",()=>{
+  const families=db.prepare("SELECT family FROM greek_families").all();
+  const lookup=db.prepare(queries.word);
+  for(const {family} of families) {
+    const members=read("familyMembers",[family]);
+    assert.ok(members.length>=2,family);
+    assert.equal(new Set(members.map(row=>row.strong)).size,members.length);
+    for(const row of members) {
+      const [{book_id}]=read("lookupBook",[row.book]);
+      assert.equal(lookup.get(book_id,row.chapter,row.verse,row.ordinal).strong,row.strong);
+    }
+  }
+  assert.equal(db.prepare("SELECT count(*) AS n FROM greek_family_members").get().n,
+    families.reduce((n,row)=>n+read("familyMembers",[row.family]).length,0));
+});
 
 test("Family 35 preserves its own Strong identifiers and refuses shifted or homographic glosses",()=>{
   const text="λόγος θεός";

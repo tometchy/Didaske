@@ -38,6 +38,11 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   const metadata = contextRoot.querySelector("[data-search-context]");
   const displayed = searchParts(metadata?.dataset.searchContext ?? "").filters;
   let filters = initialContextFilters(route, displayed);
+  let inheritedLanguage = Boolean(displayed.lang && route.kind !== "search");
+  function applyFilters(selection) {
+    filters = mergeSearchFilters(filters, selection, inheritedLanguage);
+    if (selection.lang || !filters.lang) inheritedLanguage = false;
+  }
   if (route.kind === "search") input.value = searchParts(route.q ?? "").text;
   const chips = document.createElement("div");
   chips.className = "search-filter-chips";
@@ -99,7 +104,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   function acceptTyped(completedOnly) {
     const typed = searchParts(input.value, completedOnly);
     if (!Object.keys(typed.filters).length) return false;
-    filters = mergeSearchFilters(filters, typed.filters);
+    applyFilters(typed.filters);
     input.value = typed.text;
     renderChips();
     void resolveLabels();
@@ -117,7 +122,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   // This also covers programmatic form submission, native and SPA routing.
   form.addEventListener("formdata", event => {
     const typed = searchParts(input.value);
-    event.formData.set("q", composeSearch(mergeSearchFilters(filters, typed.filters), typed.text));
+    event.formData.set("q", composeSearch(mergeSearchFilters(filters, typed.filters, inheritedLanguage), typed.text));
   });
   async function resolveLabels() {
     const context = {...filters};
@@ -181,10 +186,10 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     element.addEventListener("click", action);
     return element;
   }
-  function choose(key, value, phrase = false) {
+  function choose(key, value, phrase = false, parents = {}) {
     const typed = searchParts(input.value);
     const partial = /^(translation|book|lang|in|author|work|edition):[^\s]*$/i.test(typed.text);
-    filters = mergeSearchFilters(mergeSearchFilters(filters, typed.filters), {[key]:value});
+    applyFilters({...typed.filters, ...parents, [key]:value});
     renderChips();
     void resolveLabels();
     const text = partial ? "" : typed.text;
@@ -265,9 +270,10 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
       }
       status.replaceWith(...rows.map(item => {
         return button(item.label, () => {
-          if (item.author) filters = mergeSearchFilters(filters, {author:item.author});
-          if (item.work) filters = mergeSearchFilters(filters, {work:item.work});
-          choose(key, item.value);
+          const parents = {};
+          if (item.author) parents.author = item.author;
+          if (item.work) parents.work = item.work;
+          choose(key, item.value, false, parents);
         }, item.value);
       }));
     } catch {

@@ -28,6 +28,7 @@ families = {
     "note": ("Biblia/Werset/{}/{}/{}/#note-{}", "SELECT b.abbr,v.chapter,v.verse,v.note_ordinal FROM verse_footnotes v JOIN books b USING(book_id) WHERE v.source_id='TNP'"),
     "editionNote": ("Biblia/Werset/{}/{}/{}/#note-{}-{}", "SELECT b.abbr,v.chapter,v.verse,v.source_id,v.note_ordinal FROM verse_footnotes v JOIN books b USING(book_id) WHERE v.source_id!='TNP'"),
     "word": ("Biblia/Werset/{}/{}/{}/#word-{}", "SELECT b.abbr,v.chapter,v.verse,v.position FROM strong_tokens v JOIN books b USING(book_id)"),
+    "family": ("Dictionary/family/{}/", "SELECT family FROM greek_families"),
     "entry": ("Dictionary/{}/", "SELECT DISTINCT form_key FROM form_senses"),
 }
 

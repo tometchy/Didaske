@@ -161,3 +161,15 @@ test('Passive Bible reading renders contextual labels without initializing SQLit
   expect(await page.evaluate(() => window.__searchMetadataQueries)).toEqual([]);
   expect(snapshots).toEqual([]);
 });
+
+test('Switching translations can find Greek from a Polish chapter', async ({page}) => {
+  await page.goto('/pl/Biblia/TNP/J/1/');
+  const form = page.locator('header form.search');
+  const field = form.locator('input[name=q]');
+  await expect(form.locator('[data-filter=lang]')).toHaveAttribute('data-value','pl');
+  await field.fill('translation:TR λόγος');
+  await expect(form.locator('[data-filter=lang]')).toHaveCount(0);
+  await field.press('Enter');
+  await expect(page.locator('.hits a').first()).toHaveAttribute('href',/\/Biblia\/TR\/J\//,{timeout:45000});
+  await expect(page.locator('.hits p').first()).toHaveAttribute('lang','grc');
+});

@@ -6,6 +6,8 @@ async function showLayers(page) {
   const selector = page.locator('.layer-selector summary');
   await selector.click();
   for (const layer of layers) await page.locator('[data-layer="' + layer + '"]').check();
+  // Wait for the selected layers to replace their placeholders before counting glosses.
+  await expect(page.locator('.aligned').first()).not.toHaveAttribute('aria-busy','true',{timeout:45000});
   await expect(page.locator('.unit').first().locator('.gloss')).toHaveCount(layers.length);
   await selector.click();
 }
@@ -59,6 +61,14 @@ for (const locale of ['pl', 'en']) {
     await expect(familyLink).toHaveAttribute('href', /\/Dictionary\//);
     await familyLink.click();
     await expect(page.locator('#dock [data-full]')).toHaveAttribute('href', await familyLink.getAttribute('href'));
+    // The F35 token opens the dictionary. Its TR example is a different
+    // passage and must be identified by lemma, never by the F35 position.
+    const example = page.locator('#dock .family-forms a');
+    await expect(example).toHaveAttribute('href', '/' + locale + '/Biblia/Werset/Mt/5/32/#word-13');
+    await example.click();
+    await expect(page.locator('#dock .word-parts a[href$="/family/leg/"]')).toBeVisible();
+    await page.locator('#dock [data-family-back]').click();
+    await expect(example).toBeVisible();
   });
 }
 

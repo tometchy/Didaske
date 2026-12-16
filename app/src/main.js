@@ -66,7 +66,7 @@ function staticModel(doc,route) {
   }
   const body = main?.querySelector("[data-body]");
   if (!body) return null;
-  const group = {entry:"dictionary", literaryNote:"literature"}[route.kind] ?? "catalog";
+  const group = {entry:"dictionary", family:"dictionary", literaryNote:"literature"}[route.kind] ?? "catalog";
   const model={title:main.querySelector("h1").textContent, body:body.innerHTML,description:doc.querySelector('meta[name="description"]')?.content,group};
   model.crumbs=[...main.querySelectorAll(".crumbs a")].map(anchor=>anchor.outerHTML);
   return {...model,html:reader?.outerHTML ?? chrome(route,model)};

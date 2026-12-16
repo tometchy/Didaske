@@ -61,6 +61,8 @@ export function outside(event) {
 // Each visible pane owns a single surface. The tab keeps its placement even after closing.
 export function createDetails(pane, {load, mount, save, remember, restore, onError}) {
   let version = 0, trigger, panel;
+  // Follow lexical links inside one magnifier without changing passage history.
+  const trail = [];
   const view = pane.querySelector(".pane-view");
 
   function remove() {
@@ -75,6 +77,7 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
   }
   function close(tab) {
     const position = remember(trigger);
+    trail.length = 0;
     delete tab.detail;
     remove();
     save();
@@ -89,6 +92,14 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     const edge = tab.edge ?? "bottom", floating = edge === "floating";
     const position = remember(trigger);
     const refocus = panel?.contains(document.activeElement);
+    let previous;
+    if (anchor?.hasAttribute("data-family-back")) {
+      previous = trail.pop();
+    } else if (panel?.contains(anchor) && anchor.closest(".word-parts,.family-list,.family-forms")) {
+      trail.push({url:tab.detail, scroll:panel.querySelector(".detail-scroll").scrollTop});
+    } else if (anchor || !panel) {
+      trail.length = 0;
+    }
     if (!panel || floating !== (panel.tagName === "DIALOG")) {
       remove();
       panel = document.createElement(floating ? "dialog" : "aside");
@@ -119,9 +130,20 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     tab.detail = pathFor(route);
     if (!floating) view.dataset.edge = edge;
     const body = fill(panel,route,data,edge);
+    if (trail.length) {
+      const back = document.createElement("a");
+      back.href = trail.at(-1).url;
+      back.dataset.detail = "";
+      back.dataset.familyBack = "";
+      back.title = catalog[route.locale].families.previous;
+      back.setAttribute("aria-label",back.title);
+      back.innerHTML = icon("previous");
+      panel.querySelector(".detail-tools").prepend(back);
+    }
     save();
     mount(body,route);
     if (floating && !panel.open) panel.showModal();
+    if (previous) body.parentElement.scrollTop = previous.scroll;
     if (floating || refocus) panel.querySelector("[data-full]").focus({preventScroll:true});
     restore(position);
   }

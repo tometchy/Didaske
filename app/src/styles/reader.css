@@ -219,8 +219,13 @@ body:has(#study-sections > :target) #app { display: none; }
 :where(.reading-layout:is(.split,:has([data-edge]))) .pane-view {
   flex:1; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr);
 }
-.pane-view[data-edge=bottom] { grid-template-rows:minmax(0,1fr) 36%; }
-.pane-view[data-edge=top] { grid-template-rows:36% minmax(0,1fr); }
+/* Reserve space for word analysis in Greek reading panes. Base the height
+   on the passage so replacing a word with a comparison keeps the dock still. */
+.pane-view:has(> .reading-pane-body :is(.aligned,.word-context,.family-summary,.family-forms)) {
+  --detail-height:clamp(36%,17rem,50%);
+}
+.pane-view[data-edge=bottom] { grid-template-rows:minmax(0,1fr) var(--detail-height,36%); }
+.pane-view[data-edge=top] { grid-template-rows:var(--detail-height,36%) minmax(0,1fr); }
 .pane-view[data-edge=left] { grid-template-columns:38% minmax(0,1fr); }
 .pane-view[data-edge=right] { grid-template-columns:minmax(0,1fr) 38%; }
 .pane-view:is([data-edge=left],[data-edge=top]) .magnifier { order:-1; }
@@ -291,6 +296,25 @@ dialog.magnifier { max-height:80dvh; }
   .reader-skeleton::before { animation: none; background: #8885; }
 }
 
+.word-context, .family-summary, .family-forms, .no-parts, .family-list small {
+  color:var(--muted); font-size:.88rem;
+}
+.word-context { margin-bottom:.55rem; }
+.word-context span { display:inline-block; color:var(--ink); font-size:1.04rem; margin-inline-start:.35rem; }
+.word-context b { color:var(--accent); }
+:is(.word-parts, #word-table td:nth-child(13)):has(a) {
+  border-inline-start:3px solid #ac8050; background:var(--sand);
+  padding:.32rem .75rem; font-size:.93rem; overflow-wrap:anywhere;
+}
+:is(.word-parts, #word-table td:nth-child(13)) span { color:var(--muted); margin-inline-end:.4rem; font-size:.85rem; }
+:is(.word-parts, #word-table td:nth-child(13)) a, .family-forms a, .family-list a {
+  display:inline-block; padding-block:.16rem; font:600 1.05rem/1.5 Georgia,"DejaVu Serif",serif;
+}
+.family-summary b { color:var(--ink); }
+.family-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr)); gap:0 1.4rem; list-style:none; padding:0; margin:.6rem 0; overflow-wrap:anywhere; }
+.family-list li { padding:.35rem 0; border-top:1px solid var(--rule); }
+.family-list small { margin-inline-start:.35rem; white-space:nowrap; }
+.family-list span { display:block; font-size:.92rem; }
 
 /* Compact public Greek detail table. Only the addressed row is visible;
    actual HTML headers/values remain readable and linked without scripting. */
@@ -303,22 +327,23 @@ body:has(#word-table tr:target) #app{display:none}
 #word-study>nav{grid-column:1;grid-row:1;margin:0;padding:0 .8rem 0 0}
 #word-table th,#word-table td,#word-table caption,#word-study>[data-word-back]{grid-column:1/-1;text-align:start;min-width:0;overflow-wrap:anywhere}
 #word-table th{font-size:.9rem;color:var(--muted);font-weight:normal}
-#word-table th:nth-child(-n+3),#word-table th:last-child{display:none}
+#word-table th:nth-child(-n+3),#word-table th:nth-last-child(-n+2){display:none}
 #word-table td:first-child{grid-column:2;grid-row:1}
 #word-table td:nth-child(2){grid-row:2}
 #word-table caption{grid-row:3}
 #word-table td:nth-child(3){grid-row:4;margin:0 0 1rem}
-#word-table td:last-child{grid-row:23}
-#word-study>[data-word-back]{grid-row:24}
-#word-table th:nth-child(4){grid-row:5}#word-table td:nth-child(4){grid-row:6}#word-table:has(tbody tr:target>td:nth-child(4):empty) th:nth-child(4),#word-table td:nth-child(4):empty{display:none}
-#word-table th:nth-child(5){grid-row:7}#word-table td:nth-child(5){grid-row:8}#word-table:has(tbody tr:target>td:nth-child(5):empty) th:nth-child(5),#word-table td:nth-child(5):empty{display:none}
-#word-table th:nth-child(6){grid-row:9}#word-table td:nth-child(6){grid-row:10}#word-table:has(tbody tr:target>td:nth-child(6):empty) th:nth-child(6),#word-table td:nth-child(6):empty{display:none}
-#word-table th:nth-child(7){grid-row:11}#word-table td:nth-child(7){grid-row:12}#word-table:has(tbody tr:target>td:nth-child(7):empty) th:nth-child(7),#word-table td:nth-child(7):empty{display:none}
-#word-table th:nth-child(8){grid-row:13}#word-table td:nth-child(8){grid-row:14}#word-table:has(tbody tr:target>td:nth-child(8):empty) th:nth-child(8),#word-table td:nth-child(8):empty{display:none}
-#word-table th:nth-child(9){grid-row:15}#word-table td:nth-child(9){grid-row:16}#word-table:has(tbody tr:target>td:nth-child(9):empty) th:nth-child(9),#word-table td:nth-child(9):empty{display:none}
-#word-table th:nth-child(10){grid-row:17}#word-table td:nth-child(10){grid-row:18}#word-table:has(tbody tr:target>td:nth-child(10):empty) th:nth-child(10),#word-table td:nth-child(10):empty{display:none}
-#word-table th:nth-child(11){grid-row:19}#word-table td:nth-child(11){grid-row:20}#word-table:has(tbody tr:target>td:nth-child(11):empty) th:nth-child(11),#word-table td:nth-child(11):empty{display:none}
-#word-table th:nth-child(12){grid-row:21}#word-table td:nth-child(12){grid-row:22}#word-table:has(tbody tr:target>td:nth-child(12):empty) th:nth-child(12),#word-table td:nth-child(12):empty{display:none}
+#word-table td:nth-child(13){grid-row:5}
+#word-table td:last-child{grid-row:24}
+#word-study>[data-word-back]{grid-row:25}
+#word-table th:nth-child(4){grid-row:6}#word-table td:nth-child(4){grid-row:7}#word-table:has(tbody tr:target>td:nth-child(4):empty) th:nth-child(4),#word-table td:nth-child(4):empty{display:none}
+#word-table th:nth-child(5){grid-row:8}#word-table td:nth-child(5){grid-row:9}#word-table:has(tbody tr:target>td:nth-child(5):empty) th:nth-child(5),#word-table td:nth-child(5):empty{display:none}
+#word-table th:nth-child(6){grid-row:10}#word-table td:nth-child(6){grid-row:11}#word-table:has(tbody tr:target>td:nth-child(6):empty) th:nth-child(6),#word-table td:nth-child(6):empty{display:none}
+#word-table th:nth-child(7){grid-row:12}#word-table td:nth-child(7){grid-row:13}#word-table:has(tbody tr:target>td:nth-child(7):empty) th:nth-child(7),#word-table td:nth-child(7):empty{display:none}
+#word-table th:nth-child(8){grid-row:14}#word-table td:nth-child(8){grid-row:15}#word-table:has(tbody tr:target>td:nth-child(8):empty) th:nth-child(8),#word-table td:nth-child(8):empty{display:none}
+#word-table th:nth-child(9){grid-row:16}#word-table td:nth-child(9){grid-row:17}#word-table:has(tbody tr:target>td:nth-child(9):empty) th:nth-child(9),#word-table td:nth-child(9):empty{display:none}
+#word-table th:nth-child(10){grid-row:18}#word-table td:nth-child(10){grid-row:19}#word-table:has(tbody tr:target>td:nth-child(10):empty) th:nth-child(10),#word-table td:nth-child(10):empty{display:none}
+#word-table th:nth-child(11){grid-row:20}#word-table td:nth-child(11){grid-row:21}#word-table:has(tbody tr:target>td:nth-child(11):empty) th:nth-child(11),#word-table td:nth-child(11):empty{display:none}
+#word-table th:nth-child(12){grid-row:22}#word-table td:nth-child(12){grid-row:23}#word-table:has(tbody tr:target>td:nth-child(12):empty) th:nth-child(12),#word-table td:nth-child(12):empty{display:none}
 
 
 /* One bordered search field contains chips, free text and the submit control. */

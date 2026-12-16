@@ -12,6 +12,7 @@ import unicodedata
 from pathlib import Path
 
 from tnp import import_tnp
+from word_families import load_families
 from family35 import EDITIONS, import_family35
 
 HERE = Path(__file__).resolve().parent
@@ -229,6 +230,7 @@ def build(repo, db_path):
         import_tnp(db, repo / SOURCES['TNP'][3], books)
         import_family35(db, repo)
         load_greek(db, repo, abbr)
+        load_families(db, repo)
         load_tags(db, repo, abbr)
         load_search(db)
         db.executemany('INSERT INTO meta VALUES (?,?)', [('schemaVersion','1'), ('normalizationVersion','1')])

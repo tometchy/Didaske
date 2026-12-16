@@ -217,8 +217,17 @@ try {
       form.requestSubmit();
     `);
     await waitForReader(['/' + locale + '/Search/'], '.hits a[href*="/Biblia/TR/J/"]');
+    const greek = '/' + locale + '/Biblia/TR/J/1/';
+    await request('/session/' + session + '/url', {url:origin + greek});
+    await waitForReader([greek], '#v5 .token');
+    await execute("document.querySelector('#v5 .token:last-of-type').click()");
+    const root = '#dock a[href="/' + locale + '/Dictionary/family/lab/"][data-detail]';
+    await waitForReader([greek], root);
+    await execute('document.querySelector(arguments[0]).click()', [root]);
+    await waitForReader([greek], '#dock .family-list a[href*="/Werset/Mt/1/20/#word-18"]');
+    await execute("document.querySelector('#dock [data-close]').click()");
   }
-  console.log('Verified offline Bible startup, chapter and footnote, split reading panels, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
+  console.log('Verified offline Bible startup, chapter and footnote, Greek word families, split reading panels, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
 } finally {
   if (session) await request('/session/' + session, undefined, 'DELETE').catch(() => {});
   driver.kill();

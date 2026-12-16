@@ -7,7 +7,8 @@ export function searchParts(query, completedOnly = false) {
   const filters = {};
   for (let match; (match = qualifier.exec(text));) {
     if (completedOnly && match[0].length === text.length) break;
-    filters[match[1].toLowerCase()] = match[2];
+    const key = match[1].toLowerCase();
+    filters[key] = key === "in" || key === "lang" ? match[2].toLowerCase() : match[2];
     text = text.slice(match[0].length).trimStart();
   }
   return {filters, text};
@@ -53,8 +54,16 @@ export function searchExpression(text) {
 
 
 // Search URLs retain the existing qualifier syntax and legacy scoped links.
-export function mergeSearchFilters(defaults, explicit) {
+export function mergeSearchFilters(defaults, explicit, inheritedLanguage = false) {
   const filters = {...defaults};
+  // Replacing a parent invalidates its old children. A qualifier supplied
+  // in the same selection still wins, even for a reused edition identifier.
+  const changed = key => explicit[key] && explicit[key] !== defaults[key];
+  if (changed("author")) delete filters.work;
+  if (changed("author") || changed("work")) delete filters.edition;
+  if (inheritedLanguage && ["in","translation","author","work","edition"].some(changed)) {
+    delete filters.lang;
+  }
   const bible = explicit.in === "bible" || explicit.translation || explicit.book;
   const literature = explicit.in === "literature" || explicit.author || explicit.work || explicit.edition;
   if (bible && !literature) {

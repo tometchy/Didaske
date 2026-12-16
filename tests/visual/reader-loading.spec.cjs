@@ -27,6 +27,14 @@ async function installGate(page, query) {
   }, query);
 }
 
+async function waitForChapterRequest(page) {
+  // Unlike the Greek gate, chapter is requested only after the cold SQLite
+  // import and the live chapter list. Check the visible state before and
+  // after that setup, within the existing overall test deadline.
+  await expect.poll(() => page.evaluate(() => window.__readerGate.requests),
+    {timeout:45000}).toBeGreaterThan(0);
+}
+
 for (const locale of ['pl','en']) {
   test('Greek annotation placeholders keep original words in ' + locale, async ({page},testInfo) => {
     await installGate(page,'greekHomographs');
@@ -65,9 +73,13 @@ for (const locale of ['pl','en']) {
     await page.goto('/'+locale+'/Biblia/TNP/J/3/');
     const passage = page.locator('.passage[data-chapter="3"]');
     await page.locator('[data-continuous]').check();
-    await expect.poll(() => page.evaluate(() => window.__readerGate.requests)).toBeGreaterThan(0);
-    await expect(page.locator('[data-continuous-loading="before"] + .passage[data-chapter="3"]')).toBeAttached();
-    await expect(page.locator('.passage[data-chapter="3"] + [data-continuous-loading="after"]')).toBeAttached();
+    const before = page.locator('[data-continuous-loading="before"] + .passage[data-chapter="3"]');
+    const after = page.locator('.passage[data-chapter="3"] + [data-continuous-loading="after"]');
+    await expect(before).toBeAttached();
+    await expect(after).toBeAttached();
+    await waitForChapterRequest(page);
+    await expect(before).toBeAttached();
+    await expect(after).toBeAttached();
     await expect(passage.locator('#v16')).toBeAttached();
     await page.screenshot({path:testInfo.outputPath(locale+'-continuous-loading.png'),animations:'disabled'});
     await page.evaluate(() => window.__readerGate.release());
@@ -81,7 +93,9 @@ test('Continuous reading at the first chapter cleans up on failure', async ({pag
   await installGate(page,'chapter');
   await page.goto('/en/Biblia/TNP/J/1/');
   await page.locator('[data-continuous]').check();
-  await expect.poll(() => page.evaluate(() => window.__readerGate.requests)).toBeGreaterThan(0);
+  await expect(page.locator('[data-continuous-loading="after"]')).toBeAttached();
+  await expect(page.locator('[data-continuous-loading="before"]')).toHaveCount(0);
+  await waitForChapterRequest(page);
   await expect(page.locator('[data-continuous-loading="before"]')).toHaveCount(0);
   await expect(page.locator('[data-continuous-loading="after"]')).toBeAttached();
   await page.evaluate(() => window.__readerGate.release(true));

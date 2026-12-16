@@ -62,6 +62,10 @@ test('folded queries find complete original records across all reading sources',
 });
 
 for (const [name, mutation, table] of [
+  ['wrong Family 35 language', "UPDATE sources SET language='pl' WHERE source_id='F35-GRC'", 'F35-GRC: sources'],
+  ['missing Family 35 archive metadata', "UPDATE sources SET metadata='{}' WHERE source_id='F35-ENG'", 'F35-ENG: sources'],
+  ['an extra non-verse attributed to Family 35', `INSERT INTO search_documents(kind,source,target,chapter,verse,text,normalized)
+    VALUES('entry','F35-ENG','John',1,1,'extra','extra')`, 'F35-ENG: search_documents'],
   ['wrong target in a valid verse', "UPDATE verse_runs SET note_ordinal=2 WHERE source_id='TNP' AND book_id='John' AND chapter=3 AND verse=16 AND text='*' AND kind='footnoteRef'", 'verse_runs'],
   ['narration shown as speech', `UPDATE verse_runs SET styles='["jesus_quote"]' WHERE book_id='John' AND chapter=1 AND verse=38 AND ordinal=1`, 'verse_runs'],
   ['missing FTS entry with intact external content', `INSERT INTO corpus_fts(corpus_fts,rowid,normalized)

@@ -18,6 +18,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'data/build'))
 from family35 import EDITIONS, read_edition
 
 FAMILY = "('F35-GRC','F35-ENG')"
+# The frozen legacy export predates these editions. Verify the added source
+# rows independently of the importer, including both committed archives.
+FAMILY_SOURCES = {
+    'F35-GRC': ('grc', 'Family 35 — Greek New Testament', 'grcf35',
+                'Copyright © 2020 Wilbur N. Pickering; Dwayne Green and Robert A. Boyd; eBible.org/grcf35; CC BY-NC-ND 4.0.'),
+    'F35-ENG': ('en', 'Family 35 — New Testament with Commentary', 'engf35',
+                'Copyright © 2016 Wilbur N. Pickering, second edition; eBible.org/engf35; CC BY-SA 4.0.'),
+}
+
+
+def check_family_sources(db, repo):
+    if FAMILY_SOURCES.keys() != EDITIONS.keys():
+        raise ValueError('Family 35 sources differ from the expected editions')
+    for edition, (language, name, stem, attribution) in FAMILY_SOURCES.items():
+        usfx = f'input-raw/f35/{stem}_usfx.zip'
+        vpl = f'input-raw/f35/{stem}_vpl.zip'
+        row = db.execute('SELECT language,name,kind,locator,sha256,attribution,metadata FROM sources WHERE source_id=?',
+                         (edition,)).fetchone()
+        expected = (language, name, 'bible', usfx, hashlib.sha256((repo / usfx).read_bytes()).hexdigest(), attribution)
+        metadata = {'referenceArchive': vpl, 'referenceSha256': hashlib.sha256((repo / vpl).read_bytes()).hexdigest()}
+        if not row or row[:-1] != expected or json.loads(row[-1]) != metadata:
+            raise ValueError(f'{edition}: sources differ from edition attribution or archive metadata')
 
 
 def check(db_path, reference, expected_hash, tags_dir):
@@ -28,6 +50,8 @@ def check(db_path, reference, expected_hash, tags_dir):
     db = sqlite3.connect(db_path.resolve().as_uri() + '?mode=ro', uri=True)
     if db.execute('PRAGMA user_version').fetchone() != (1,):
         raise ValueError('Unsupported snapshot version')
+    repo = Path(__file__).resolve().parents[2]
+    check_family_sources(db, repo)
     if db.execute('PRAGMA quick_check').fetchall() != [('ok',)] or db.execute('PRAGMA foreign_key_check').fetchone():
         raise ValueError('SQLite page/foreign-key verification failed')
     counts = {}
@@ -75,7 +99,6 @@ def check(db_path, reference, expected_hash, tags_dir):
     counts.update(check_tag_rows(db, tags_dir))
     # Verify each added edition against its local USFX and VPL archives without
     # replacing or regenerating the frozen independent legacy reference.
-    repo = Path(__file__).resolve().parents[2]
     import unicodedata
     for edition in EDITIONS:
         expected = read_edition(repo, edition)
@@ -90,8 +113,8 @@ def check(db_path, reference, expected_hash, tags_dir):
                 raise ValueError(f'{edition}: {table} differs from source')
         if db.execute('SELECT book_id FROM source_books WHERE source_id=? ORDER BY book_id',(edition,)).fetchall() != [(book,) for book in sorted({row[0] for row in verses})]:
             raise ValueError(f'{edition}: source_books differs')
-        expected_search = [(b,c,v,t,''.join(ch for ch in unicodedata.normalize('NFD',t.lower()) if unicodedata.category(ch)!='Mn').replace('ł','l').replace('ς','σ')) for b,c,v,t in verses]
-        if db.execute("SELECT target,chapter,verse,text,normalized FROM search_documents WHERE kind='verse' AND source=? ORDER BY target,chapter,verse",(edition,)).fetchall() != expected_search:
+        expected_search = [('verse',b,c,v,t,''.join(ch for ch in unicodedata.normalize('NFD',t.lower()) if unicodedata.category(ch)!='Mn').replace('ł','l').replace('ς','σ')) for b,c,v,t in verses]
+        if db.execute("SELECT kind,target,chapter,verse,text,normalized FROM search_documents WHERE source=? ORDER BY target,chapter,verse",(edition,)).fetchall() != expected_search:
             raise ValueError(f'{edition}: search_documents differs')
         counts[edition] = len(verses)
     # FTS integrity-check requires a writable connection. Copy exactly the tested

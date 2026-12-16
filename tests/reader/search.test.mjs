@@ -102,3 +102,16 @@ test("Context filters preserve independent qualifiers and old scoped URLs", () =
   assert.deepEqual(searchParts("translation:TN",true),{filters:{},text:"translation:TN"});
   assert.deepEqual(searchParts("translation:TNP ",true),{filters:{translation:"TNP"},text:""});
 });
+
+test("Replacing search context discards only stale dependent filters", () => {
+  const reading = {in:"bible",translation:"TNP",book:"J",lang:"pl"};
+  const greek = {translation:"TR"};
+  assert.deepEqual(mergeSearchFilters(reading,greek,true), {in:"bible",translation:"TR",book:"J"});
+  assert.deepEqual(mergeSearchFilters(reading,greek), {...reading,translation:"TR"});
+  assert.deepEqual(mergeSearchFilters(reading,{book:"Mt"},true), {...reading,book:"Mt"});
+  assert.deepEqual(mergeSearchFilters(reading,{in:"literature"},true), {in:"literature"});
+  const division = {in:"literature",author:"philo",work:"tlg001",edition:"1st1K-eng1",lang:"en"};
+  assert.deepEqual(mergeSearchFilters(division,{author:"ignatius"},true), {in:"literature",author:"ignatius"});
+  assert.deepEqual(mergeSearchFilters(division,{work:"tlg002"},true), {in:"literature",author:"philo",work:"tlg002"});
+  assert.deepEqual(routeSearchFilters({scope:"literature",author:"philo",work:"tlg001",edition:"1st1K-eng1",q:"IN:BIBLE lang:GRC λόγος"}), {in:"bible",lang:"grc"});
+});

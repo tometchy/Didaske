@@ -1,4 +1,5 @@
 import { isLiteratureRoute, literatureNavigation, literatureView } from "./literature.js";
+import { dictionaryFamilies, familyView, wordParts } from "./word-families.js";
 import { searchView } from "./search.js";
 import { wordBody } from "../word-study.js";
 import { downloadsView } from "../downloads.js";
@@ -106,7 +107,7 @@ export async function view(route, read, layers = {}, continuous = false) {
   if (kind === "search") return searchView(route, read);
   const to = (kind,params={}) => ({...route,...params,kind});
   const a = (kind,title,params={},opts={}) => link(to(kind,params),title,opts);
-  const group = ({home:"catalog",translation:"catalog",book:"catalog",chapter:"catalog",verse:"catalog",note:"catalog",word:"catalog",entry:"dictionary",dictionaryLetter:"dictionary",fathers:"literature",author:"literature",work:"literature",passage:"literature",tag:"tags"})[kind] ?? kind;
+  const group = ({home:"catalog",translation:"catalog",book:"catalog",chapter:"catalog",verse:"catalog",note:"catalog",word:"catalog",family:"dictionary",entry:"dictionary",dictionaryLetter:"dictionary",fathers:"literature",author:"literature",work:"literature",passage:"literature",tag:"tags"})[kind] ?? kind;
   const crumbs = kind !== "home" ? [a("home","Didaske")] : [];
   if (group!==kind && kind !== "home") crumbs.push(a(group,t[group]));
   const model = (title,body,description) => ({title,body,group,crumbs,description});
@@ -207,12 +208,18 @@ export async function view(route, read, layers = {}, continuous = false) {
         [t.greekStrongGloss,morphology?.values.join(" / ") || (morphology?.state==="missing" ? t.greekMissing : t.greekUnavailable)],
         [analyzed?.translationKind==="dictionary" ? t.greekDictionaryMeaning : t.glossEn,analyzed?.english.join(" / "),"en"],
         [t.pronunciation,analyzed?.pronunciation.join(" / ")],[t.definition,word.definition,"en"]];
-      const rows=await read("senses",[word.form_key]);
-      const wordStudy={reference:`<p>TR · ${esc(ref)}</p>`,context,lines,
+      const [rows,parts]=await Promise.all([read("senses",[word.form_key]),read("wordParts",[word.strong])]);
+      const wordStudy={reference:`TR · ${esc(ref)}`,context,lines,parts:wordParts(parts,locale,t.families),
         dictionary:rows.length ? a("entry",t.dictionary,{key:word.form_key},{detail:true}) : "",
         back:back("TR"),englishDictionary:analyzed?.translationKind==="dictionary"};
-      return {...model(word.greek,wordBody(wordStudy.reference,context,lines,wordStudy.dictionary,wordStudy.back)),wordStudy};
+      return {...model(word.greek,wordBody(wordStudy)),wordStudy};
     }
+  }
+  if (kind === "family") {
+    const rows = await read("familyMembers",[route.family]);
+    if (!rows.length) return missing();
+    const {title,body} = familyView(rows,locale,t.families);
+    return model(title,body);
   }
   if (kind === "dictionary") {
     const chars = await read("dictionaryInitials");
@@ -223,8 +230,8 @@ export async function view(route, read, layers = {}, continuous = false) {
     return entries.length ? model(route.initial,grid(entries.map(e=>a("entry",e.form,{key:e.form_key},{detail:true})),"books")) : missing();
   }
   if (kind === "entry") {
-    const rows = await read("senses",[route.key]);
-    return rows.length ? model(rows[0].form,section(t.senses,senses(rows,t))+`<aside class="credit">${esc(t.interlinearCredit)}</aside>`) : missing();
+    const [rows,forms] = await Promise.all([read("senses",[route.key]),read("familyForms",[route.key])]);
+    return rows.length ? model(rows[0].form,dictionaryFamilies(forms,locale,t.families)+section(t.senses,senses(rows,t))+`<aside class="credit">${esc(t.interlinearCredit)}</aside>`) : missing();
   }
   if (kind === "fathers") return model(t.fathers,grid([a("literature",t.literature),a("author",t.author)]));
   if (kind === "author") return model(t.author,grid((await read("works")).map(w=>a("work",t.works[w.work_id] ?? w.work_id,{work:w.work_id}))));
@@ -272,6 +279,6 @@ export async function view(route, read, layers = {}, continuous = false) {
       ((tokens.length || fathers.length || texts.some(row=>row.source_id==="F35-GRC")) ? layerSelector(t,layers) : "")+section(t.references,editions+fatherRows));
   }
   if (kind === "application") return model(t.application,downloadsView(locale));
-  if (kind === "help") return model(t.help,`<p>${t.helpBody}</p><p>${t.helpDock}</p><p>${t.helpPanels}</p><p>${t.searchHelp}</p>`);
+  if (kind === "help") return model(t.help,`<p>${t.helpBody}</p><p>${t.helpDock}</p><p>${t.families.help}</p><p>${t.helpPanels}</p><p>${t.searchHelp}</p>`);
   return missing();
 }
