@@ -12,7 +12,7 @@ const db = open("content"), literature = open("literature");
 const read = (name, params) => Object.hasOwn(literatureQueries, name)
   ? literature.prepare(literatureQueries[name]).all(...params)
   : db.prepare(queries[name]).all(...params);
-const tnp = q => [{id:"core", query:"filteredBibleSearch", params:[searchExpression(q), "TNP", null, null]}];
+const tnp = q => [{id:"core", query:"filteredBibleSearch", params:[searchExpression(q, true), "TNP", null, null]}];
 const search = (q, page = 1) => readSearchPage(read, tnp(q), page);
 
 test("FTS compiler separates literals from syntax and normalizes Polish and Greek", () => {
@@ -22,6 +22,8 @@ test("FTS compiler separates literals from syntax and normalizes Polish and Gree
   assert.equal(searchExpression("mił*"), searchExpression("MIL"));
   assert.equal(searchExpression('"miłuję"'), '"miluje"');
   assert.equal(searchExpression('"życie wieczne"'), '"zycie wieczne"');
+  assert.equal(searchExpression('"życie wieczne"', true), 'normalized : "zycie wieczne"');
+  assert.equal(searchExpression('"agape"', true), '"agape"');
   assert.equal(searchExpression("mił Bóg"), '"mil"* AND "bog"*');
   assert.equal(searchExpression("(mił OR koch) NOT Bóg"), '( "mil"* OR "koch"* ) NOT "bog"*');
   assert.equal(searchExpression("column:NEAR(foo)"), '"column"* AND "near"* AND ( "foo"* )');
