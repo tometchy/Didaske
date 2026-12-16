@@ -83,9 +83,9 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.2.12479018'
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           rustup target add aarch64-linux-android
-      - name: Build ARM64 release APK
+      - name: Build ARM64 release APK and AAB
         working-directory: app
-        run: python3 ../scripts/retry-maven-build.py bash src-tauri/build-android-release.sh
+        run: python3 ../scripts/retry-maven-build.py bash src-tauri/build-android-release.sh --apk --aab
       - name: Rehearse APK signing with an ephemeral key
         shell: bash
         run: |
@@ -99,5 +99,6 @@ jobs:
           export ANDROID_CERT_SHA256="$(sha256sum "$scratch/cert.der" | cut -d' ' -f1)"
           export ANDROID_KEYSTORE_BASE64="$(base64 -w0 "$scratch/test.p12")"
           bash app/src-tauri/android-release.sh
+          bash app/src-tauri/sign-play-bundle.sh
           # Never publish a test-signed APK or its disposable key.
           rm -rf release
