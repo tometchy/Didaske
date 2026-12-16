@@ -68,8 +68,8 @@ test('Greek word search, NOT and malformed Boolean syntax', async ({page}) => {
     await expect(result.locator('a')).toHaveAttribute('href', /\/Biblia\/(?:TR|F35-GRC)\//);
     await expect(result.locator('p')).toHaveAttribute('lang', 'grc');
     const text = (await result.locator('p').innerText()).toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '').replaceAll('ς','σ');
-    expect(text).toMatch(/λογοσ/u);
-    expect(text).not.toMatch(/θεοσ/u);
+    expect(text).toMatch(/(?:^|[^\p{L}\p{N}])λογοσ/u);
+    expect(text).not.toMatch(/(?:^|[^\p{L}\p{N}])θεοσ/u);
   }
   const field = page.locator('main input[name=q]');
   await field.fill('λόγος OR');
