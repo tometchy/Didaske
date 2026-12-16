@@ -1,5 +1,10 @@
 # Didaske implementation checkpoint
 
+## Google Play internal testing, 16 December 2026
+
+Owner selected private Play Internal Testing with automatic updates after successful master verification. Base 541fa48ac05bd8725d9986d0ad3f83b33f601e4d. New opt-in workflow waits for the seven existing exact-SHA master checks, uses the shared Android version code, signs an AAB with a separate upload key and restricts publishing to the internal track. Existing direct APK and desktop/Pages distribution remain unchanged. Actual AAB signing rehearsal and publisher mock tests join the existing PR gate. Last verified: repository master, existing Android build/sign scripts and workflow triggers inspected through GitHub API. Hosted checks have not yet executed for this change. Next inspect all seven PR groups, signing rehearsal and test results, update the branch if master advances. Owner must complete Play account registration, first upload, protected environment setup, rights and physical upgrade checks as described in [Google Play setup](google-play.md). No credentials, real publication, F-Droid submission or merge authorized.
+
+
 ## Native window decorations on Phosh, 16 December 2026
 
 Run [49783718532](https://github.com/tometchy/Didaske/actions/runs/49783718532) on `36f05afa3212fff5ca81cdeb514fca50e2c1ff1b` eventually passed all 21 jobs, including actual iOS build/install/launch on macOS 26, after retrying the Flatpak x86_64 job that received Microsoft APT HTTP 403. The owner requested removing this unused external dependency. The shared `scripts/disable-ci-microsoft-apt.py` filters only the exact packages.microsoft.com host from active APT `.list` and deb822 `.sources` entries on disposable CI runners, before APT and Playwright dependency installation. Preserve other sources, package lists, signature validation and all verification gates. Regression tests run through existing Python discovery. All required CI jobs must pass on the new revision; protected publishing remains separately gated. No production deployment or merge.

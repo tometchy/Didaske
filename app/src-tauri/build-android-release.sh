@@ -11,4 +11,6 @@ fi
 trap 'rm -f "$config"' EXIT
 python3 -c 'import json,os; print(json.dumps({"version":os.environ["DIDASKE_VERSION"],"bundle":{"android":{"versionCode":int(os.environ["ANDROID_VERSION_CODE"]),"autoIncrementVersionCode":False}}}))' > "$config"
 npm run tauri -- android init --ci --skip-targets-install
-npm run tauri -- android build --ci --target aarch64 --apk
+# Keep the existing direct APK default; callers can explicitly request AAB too.
+if [[ $# -eq 0 ]]; then set -- --apk; fi
+npm run tauri -- android build --ci --target aarch64 "$@"
