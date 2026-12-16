@@ -19,6 +19,9 @@ jobs:
     uses: ./.github/workflows/pages-build.yml
     with:
       publish: ${{ github.event_name == 'push' || inputs.publish }}
+    # GitHub requires an explicit pass-through even for a job's environment secret.
+    secrets:
+      DIDASKE_FLATPAK_GPG_KEY_BASE64: ${{ secrets.DIDASKE_FLATPAK_GPG_KEY_BASE64 }}
   publish:
     if: needs.site.outputs.publish == 'true'
     needs: site
