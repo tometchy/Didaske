@@ -1,0 +1,47 @@
+{
+  "attempts": {
+    "49761929070": 1
+  },
+  "processed": [
+    49761929070
+  ],
+  "records": [
+    {
+      "after": "23a1b8c580d9fbb0040aaf92015818cc0b3dbd59",
+      "attempt": 1,
+      "before": "e8df4ab4fec5726c83bab67cbd8ace9c3239d687",
+      "diff": "57269ffea9883788d386491a9404ab93b2d987c1",
+      "head": "19b6664a204535782348c43d0ed43b908f48f858",
+      "path": "tests/visual/baseline/phone/en-ignatius-editions.png",
+      "run": 49761929070
+    },
+    {
+      "after": "93dd2a63948245f0e08a18e701eea79bf2e2bad5",
+      "attempt": 1,
+      "before": "beab2bfa94e2fbfea4b332fae456e2833ba8b826",
+      "diff": "c2e389112648bf675c77bc04822714e1b25826bb",
+      "head": "19b6664a204535782348c43d0ed43b908f48f858",
+      "path": "tests/visual/baseline/phone/en-literature.png",
+      "run": 49761929070
+    },
+    {
+      "after": "07fa5180f79b45795b0f25743a6e658c651bca50",
+      "attempt": 1,
+      "before": "8b76c14a3a3db15a8a90b44719fb4dbe5fdfa0a0",
+      "diff": "3dac8bc11ebcca2e84a89667819c1f9e849d340a",
+      "head": "19b6664a204535782348c43d0ed43b908f48f858",
+      "path": "tests/visual/baseline/phone/pl-ignatius-editions.png",
+      "run": 49761929070
+    },
+    {
+      "after": "e0e8a59edcc71b2a3feb37abe8ce44795720d847",
+      "attempt": 1,
+      "before": "cdb866257dc868fb086b1380d76dc4189bc1ca6e",
+      "diff": "34f81c4676e0a9cd8780a1a3071d532f17bb9bf2",
+      "head": "19b6664a204535782348c43d0ed43b908f48f858",
+      "path": "tests/visual/baseline/phone/pl-literature.png",
+      "run": 49761929070
+    }
+  ],
+  "version": 1
+}
