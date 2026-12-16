@@ -11,4 +11,5 @@ fi
 trap 'rm -f "$config"' EXIT
 python3 -c 'import json,os; print(json.dumps({"version":os.environ["DIDASKE_VERSION"],"bundle":{"android":{"versionCode":int(os.environ["ANDROID_VERSION_CODE"]),"autoIncrementVersionCode":False}}}))' > "$config"
 npm run tauri -- android init --ci --skip-targets-install
+npm run tauri -- icon public/favicon.svg --ios-color "#faf8f2"
 npm run tauri -- android build --ci --target aarch64 --apk

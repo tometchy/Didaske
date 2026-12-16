@@ -12,6 +12,9 @@ flatpak build-init "$stage/app" "$app_id" org.gnome.Platform org.gnome.Platform 
 install -Dm755 "$binary" "$stage/app/files/bin/didaske"
 install -Dm644 "$assets/$app_id.desktop" "$stage/app/files/share/applications/$app_id.desktop"
 install -Dm644 "$assets/../icons/icon.png" "$stage/app/files/share/icons/hicolor/128x128/apps/$app_id.png"
+install -Dm644 "$assets/../icons/256x256.png" "$stage/app/files/share/icons/hicolor/256x256/apps/$app_id.png"
+install -Dm644 "$assets/../icons/512x512.png" "$stage/app/files/share/icons/hicolor/512x512/apps/$app_id.png"
+install -Dm644 "$assets/../../public/favicon.svg" "$stage/app/files/share/icons/hicolor/scalable/apps/$app_id.svg"
 flatpak build-finish --command=didaske --socket=wayland --socket=fallback-x11 \
   --share=ipc --share=network --device=dri "$stage/app"
 flatpak build-export "$stage/repo" "$stage/app" dev
