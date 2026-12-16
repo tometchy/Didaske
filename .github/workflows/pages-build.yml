@@ -76,7 +76,7 @@ jobs:
         run: |
           jq -r '"Pages: \(.siteFiles) files, \(.siteBytes) / \(.sizeBudgetBytes) served bytes, \(.tarBytes) archive bytes, generated in \(.elapsedSeconds)s."' build/full-site-report.json >> "$GITHUB_STEP_SUMMARY"
           jq -e '.withinSizeBudget and .elapsedSeconds <= 480' build/full-site-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: site-measurements
           path: build/full-site-report.json
@@ -85,7 +85,7 @@ jobs:
           npm --prefix app run build:pages:preview
           python3 app/scripts/check-pages.py
           node app/scripts/measure-site.js
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: directory-preview-measurements
           path: |
@@ -104,7 +104,7 @@ jobs:
           else
             echo "A newer master revision supersedes this build."
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: verified-site-tar
           path: build/pages.tar
@@ -156,7 +156,7 @@ jobs:
         run: |
           app/src-tauri/flatpak/alpha-package.sh app/src-tauri/target/release/didaske "$RUNNER_TEMP/repo" "$VERSION" "$RELEASE_DATE"
           tar -C "$RUNNER_TEMP/repo" -cf "$RUNNER_TEMP/${{ matrix.arch }}.tar" .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: alpha-stage-${{ matrix.arch }}
           path: ${{ runner.temp }}/${{ matrix.arch }}.tar
@@ -201,7 +201,7 @@ jobs:
         run: app/src-tauri/flatpak/sign-alpha.sh stages signed "$VERSION" "$GITHUB_SHA" false
       - name: Preserve signed repository and previous test state
         run: tar -C signed -cf "$RUNNER_TEMP/signed.tar" flatpak previous
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: signed-alpha
           path: ${{ runner.temp }}/signed.tar
@@ -254,7 +254,7 @@ jobs:
           python3 app/scripts/append-flatpak-pages.py pages.tar signed/flatpak "$RUNNER_TEMP/combined.tar"
       - name: Prepare combined artifact
         run: mv "$RUNNER_TEMP/combined.tar" "$RUNNER_TEMP/artifact.tar"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ needs.site.outputs.publish == 'true' && 'github-pages' || 'didaske-www' }}
           path: ${{ runner.temp }}/artifact.tar
