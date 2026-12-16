@@ -59,10 +59,16 @@ jobs:
     env:
       EXPECTED_FINGERPRINT: ${{ vars.DIDASKE_FLATPAK_GPG_FINGERPRINT }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/disable-ci-microsoft-apt.py
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           name: signed-alpha
       - run: |
+          sudo python3 scripts/disable-ci-microsoft-apt.py
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends flatpak gnupg
           mkdir signed

@@ -140,6 +140,7 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: rustup default 1.100.0
       - run: |
+          sudo python3 scripts/disable-ci-microsoft-apt.py
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf flatpak flatpak-builder ostree appstream
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
@@ -171,6 +172,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
+          sudo python3 scripts/disable-ci-microsoft-apt.py
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends flatpak ostree gnupg
       - uses: actions/download-artifact@v4
@@ -218,6 +220,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
+          sudo python3 scripts/disable-ci-microsoft-apt.py
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends flatpak ostree gnupg xvfb xauth dbus-x11 xdotool
       - uses: actions/download-artifact@v4

@@ -253,8 +253,56 @@ pub fn standalone_self_test() -> Result<(), Failure> {
     Err("No standalone update channel for this package".into())
 }
 
+// Phosh provides its own system navigation and overview. Desktop GTK windows
+// still need their title bar for moving, resizing and closing the application.
+#[cfg(target_os = "linux")]
+fn is_phosh_session(current_desktop: Option<&str>, session_desktop: Option<&str>) -> bool {
+    current_desktop
+        .into_iter()
+        .chain(session_desktop)
+        .flat_map(|desktop| desktop.split(':'))
+        .any(|desktop| desktop.trim().eq_ignore_ascii_case("phosh"))
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod window_decoration_tests {
+    use super::is_phosh_session;
+
+    #[test]
+    fn phosh_sessions_use_mobile_window_chrome() {
+        assert!(is_phosh_session(Some("GNOME:Phosh"), None));
+        assert!(is_phosh_session(Some("Phosh:GNOME"), None));
+        assert!(is_phosh_session(None, Some("phosh")));
+        assert!(is_phosh_session(Some(""), Some("phosh")));
+    }
+
+    #[test]
+    fn desktop_and_unknown_sessions_keep_window_decorations() {
+        for desktop in ["GNOME", "X-Cinnamon", "XFCE", "KDE", "not-phosh", ""] {
+            assert!(!is_phosh_session(Some(desktop), None));
+        }
+        assert!(!is_phosh_session(None, None));
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "linux")]
+    let context = {
+        let mut context = context;
+        let desktop = std::env::var("XDG_CURRENT_DESKTOP").ok();
+        let session = std::env::var("XDG_SESSION_DESKTOP").ok();
+        if is_phosh_session(desktop.as_deref(), session.as_deref()) {
+            // Configure before creating the window, without entering fullscreen.
+            for window in &mut context.config_mut().app.windows {
+                if window.label == "main" {
+                    window.decorations = false;
+                }
+            }
+        }
+        context
+    };
     let builder = tauri::Builder::default();
     #[cfg(all(feature = "standalone-updates", any(target_os = "linux", target_os = "windows")))]
     let builder = updates::standalone::configure(builder);
@@ -281,6 +329,6 @@ pub fn run() {
             github::tags::github_list_tag_submissions,
             github::tags::github_put_tag
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Start the Didaske reader");
 }
