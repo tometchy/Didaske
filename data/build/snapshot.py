@@ -226,20 +226,22 @@ def greek_words(text):
 
 
 def add_search_terms(terms, *values):
+    # FTS tokenizes punctuation anyway. Store each normalized keyword only
+    # once per document, not repeated descriptions from every annotated word.
+    # The original source text and phrase positions remain in normalized.
     for value in values:
         if value is not None:
-            value = search_fold(str(value).strip())
-            if value and value not in ('-', '—'):
-                terms.add(value)
+            terms.update(re.findall(r'[^\W_]+', search_fold(str(value)), re.UNICODE))
 
 
 def add_grammar(terms, *values):
-    add_search_terms(terms, *values)
     for value in values:
         for code in (value or '').split('/'):
             code = code.strip()
             if re.fullmatch(r'[A-Za-z]+(?:-[A-Za-z0-9]+)+', code):
                 add_search_terms(terms, 'morph' + code.replace('-', ''))
+            else:
+                add_search_terms(terms, code)
 
 
 def add_strong(terms, number):
@@ -281,12 +283,7 @@ def linguistic_search_terms(db):
         add_search_terms(selected, search_fold(key).translate(GREEK_LATIN), transliteration)
         add_grammar(selected, grammar, human)
         add_strong(selected, number)
-        if (*ref, key) in contextual:
-            selected.update(contextual[(*ref, key)])
-        else:
-            # Fallback pronunciation only; other senses can have a different grammar.
-            # Exact-form Latin alias above remains available even without a reading.
-            pass
+        selected.update(contextual.get((*ref, key), ()))
 
     # Preserve the edition's own token/identifier correspondence. If editorial
     # runs split a word, index surface aliases but do not guess its identifier.
@@ -349,8 +346,9 @@ def load_search(db):
         kind, source, target, chapter, verse, _ = doc
         aliases = entry_terms.get(target) if kind == 'entry' else verse_terms.get((source, target, chapter, verse)) if kind == 'verse' else None
         if aliases:
-            db.execute('INSERT INTO search_annotations VALUES (?,?)', (index, ' · '.join(sorted(aliases))))
+            db.execute('INSERT INTO search_annotations VALUES (?,?)', (index, ' '.join(sorted(aliases))))
     db.execute("INSERT INTO corpus_fts(corpus_fts) VALUES('rebuild')")
+    db.execute("INSERT INTO corpus_fts(corpus_fts) VALUES('optimize')")
     db.execute("INSERT INTO corpus_fts(corpus_fts,rank) VALUES('integrity-check',1)")
 
 
@@ -372,6 +370,9 @@ def build(repo, db_path):
             raise RuntimeError('Snapshot integrity check failed')
         counts = dict(db.execute('SELECT source_id, COUNT(*) FROM verses GROUP BY source_id'))
         db.commit()
+        # Pack the immutable release snapshot; no free pages or fragmented
+        # insertion-order B-trees need to be distributed to every device.
+        db.execute('VACUUM')
     finally:
         db.close()
     return {'schemaVersion': 1, 'sha256': digest(db_path), 'bytes': db_path.stat().st_size,
