@@ -19,6 +19,12 @@ Read `docs/migration/literature-expansion.md` as an owner-approved requirement b
 - Keep repository content in English, even when the conversation is in Polish.
 
 
+## Dependency and security triage before every task
+
+- Before starting any implementation, and again before declaring readiness, inspect all open pull requests and issues (including Dependabot and security automation), the Security tab (Dependabot alerts, code scanning, secret scanning and any other configured scans), recent dependency-update jobs and failed security workflows. Read [dependency and security maintenance](docs/migration/dependency-security.md) for links, coverage and activation requirements. If access is unavailable, state which source could not be checked; never interpret inaccessible or missing scan results as clean.
+- Prioritize confirmed vulnerabilities and failed security scans over unrelated improvements: triage severity, exposure, exploitability and available fixes, coordinate with existing PRs, and fix them during the session where feasible. Critical/high-risk issues take precedence. Reuse an existing remediation PR or open a focused linked PR; avoid duplicate work and unrelated dependency churn in feature branches. Document any unresolved advisory, blocked scan or necessary deferral and its next action in the checkpoint/PR. Do not publicly disclose non-public findings or credentials.
+- Review pending routine dependency upgrades and address feasible ones alongside the requested work, preferably in their own PRs. Review major-version changes, lockfiles, transitive upgrades and remaining platform/toolchain pins. No automatic merges, blanket dismissals, weakened verification or disabling security checks. Require the separate Dependency security review to actually pass for the latest integrated PR in addition to the existing seven-group technical gate. Review the daily default-branch OSV scan and any tracking issue; a successful differential PR scan is not evidence that pre-existing vulnerabilities are fixed.
+
 ## Didaske reader conventions
 
 - Use **Didaske** as the product name in both languages. The planned public origin is `https://didaske.com/`. Resolve public links through the shared application configuration.

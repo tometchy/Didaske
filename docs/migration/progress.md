@@ -1,5 +1,9 @@
 # Didaske implementation checkpoint
 
+## Dependency and security automation, 16 December 2026
+
+Inspected master `27b16d30fa6adafa4b7ea2ce2f6b4e87c94e79f2`, committed npm and Cargo manifests/lockfiles, Actions workflow references and the three open product PRs #31–#33; no open issues returned. Added weekday Dependabot version checks, daily OSV lockfile scan with a deduplicated default-branch tracking issue and differential PR dependency scan, plus required security triage policy and remaining platform inventory. Existing seven-group gate and publication untouched. No Security tab/API access to verify settings or live alerts; confirm dependency graph, Dependabot alerts and security updates in repository settings, then observe initial default-branch scans after an owner-authorized merge. No local checkout or successful hosted run claimed. Next: inspect the draft PR's actual current-head complete product CI and separate Dependency security review, correct failures, record results and mark Ready only when all applicable checks pass. No merge or deployment authorized.
+
 ## Flatpak signing secret in the reusable Pages build, 16 December 2026
 
 Inspected [failed production job 152902369582](https://github.com/tometchy/Didaske/actions/runs/49639519283/job/152902369582) at `1b8e6cd` using filtered `gh api` results. The master-only `github-pages` environment already had the named secret when signing started. The job received an empty value and stopped before GPG import. The [GitHub reusable workflow contract](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow) requires the caller to pass even an environment secret. A local YAML check reproduced the missing mapping on master `f8c738430134d4190d8f63f88f36c1cce21ccfbf`. Its existing [Pages run 49736508322](https://github.com/tometchy/Didaske/actions/runs/49736508322) started before the fix.
