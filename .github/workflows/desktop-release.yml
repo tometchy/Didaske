@@ -72,6 +72,7 @@ jobs:
       - name: Install Linux packaging dependencies
         if: runner.os == 'Linux'
         run: |
+          sudo python3 scripts/disable-ci-microsoft-apt.py
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf flatpak
       - run: npm ci
@@ -264,6 +265,7 @@ jobs:
         run: python3 app/src-tauri/desktop-release.py catalog "$DIDASKE_VERSION" release
       - name: Verify the catalog and package signatures against the embedded key
         run: |
+          sudo python3 scripts/disable-ci-microsoft-apt.py
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends minisign
           python3 app/src-tauri/desktop-release.py verify "$DIDASKE_VERSION" release

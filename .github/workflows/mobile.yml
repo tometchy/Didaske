@@ -21,7 +21,7 @@ jobs:
           - platform: android
             os: ubuntu-24.04
           - platform: ios
-            os: macos-15
+            os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
@@ -65,6 +65,7 @@ jobs:
         shell: bash
         run: |
           npm run tauri -- android init --ci --skip-targets-install
+          npm run tauri -- icon public/favicon.svg --ios-color "#faf8f2"
           python3 ../scripts/retry-maven-build.py npm run tauri -- android build --ci --debug --target aarch64 --apk --aab
           shopt -s globstar nullglob
           packages=(src-tauri/gen/android/app/build/outputs/apk/**/*debug.apk)
@@ -103,6 +104,7 @@ jobs:
             *) exit 1 ;;
           esac
           npm run tauri -- ios init --ci --skip-targets-install
+          npm run tauri -- icon public/favicon.svg --ios-color "#faf8f2"
           npm run tauri -- ios build --ci --debug --no-sign --target "$target"
       - name: Install and launch on an iPhone simulator
         if: matrix.platform == 'ios'
