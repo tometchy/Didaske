@@ -1,6 +1,6 @@
 # Distribution, updates and repository identity
 
-The target matrix records the evidence required for each channel. Current implementation and device evidence are tracked in the [checkpoint](progress.md).
+The target matrix records the evidence required for each channel. Current implementation and device evidence are tracked in the [ADR records](../adr/README.md).
 
 ## Existing evidence and its limits
 
@@ -57,7 +57,7 @@ Once publication is enabled, the [desktop release workflow](../../.github/workfl
 
 Publishing a higher version advances the README downloads and in-app update feed. A build that finishes after a higher version still gets its own release page and downloads. Rerunning verification for the same push keeps the version and leaves any published release intact. After a failed release attempt, rerun the failed jobs or the original push verification to retry that version.
 
-After this change, the Application page can ship independently of the first public package. Until the production release gates are approved, publication is disabled by default (including when the flag is unset). Once the owner has confirmed M02–M03 distribution review, desktop installation, signed upgrade and recovery evidence, and the signing configuration, set repository variable `DIDASKE_PUBLISH_DESKTOP=true` once. Every subsequent verified push to master automatically attempts a signed release without a per-merge toggle. Unset the variable or set it to `false` to pause publication; set `DIDASKE_BUILD_DESKTOP=true` with publication paused to build signed test artifacts only. Keep the protected environment approval policy in place. A missing signing key fails the job with a configuration error rather than silently skipping. Configure the `desktop-release` Actions environment for `master`, with an owner-controlled offline backup of the Tauri signing key. Set its `DIDASKE_UPDATER_PUBLIC_KEY` variable and `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets. Use `npm --prefix app run tauri -- signer generate --write-keys <path-outside-checkout>` to create an owner-controlled key. Keep it separate from Authenticode credentials. Rerunning the successful verification for a `master` push can start the release workflow after activation. Review the current [checkpoint](progress.md) for missing evidence.
+After this change, the Application page can ship independently of the first public package. Until the production release gates are approved, publication is disabled by default (including when the flag is unset). Once the owner has confirmed M02–M03 distribution review, desktop installation, signed upgrade and recovery evidence, and the signing configuration, set repository variable `DIDASKE_PUBLISH_DESKTOP=true` once. Every subsequent verified push to master automatically attempts a signed release without a per-merge toggle. Unset the variable or set it to `false` to pause publication; set `DIDASKE_BUILD_DESKTOP=true` with publication paused to build signed test artifacts only. Keep the protected environment approval policy in place. A missing signing key fails the job with a configuration error rather than silently skipping. Configure the `desktop-release` Actions environment for `master`, with an owner-controlled offline backup of the Tauri signing key. Set its `DIDASKE_UPDATER_PUBLIC_KEY` variable and `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets. Use `npm --prefix app run tauri -- signer generate --write-keys <path-outside-checkout>` to create an owner-controlled key. Keep it separate from Authenticode credentials. Rerunning the successful verification for a `master` push can start the release workflow after activation. Review the current [ADR records](../adr/README.md) for missing evidence.
 
 After the distribution review, set `DIDASKE_PUBLISH_DESKTOP=false` and `DIDASKE_BUILD_DESKTOP=true` and rerun verification for a `master` push to prepare signed Actions artifacts for device and profile checks. Authorize GitHub Releases after reviewing that evidence.
 
@@ -106,7 +106,7 @@ chmod +x ~/Downloads/Didaske-linux-aarch64.AppImage
 distrobox enter didaske -- env APPIMAGE_EXTRACT_AND_RUN=1 "$HOME/Downloads/Didaske-linux-aarch64.AppImage"
 ```
 
-The extract-and-run option avoids mounting the AppImage through FUSE. Use the same environment and writable file for two successive releases. Check touch, rendering, update installation and restart in that environment, then record the OS, device and versions in the checkpoint. Physical-device compatibility and update behavior remain to be verified.
+The extract-and-run option avoids mounting the AppImage through FUSE. Use the same environment and writable file for two successive releases. Check touch, rendering, update installation and restart in that environment, then record the OS, device and versions in the relevant PR ADR. Physical-device compatibility and update behavior remain to be verified.
 
 ### Updater contract
 

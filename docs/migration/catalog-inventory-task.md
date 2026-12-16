@@ -2,7 +2,7 @@
 
 Produce a reproducible inventory of what changes when Didaske gains one Bible translation and one literary edition. The inventory will let the next contributor choose and test a small catalog and packaging prototype. It can be completed in this checkout using the existing corpus, without a GitHub App, publisher account, new source text or access to the production service.
 
-Read the [checkpoint](progress.md), [owner requirements and existing reconnaissance](literature-expansion.md), [source audit](repository-audit.md), [Pages measurement procedure](pages-measurement.md) and [roadmap](migration-roadmap.md). This task supplies evidence for the growth decision and M03/M10/M14/M15. The prototype, schema changes, Philo acquisition and publication each have later acceptance work.
+Read the [historical ADRs](../adr/README.md), [owner requirements and existing reconnaissance](literature-expansion.md), [source audit](repository-audit.md), [Pages measurement procedure](pages-measurement.md) and [roadmap](migration-roadmap.md). This task supplies evidence for the growth decision and M03/M10/M14/M15. The prototype, schema changes, Philo acquisition and publication each have later acceptance work.
 
 ## 1. Trace two additions through the current checkout
 
@@ -34,8 +34,8 @@ For each proposed addition, use an explicit assumption about books/chapters/vers
 
 ## 3. Deliver and hand off
 
-Write the findings in `docs/migration/corpus-growth-inventory.md` and link the report from the checkpoint. A reviewer should be able to reproduce the measurements, locate every assumption in code and follow one Bible addition and one literature addition end to end. Preserve the previous measurements and frozen integrity fixtures. Where a command fails, record its exit and error, the missing evidence and the next retry command.
+Write the findings in `docs/migration/corpus-growth-inventory.md` and link the report from the current PR ADR. A reviewer should be able to reproduce the measurements, locate every assumption in code and follow one Bible addition and one literature addition end to end. Preserve the previous measurements and frozen integrity fixtures. Where a command fails, record its exit and error, the missing evidence and the next retry command.
 
 Conclude with one bounded prototype and the measurement that would justify its adoption. Specify fixture inputs, existing URLs and references to exercise, and expected offline/search behavior. Include the owner requirement to demonstrate an additional Bible translation and a synthetic third author by data alone in the eventual acceptance suite. If the projection exceeds the budget, record the shortfall for the prototype to address. Changes to hosting, delivery policy or release channels follow the gates in the [expansion requirements](literature-expansion.md) and [roadmap](migration-roadmap.md).
 
-Run the checkout's required final screenshot comparison and record the actual command and outcome in [progress.md](progress.md). Completion of this inventory means the next prototype has a measured starting point and a specified test.
+Run the checkout's required final screenshot comparison and record the actual command and outcome in the current [PR ADR](../adr/README.md). Completion of this inventory means the next prototype has a measured starting point and a specified test.
