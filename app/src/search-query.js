@@ -15,7 +15,7 @@ export function searchParts(query, completedOnly = false) {
 }
 
 // Compile text and operators separately. Only this function generates FTS syntax.
-export function searchExpression(text) {
+export function searchExpression(text, core = false) {
   const tokens = text.match(/"[^"]*"|"|[()]|[^\s"()]+/gu) ?? [];
   const output = [];
   let depth = 0, expectsText = true;
@@ -31,7 +31,10 @@ export function searchExpression(text) {
     if (token.startsWith('"')) {
       const folded = fold(token.slice(1, -1));
       if (!/[\p{L}\p{N}]/u.test(folded)) throw new SyntaxError();
-      emit('"' + folded + '"');
+      // Annotation keywords are a set, not continuous source prose. Only
+      // genuine text may satisfy a quoted multi-token phrase.
+      const phrase = (folded.match(/[\p{L}\p{N}]+/gu) ?? []).length > 1;
+      emit((core && phrase ? "normalized : " : "") + '"' + folded + '"');
     } else if (token === "(") {
       emit(token);
       depth++;
