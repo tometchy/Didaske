@@ -94,8 +94,24 @@ function alignment(source,book,chapter,verse) {
 function definitionList(items) {
   return '<dl>' + items.filter(([,v]) => v != null && v !== "").map(([label,value,lang]) => `<div><dt>${esc(label)}</dt><dd${lang ? ` lang="${lang}"` : ""}>${esc(value)}</dd></div>`).join("") + '</dl>';
 }
+// The dictionary is indexed by a normalized form, but each corpus occurrence
+// may have its own capitalization and gloss. Collapse display-equivalent
+// records without changing corpus data or merging distinct grammatical senses.
 function senses(rows,t) {
-  return rows.map(row => `<article class="sense">${definitionList([[t.form,row.form,"grc"],[t.glossPl,row.polish,"pl"],[row.english_kind==="dictionary" ? t.greekDictionaryMeaning : t.glossEn,row.english,"en"],[t.grammar,row.code ?? row.grammar],[t.pronunciation,row.pronunciation],[t.source,row.attribution || row.source]])}</article>`).join("");
+  const clean = value => String(value ?? "").normalize("NFC").trim().replace(/\s+/gu," ");
+  const folded = value => clean(value).toLowerCase();
+  const groups = new Map();
+  for (const row of rows) {
+    const key = JSON.stringify([folded(row.form),folded(row.lemma),row.source,row.attribution,
+      row.grammar,row.code,row.pronunciation,row.english_kind]);
+    if (!groups.has(key)) groups.set(key,{row,polish:new Map(),english:new Map()});
+    const group = groups.get(key);
+    for (const lang of ["polish","english"]) {
+      const value = clean(row[lang]), normalized = folded(value);
+      if (value && !group[lang].has(normalized)) group[lang].set(normalized,value);
+    }
+  }
+  return [...groups.values()].map(({row,polish,english}) => `<article class="sense">${definitionList([[t.form,row.form,"grc"],[t.glossPl,[...polish.values()].join(" / "),"pl"],[row.english_kind==="dictionary" ? t.greekDictionaryMeaning : t.glossEn,[...english.values()].join(" / "),"en"],[t.grammar,row.code ?? row.grammar],[t.pronunciation,row.pronunciation],[t.source,row.attribution || row.source]])}</article>`).join("");
 }
 function pager(ids,current,anchor,t) {
   const index = ids.indexOf(current);

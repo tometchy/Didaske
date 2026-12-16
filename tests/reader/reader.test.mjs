@@ -175,3 +175,39 @@ for (const locale of ["pl","en"]) {
     }
   });
 }
+
+test("Dictionary entries compact casing and gloss variants but retain distinct grammatical and source groups", async () => {
+  const first = {form:"Τότε",lemma:"τότε",source:"interlinear",polish:"Wtedy",english:"At that time",grammar:"ADV",code:"ADV",pronunciation:"tote"};
+  const rows = [
+    first,
+    {...first,english:"At the same time"},
+    {...first,polish:"Wówczas",english:"Then"},
+    {...first,form:"τότε",polish:"wtedy",english:"then"},
+    {...first,form:"τότε",polish:"wtedy",english:"at that time"},
+    {...first,form:"τότε",polish:"wtedy",english:"at the time"},
+    {...first,form:"τότε",polish:"wtedy",english:"that time"},
+    {...first,code:"CONJ",grammar:"CONJ"},
+    {...first,source:"supplement",english_kind:"dictionary"},
+    {...first,lemma:"ἄλλος"},
+  ];
+  for (const locale of ["pl","en"]) {
+    const entry = await view({kind:"entry",locale,key:"τοτε"}, async name => {
+      if (name === "senses") return rows;
+      if (name === "familyForms") return [];
+      throw Error("Unexpected query: " + name);
+    });
+    const cards = [...entry.body.matchAll(/<article class="sense">([\s\S]*?)<\/article>/g)];
+    assert.equal(cards.length,4);
+    assert.match(cards[0][1], /Wtedy \/ Wówczas/);
+    assert.match(cards[0][1], /At that time \/ At the same time \/ Then \/ at the time \/ that time/);
+    assert.equal((cards[0][1].match(/<dd lang="grc">/g) ?? []).length,1);
+    assert.match(cards[1][1], /CONJ/);
+    assert.match(cards[2][1], /supplement/);
+    const html = documentHtml({kind:"entry",locale,key:"τοτε"},entry,{css:[],file:"fixture.js"});
+    const footer = html.match(/<footer>([\s\S]*?)<\/footer>/)[1];
+    assert.equal((footer.match(/<a /g) ?? []).length,2);
+    assert.ok(footer.includes(catalog[locale].application));
+    assert.ok(footer.includes(catalog[locale].help));
+    assert.ok(!footer.includes(catalog[locale].literature));
+  }
+});

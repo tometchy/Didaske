@@ -14,8 +14,8 @@ export function mountSearch(root, route, read) {
     form.className = "search header-search";
     form.action = path;
     form.setAttribute("role", "search");
-    form.innerHTML = `<div><input type="search" name="q" aria-label="${esc(t.searchLibrary)}"
-      placeholder="${esc(t.searchLibrary)}" maxlength="${maxSearchLength}"><button aria-label="${esc(t.search)}">
+    form.innerHTML = `<div><input type="search" name="q" aria-label="${esc(t.search)}"
+      placeholder="${esc(t.search)}" maxlength="${maxSearchLength}"><button aria-label="${esc(t.search)}">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
       <circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg></button></div>`;
     top.querySelector(".tools").before(form);

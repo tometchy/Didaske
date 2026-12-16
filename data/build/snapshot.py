@@ -197,6 +197,132 @@ def load_tags(db, repo, abbr):
                     db.execute('INSERT OR IGNORE INTO tag_verses VALUES (?,?,?,?)', (slug, *key))
 
 
+def search_fold(text):
+    decomposed = unicodedata.normalize('NFD', text.lower())
+    return ''.join(c for c in decomposed if unicodedata.category(c) != 'Mn').replace('ł', 'l').replace('ς', 'σ')
+
+
+# A deliberately accent-insensitive Latin search alias, not a pronunciation
+# claim. Attested pronunciation and transliteration are indexed independently.
+GREEK_LATIN = str.maketrans(dict(zip(
+    'αβγδεζηθικλμνξοπρστυφχψω',
+    ('a','b','g','d','e','z','e','th','i','k','l','m','n','x','o','p','r','s','t','y','ph','ch','ps','o'))))
+GREEK_WORD = re.compile(r'[\u0370-\u03ff\u1f00-\u1fff\u0300-\u036f]+')
+
+
+def greek_words(text):
+    # Exclude Greek punctuation, while retaining combining marks and letters.
+    for run in GREEK_WORD.findall(text):
+        word = ''
+        for ch in run:
+            category = unicodedata.category(ch)[0]
+            if category == 'L' or category == 'M' and word:
+                word += ch
+            elif word:
+                yield word
+                word = ''
+        if word:
+            yield word
+
+
+def add_search_terms(terms, *values):
+    # FTS tokenizes punctuation anyway. Store each normalized keyword only
+    # once per document, not repeated descriptions from every annotated word.
+    # The original source text and phrase positions remain in normalized.
+    for value in values:
+        if value is not None:
+            terms.update(re.findall(r'[^\W_]+', search_fold(str(value)), re.UNICODE))
+
+
+def add_grammar(terms, *values):
+    for value in values:
+        for code in (value or '').split('/'):
+            code = code.strip()
+            if re.fullmatch(r'[A-Za-z]+(?:-[A-Za-z0-9]+)+', code):
+                add_search_terms(terms, 'morph' + code.replace('-', ''))
+            else:
+                add_search_terms(terms, code)
+
+
+def add_strong(terms, number):
+    if number and number > 0:
+        add_search_terms(terms, number, f'G{number}')
+
+
+def linguistic_search_terms(db):
+    """Build aliases from the actual Greek surface and attested lexical data.
+
+    Never attach TR metadata to a translated verse or transfer a Strong number
+    between editions by verse position. Family 35 uses its own USFX identifiers.
+    """
+    senses, identities, contextual = {}, {}, {}
+    for key, form, pronunciation, grammar, code in db.execute(
+            'SELECT form_key,form,pronunciation,grammar,code FROM form_senses'):
+        terms = senses.setdefault(key, set())
+        add_search_terms(terms, pronunciation, search_fold(form).translate(GREEK_LATIN))
+        add_grammar(terms, grammar, code)
+    for book, chapter, verse, key, pronunciation, grammar, code in db.execute(
+            'SELECT book_id,chapter,verse,form_key,pronunciation,grammar,code FROM interlinear_tokens'):
+        terms = contextual.setdefault((book, chapter, verse, key), set())
+        add_search_terms(terms, pronunciation)
+        add_grammar(terms, grammar, code)
+    entries = {key: set(terms) for key, terms in senses.items()}
+    tr = {}
+    for book, chapter, verse, key, number, grammar, human, transliteration in db.execute(
+            'SELECT book_id,chapter,verse,form_key,strong,grammar,grammar_human,transliteration FROM strong_tokens'):
+        terms = identities.setdefault((key, number), set())
+        add_search_terms(terms, transliteration)
+        add_grammar(terms, grammar, human)
+        add_strong(terms, number)
+        if key in entries:
+            add_search_terms(entries[key], transliteration)
+            add_grammar(entries[key], grammar, human)
+            add_strong(entries[key], number)
+        ref = (book, chapter, verse)
+        selected = tr.setdefault(ref, set())
+        add_search_terms(selected, search_fold(key).translate(GREEK_LATIN), transliteration)
+        add_grammar(selected, grammar, human)
+        add_strong(selected, number)
+        selected.update(contextual.get((*ref, key), ()))
+
+    # Preserve the edition's own token/identifier correspondence. If editorial
+    # runs split a word, index surface aliases but do not guess its identifier.
+    runs = {}
+    for book, chapter, verse, text, locator in db.execute(
+            "SELECT book_id,chapter,verse,text,locator FROM verse_runs WHERE source_id='F35-GRC' AND kind='text' ORDER BY book_id,chapter,verse,ordinal"):
+        words = list(greek_words(text))
+        match = re.fullmatch(r'usfx:strong:G([0-9]+)', locator, re.I)
+        number = int(match[1]) if match and len(words) == 1 else None
+        runs.setdefault((book, chapter, verse), []).extend((word, number) for word in words)
+
+    # A pronunciation can be used for any exact attested surface, independently
+    # of Strong identity. Grammar and transliteration candidates require the
+    # edition's own Strong number AND the exact surface.
+    pronunciations = {}
+    for key, pronunciation in db.execute('SELECT DISTINCT form_key,pronunciation FROM form_senses'):
+        add_search_terms(pronunciations.setdefault(key, set()), pronunciation)
+
+    verses = {}
+    for source, book, chapter, verse, text in db.execute(
+            "SELECT v.source_id,book_id,chapter,verse,text FROM verses v JOIN sources s ON v.source_id=s.source_id WHERE s.language='grc'"):
+        ref = (book, chapter, verse)
+        selected = set(tr.get(ref, ())) if source == 'TR' else set()
+        words = list(greek_words(text))
+        tagged = runs.get(ref, []) if source == 'F35-GRC' else []
+        if [word for word, _ in tagged] != words:
+            tagged = [(word, None) for word in words]
+        for word, number in tagged:
+            key = form_key(word)
+            add_search_terms(selected, search_fold(word).translate(GREEK_LATIN))
+            selected.update(pronunciations.get(key, ()))
+            add_strong(selected, number)
+            if number:
+                selected.update(identities.get((key, number), ()))
+        if selected:
+            verses[(source, *ref)] = selected
+    return entries, verses
+
+
 def load_search(db):
     docs = list(db.execute("SELECT 'verse',source_id,book_id,chapter,verse,text FROM verses"))
     docs.extend(db.execute("SELECT 'fathers','Ignatius',work_id,chapter,ordinal,text FROM fathers_passages"))
@@ -208,6 +334,7 @@ def load_search(db):
                 phrases.setdefault(value, None)
     for key, phrases in entries.items():
         docs.append(('entry', 'Dictionary', key, 0, 0, ' · '.join(phrases)))
+    entry_terms, verse_terms = linguistic_search_terms(db)
     # Keep frozen original document IDs stable when appending new editions.
     legacy = sorted(doc for doc in docs if doc[1] not in EDITIONS)
     added = sorted(doc for doc in docs if doc[1] in EDITIONS)
@@ -216,7 +343,12 @@ def load_search(db):
         normalized = ''.join(c for c in decomposed if unicodedata.category(c) != 'Mn')
         db.execute('INSERT INTO search_documents VALUES (?,?,?,?,?,?,?,?)',
                    (index, *doc, normalized.replace('ł', 'l').replace('ς', 'σ')))
+        kind, source, target, chapter, verse, _ = doc
+        aliases = entry_terms.get(target) if kind == 'entry' else verse_terms.get((source, target, chapter, verse)) if kind == 'verse' else None
+        if aliases:
+            db.execute('INSERT INTO search_annotations VALUES (?,?)', (index, ' '.join(sorted(aliases))))
     db.execute("INSERT INTO corpus_fts(corpus_fts) VALUES('rebuild')")
+    db.execute("INSERT INTO corpus_fts(corpus_fts) VALUES('optimize')")
     db.execute("INSERT INTO corpus_fts(corpus_fts,rank) VALUES('integrity-check',1)")
 
 
@@ -238,6 +370,9 @@ def build(repo, db_path):
             raise RuntimeError('Snapshot integrity check failed')
         counts = dict(db.execute('SELECT source_id, COUNT(*) FROM verses GROUP BY source_id'))
         db.commit()
+        # Pack the immutable release snapshot; no free pages or fragmented
+        # insertion-order B-trees need to be distributed to every device.
+        db.execute('VACUUM')
     finally:
         db.close()
     return {'schemaVersion': 1, 'sha256': digest(db_path), 'bytes': db_path.stat().st_size,

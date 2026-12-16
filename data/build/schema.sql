@@ -7,7 +7,13 @@ CREATE TABLE source_books(source_id TEXT REFERENCES sources,book_id TEXT REFEREN
 CREATE TABLE verses(source_id TEXT, book_id TEXT, chapter INTEGER NOT NULL CHECK(chapter>0), verse INTEGER NOT NULL CHECK(verse>0), text TEXT NOT NULL, PRIMARY KEY(source_id,book_id,chapter,verse), FOREIGN KEY(source_id,book_id) REFERENCES source_books);
 CREATE INDEX comparison ON verses(book_id,chapter,verse,source_id);
 CREATE TABLE search_documents(doc_id INTEGER PRIMARY KEY, kind TEXT NOT NULL,source TEXT NOT NULL,target TEXT NOT NULL,chapter INTEGER NOT NULL,verse INTEGER NOT NULL,text TEXT NOT NULL,normalized TEXT NOT NULL);
-CREATE VIRTUAL TABLE corpus_fts USING fts5(normalized, content='search_documents',content_rowid='doc_id',tokenize='unicode61');
+-- Keep original search documents (including the frozen source contract) intact.
+-- Linguistic aliases are a separate indexed column, not displayed verse text.
+CREATE TABLE search_annotations(doc_id INTEGER PRIMARY KEY REFERENCES search_documents, annotations TEXT NOT NULL);
+CREATE VIEW search_index_content AS
+    SELECT d.doc_id,d.normalized,COALESCE(a.annotations,'') AS annotations
+    FROM search_documents d LEFT JOIN search_annotations a USING(doc_id);
+CREATE VIRTUAL TABLE corpus_fts USING fts5(normalized, annotations, content='search_index_content',content_rowid='doc_id',tokenize='unicode61');
 CREATE TABLE verse_footnotes(source_id TEXT,book_id TEXT,chapter INTEGER,verse INTEGER,note_ordinal INTEGER, label TEXT NOT NULL,body TEXT NOT NULL,raw_body TEXT NOT NULL, start_offset INTEGER NOT NULL,end_offset INTEGER NOT NULL, PRIMARY KEY(source_id,book_id,chapter,verse,note_ordinal), FOREIGN KEY(source_id,book_id,chapter,verse) REFERENCES verses(source_id,book_id,chapter,verse)) WITHOUT ROWID;
 CREATE TABLE verse_runs(source_id TEXT,book_id TEXT,chapter INTEGER,verse INTEGER,ordinal INTEGER,kind TEXT NOT NULL,text TEXT NOT NULL,styles TEXT NOT NULL,note_ordinal INTEGER,raw_text TEXT NOT NULL,locator TEXT NOT NULL, PRIMARY KEY(source_id,book_id,chapter,verse,ordinal), FOREIGN KEY(source_id,book_id,chapter,verse) REFERENCES verses(source_id,book_id,chapter,verse), FOREIGN KEY(source_id,book_id,chapter,verse,note_ordinal) REFERENCES verse_footnotes) WITHOUT ROWID;
 CREATE INDEX verse_notes_reference ON verse_footnotes(book_id,chapter,verse,source_id,note_ordinal);

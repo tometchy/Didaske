@@ -68,8 +68,8 @@ for (const [name, mutation, table] of [
     VALUES('entry','F35-ENG','John',1,1,'extra','extra')`, 'F35-ENG: search_documents'],
   ['wrong target in a valid verse', "UPDATE verse_runs SET note_ordinal=2 WHERE source_id='TNP' AND book_id='John' AND chapter=3 AND verse=16 AND text='*' AND kind='footnoteRef'", 'verse_runs'],
   ['narration shown as speech', `UPDATE verse_runs SET styles='["jesus_quote"]' WHERE book_id='John' AND chapter=1 AND verse=38 AND ordinal=1`, 'verse_runs'],
-  ['missing FTS entry with intact external content', `INSERT INTO corpus_fts(corpus_fts,rowid,normalized)
-    SELECT 'delete',doc_id,normalized FROM search_documents WHERE target='John' AND chapter=3 AND verse=16 AND source='KJV'`, 'malformed'],
+  ['missing FTS entry with intact external content', `INSERT INTO corpus_fts(corpus_fts,rowid,normalized,annotations)
+    SELECT 'delete',d.doc_id,d.normalized,c.annotations FROM search_documents d JOIN search_index_content c USING(doc_id) WHERE d.target='John' AND d.chapter=3 AND d.verse=16 AND d.source='KJV'`, 'malformed'],
 ]) {
   test('full verification rejects ' + name, () => {
     const dir = mkdtempSync(join(tmpdir(), 'didaske-corruption-'));
