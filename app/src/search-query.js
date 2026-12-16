@@ -40,6 +40,12 @@ export function searchExpression(text) {
       output.push(token);
       if (token === ")") depth--;
       else expectsText = true;
+    } else if (/^g0*[1-9][0-9]*$/i.test(token)) {
+      // Strong identifiers are exact, not prefixes (G26 must not match G260).
+      emit('"g' + token.slice(1).replace(/^0+/, "") + '"');
+    } else if (/^(?:[NATPRDFIVC]|ADV|CONJ|PREP|PRT|INJ)-(?:[A-Z0-9]+-)*[A-Z0-9]+$/i.test(token)) {
+      // Keep morphology codes atomic rather than matching unrelated fragments.
+      emit('"morph' + token.toLowerCase().replaceAll("-", "") + '"');
     } else {
       // Each unquoted word is a prefix. Quote literal tokens and append the
       // FTS5 prefix operator outside the quotes; never pass raw FTS syntax.
