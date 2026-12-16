@@ -5,6 +5,10 @@ on:
       publish:
         type: boolean
         default: false
+    secrets:
+      DIDASKE_FLATPAK_GPG_KEY_BASE64:
+        description: Required for master publication. PR rehearsals use a disposable key.
+        required: false
     outputs:
       publish:
         value: ${{ jobs.assemble.outputs.publish }}
