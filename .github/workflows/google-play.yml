@@ -1,0 +1,165 @@
+name: Distribute Android through Google Play
+
+on:
+  workflow_run:
+    workflows: [Verify reader and corpus]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-play-distribution
+  queue: max
+
+jobs:
+  verify:
+    if: >-
+      (vars.DIDASKE_BUILD_PLAY == 'true' || vars.DIDASKE_PUBLISH_PLAY_INTERNAL == 'true') &&
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version_code: ${{ steps.gate.outputs.version_code }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+      - name: Require all seven existing master verification workflows
+        id: gate
+        run: python3 scripts/wait-play-verification.py
+
+  bundle:
+    needs: verify
+    environment: google-play-upload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      DIDASKE_VERSION: 0.1.${{ needs.verify.outputs.version_code }}
+      ANDROID_VERSION_CODE: ${{ needs.verify.outputs.version_code }}
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: rustup default 1.100.0
+      - run: npm ci --prefix app
+      - run: node app/store-listings/check.mjs
+      - uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+      - name: Configure SDK and Rust target
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.2.12479018'
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android
+      - name: Build ARM64 release bundle
+        working-directory: app
+        run: python3 ../scripts/retry-maven-build.py bash src-tauri/build-android-release.sh --aab
+      - name: Sign and validate AAB using the separate Play upload key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ vars.PLAY_UPLOAD_KEY_ALIAS }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+          ANDROID_CERT_SHA256: ${{ vars.PLAY_UPLOAD_CERT_SHA256 }}
+        run: bash app/src-tauri/sign-play-bundle.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play-internal-${{ needs.verify.outputs.version_code }}
+          path: release/Didaske-android-arm64.aab
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-internal:
+    needs: [verify, bundle]
+    if: vars.DIDASKE_PUBLISH_PLAY_INTERNAL == 'true'
+    environment: google-play-internal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ANDROID_VERSION_CODE: ${{ needs.verify.outputs.version_code }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: google-play-internal-${{ needs.verify.outputs.version_code }}
+          path: release
+      - name: Upload to internal testing only
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          test -n "$PLAY_SERVICE_ACCOUNT_JSON"
+          umask 077
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          export CLOUDSDK_CONFIG="$scratch/gcloud"
+          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$scratch/account.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$scratch/account.json"
+          export PLAY_ACCESS_TOKEN="$(gcloud auth application-default print-access-token --scopes=https://www.googleapis.com/auth/androidpublisher)"
+          echo "::add-mask::$PLAY_ACCESS_TOKEN"
+          python3 scripts/publish-play-internal.py internal
+
+  publish-production:
+    # Production is deliberately activated separately, only after Play grants access.
+    # The internal commit is already complete before this job can start.
+    needs: [verify, publish-internal]
+    if: vars.DIDASKE_PUBLISH_PLAY_INTERNAL == 'true' && vars.DIDASKE_PUBLISH_PLAY_PRODUCTION == 'true'
+    environment: google-play-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ANDROID_VERSION_CODE: ${{ needs.verify.outputs.version_code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - name: Submit the existing internal bundle to production review
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          test -n "$PLAY_SERVICE_ACCOUNT_JSON"
+          umask 077
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          export CLOUDSDK_CONFIG="$scratch/gcloud"
+          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$scratch/account.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$scratch/account.json"
+          export PLAY_ACCESS_TOKEN="$(gcloud auth application-default print-access-token --scopes=https://www.googleapis.com/auth/androidpublisher)"
+          echo "::add-mask::$PLAY_ACCESS_TOKEN"
+          python3 scripts/publish-play-internal.py production
