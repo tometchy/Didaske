@@ -115,3 +115,39 @@ test("Replacing search context discards only stale dependent filters", () => {
   assert.deepEqual(mergeSearchFilters(division,{work:"tlg002"},true), {in:"literature",author:"philo",work:"tlg002"});
   assert.deepEqual(routeSearchFilters({scope:"literature",author:"philo",work:"tlg001",edition:"1st1K-eng1",q:"IN:BIBLE lang:GRC λόγος"}), {in:"bible",lang:"grc"});
 });
+
+
+test("Latin Greek search includes the dictionary and both Greek editions without scope filters", async () => {
+  assert.deepEqual(searchParts(composeSearch({}, "agape")), {filters:{},text:"agape"});
+  assert.deepEqual(routeSearchFilters({kind:"search",q:"agape"}), {});
+  const expression = searchExpression("agape");
+  const count = read("searchCount",[expression])[0].total;
+  const hits = read("searchPage",[expression,count,0]);
+  assert.ok(hits.some(hit => hit.kind === "entry" && hit.target === "ἀγάπη"));
+  for (const edition of ["TR","F35-GRC"]) {
+    assert.ok(hits.some(hit => hit.kind === "verse" && hit.source_id === edition && /ἀγάπη/u.test(hit.text.normalize("NFC"))));
+    const scoped = await readSearchPage(read,[{id:"core",query:"filteredBibleSearch",params:[expression,edition,null,"grc"]}]);
+    assert.ok(scoped.total > 0);
+    assert.ok(scoped.hits.core.every(hit => hit.source_id === edition && hit.kind === "verse"));
+  }
+  assert.equal(read("searchCount",[searchExpression("AGAPĒ")])[0].total,count);
+  assert.ok(read("searchCount",[searchExpression("agap")])[0].total >= count);
+});
+
+test("Strong identifiers and grammar codes search annotated Greek words", () => {
+  assert.equal(searchExpression("G0026"), searchExpression("g26"));
+  assert.equal(searchExpression("G26"), '"g26"');
+  assert.equal(searchExpression("N-NSF"), '"morphnnsf"');
+  for (const query of ["G26", "N-NSF"]) {
+    const exp = searchExpression(query);
+    const total = read("searchCount",[exp])[0].total;
+    const hits = read("searchPage",[exp,total,0]);
+    assert.ok(hits.some(hit => hit.kind === "entry" && hit.target === "ἀγάπη"));
+    assert.ok(hits.some(hit => hit.source_id === "TR" && hit.kind === "verse"));
+    assert.ok(hits.some(hit => hit.source_id === "F35-GRC" && hit.kind === "verse"));
+    assert.ok(!hits.some(hit => ["TNP","KJV","UBG","F35-ENG"].includes(hit.source_id)));
+  }
+  const exact = db.prepare("SELECT d.source,d.target,d.chapter,d.verse FROM corpus_fts JOIN search_documents d ON d.doc_id=corpus_fts.rowid WHERE corpus_fts MATCH ? AND d.kind='verse' AND d.source='TR'").all(searchExpression("G26"));
+  const hasStrong = db.prepare("SELECT 1 FROM strong_tokens WHERE book_id=? AND chapter=? AND verse=? AND strong=26");
+  assert.ok(exact.length && exact.every(hit => hasStrong.get(hit.target,hit.chapter,hit.verse)));
+});
