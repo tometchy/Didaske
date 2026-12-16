@@ -1,0 +1,38 @@
+version: 2
+updates:
+  # Daily means weekdays in Dependabot. Security updates run independently.
+  - package-ecosystem: "npm"
+    directory: "/app"
+    schedule:
+      interval: "daily"
+      time: "05:00"
+      timezone: "Europe/Warsaw"
+    open-pull-requests-limit: 10
+    groups:
+      npm-compatible:
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
+  - package-ecosystem: "cargo"
+    directory: "/app/src-tauri"
+    schedule:
+      interval: "daily"
+      time: "05:15"
+      timezone: "Europe/Warsaw"
+    open-pull-requests-limit: 10
+    allow:
+      - dependency-type: "all"
+    groups:
+      cargo-compatible:
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "daily"
+      time: "05:30"
+      timezone: "Europe/Warsaw"
+    open-pull-requests-limit: 10
+    groups:
+      actions-compatible:
+        update-types: ["minor", "patch"]
+        patterns: ["*"]

@@ -1,0 +1,75 @@
+name: Scheduled dependency security scan
+on:
+  schedule:
+    - cron: '37 3 * * *'
+  push:
+    branches: [master]
+    paths:
+      - 'app/package-lock.json'
+      - 'app/src-tauri/Cargo.lock'
+      - '.github/workflows/dependency-security.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: dependency-security-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      scan-args: |-
+        --lockfile=app/package-lock.json
+        --lockfile=app/src-tauri/Cargo.lock
+      upload-sarif: ${{ github.ref == 'refs/heads/master' }}
+      fail-on-vuln: true
+      runs-on: ubuntu-24.04
+
+  track:
+    name: Maintain security triage issue
+    needs: scan
+    if: ${{ always() && github.ref == 'refs/heads/master' && (needs.scan.result == 'success' || needs.scan.result == 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SCAN_RESULT: ${{ needs.scan.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SECURITY_URL: ${{ github.server_url }}/${{ github.repository }}/security/code-scanning
+    steps:
+      # No checkout, third-party actions, scan artifacts or PR-supplied code in this write job.
+      - name: Open or resolve the single bot-owned tracking issue
+        shell: bash
+        run: |
+          set -euo pipefail
+          title='Security: dependency scan requires attention'
+          issues=$(gh api --paginate "repos/$GH_REPO/issues?state=open&per_page=100" --jq '.[] | select(.pull_request == null and .user.login == "github-actions[bot]" and .title == "Security: dependency scan requires attention") | .number')
+          if [[ "$SCAN_RESULT" == success ]]; then
+            while IFS= read -r number; do
+              [[ -n "$number" ]] || continue
+              gh issue close "$number" --repo "$GH_REPO" --comment "The latest default-branch dependency scan passed: $RUN_URL"
+            done <<< "$issues"
+          elif [[ "$SCAN_RESULT" == failure ]]; then
+            body=$(printf '%s\n\n%s\n%s\n\n%s' \
+              'The default-branch OSV dependency scan did not pass. This may indicate known vulnerable dependencies or a scanner/infrastructure error; inspect the run before classifying it.' \
+              "Latest scan: $RUN_URL" \
+              "Security dashboard: $SECURITY_URL" \
+              'Prioritize triage and remediation. Link the fixing PR or document any blocker. This issue is updated rather than duplicated on repeated failures and closes automatically only after a successful scan. Do not post private vulnerability details here.')
+            if [[ -z "$issues" ]]; then
+              gh issue create --repo "$GH_REPO" --title "$title" --body "$body"
+            else
+              number=$(head -n 1 <<< "$issues")
+              gh issue edit "$number" --repo "$GH_REPO" --body "$body"
+            fi
+          else
+            exit 1
+          fi

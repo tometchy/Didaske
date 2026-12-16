@@ -1,0 +1,22 @@
+name: Dependency security review
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+jobs:
+  scan:
+    name: Check newly introduced vulnerable dependencies
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      scan-args: |-
+        --lockfile=app/package-lock.json
+        --lockfile=app/src-tauri/Cargo.lock
+      # PR diagnostics are annotations and artifacts; the default-branch scan uploads SARIF.
+      upload-sarif: false
+      fail-on-vuln: true
+      runs-on: ubuntu-24.04
