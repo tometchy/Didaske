@@ -24,9 +24,10 @@ export async function searchView(route, read) {
   const bible = validCollection && !wantsLiteratureOnly;
   const literature = validCollection && !wantsBibleOnly;
   const coreOnly = wantsBibleOnly || Boolean(language);
-  let expression;
+  let expression, coreExpression;
   try {
     expression = searchExpression(text);
+    coreExpression = searchExpression(text, true);
     if (!validCollection) throw new SyntaxError();
   } catch {
     expression = undefined;
@@ -36,7 +37,7 @@ export async function searchView(route, read) {
   if (expression) {
     const groups = [];
     if (bible) groups.push({id:"core", query:coreOnly ? "filteredBibleSearch" : "search",
-      params:coreOnly ? [expression, source, book, language] : [expression]});
+      params:coreOnly ? [coreExpression, source, book, language] : [coreExpression]});
     if (literature) groups.push({id:"literature", query:language ? "filteredLiteratureSearch" : "literatureSearch",
       params:[expression, author ?? null, work ?? null, edition ?? null, ...(language ? [language] : [])]});
     const {hits, total, page, pages, unavailable} = await readSearchPage(read, groups, route.page);
