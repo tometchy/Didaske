@@ -47,6 +47,7 @@ jobs:
       - name: Install native build dependencies
         if: runner.os == 'Linux'
         run: |
+          sudo python3 scripts/disable-ci-microsoft-apt.py
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf flatpak webkit2gtk-driver xvfb xauth dbus-x11
       - run: npm ci

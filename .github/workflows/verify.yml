@@ -20,6 +20,7 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - run: sudo python3 scripts/disable-ci-microsoft-apt.py
       - run: bash scripts/setup-visual-tests.sh --with-deps
       - run: python3 -m unittest discover -s tests
       - run: python3 data/build/snapshot.py
@@ -29,6 +30,7 @@ jobs:
       - name: Validate localized store metadata
         run: |
           node app/store-listings/check.mjs
+          sudo python3 scripts/disable-ci-microsoft-apt.py
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends appstream
           appstreamcli validate --no-net app/store-listings/flathub/*.xml
