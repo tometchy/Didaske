@@ -43,7 +43,7 @@ export function searchExpression(text) {
     } else if (/^g0*[1-9][0-9]*$/i.test(token)) {
       // Strong identifiers are exact, not prefixes (G26 must not match G260).
       emit('"g' + token.slice(1).replace(/^0+/, "") + '"');
-    } else if (/^(?:[NATPRDFIVC]|ADV|CONJ|PREP|PRT|INJ)-(?:[A-Z0-9]+-)*[A-Z0-9]+$/i.test(token)) {
+    } else if (/^(?:[NATPRDFI]-[NGDAV][SP][MFN]|P-[123][NGDAV][SP]|V-[12]?[PIFARLX][AMPDNE][ISOMNP](?:-(?:[123][SP]|[NGDAV][SP][MFN]))?)(?:-[A-Z]{1,2})?$/i.test(token)) {
       // Keep morphology codes atomic rather than matching unrelated fragments.
       emit('"morph' + token.toLowerCase().replaceAll("-", "") + '"');
     } else {
