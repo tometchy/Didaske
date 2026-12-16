@@ -1,5 +1,11 @@
 # Didaske implementation checkpoint
 
+## Native window decorations on Phosh, 16 December 2026
+
+Started from master `27b16d30fa6adafa4b7ea2ce2f6b4e87c94e79f2`. The owner's Pixel screenshot shows a redundant native Didaske title bar above the web reader in Phosh. Commit `8c3732293156c7dece51296c61fc4ab69ef5eb1a` configures the main Tauri window without decorations before creation in Linux Phosh sessions, using exact case-insensitive desktop tokens from XDG_CURRENT_DESKTOP or XDG_SESSION_DESKTOP. Other Linux desktops and non-Linux targets retain existing window behavior. No fullscreen, reader CSS, package identity, icon or browser change. Two Linux Rust unit tests cover recognized and unrecognized sessions. Last verified operation: GitHub Contents API committed the source change; compilation and physical-device appearance are not yet verified.
+
+Open a Draft PR from `codex/phosh-window-decoration` and inspect all seven required CI groups, actual latest head/base and native test results. Then validate the installed Flatpak on Pixel/Phosh in portrait and landscape, including overview, system status/navigation bars and app launch. Normal desktop controls must remain intact. Hosted Xvfb smoke alone does not establish physical Phosh behavior. No merge or deployment authorized.
+
 ## Flatpak signing secret in the reusable Pages build, 16 December 2026
 
 Inspected [failed production job 152902369582](https://github.com/tometchy/Didaske/actions/runs/49639519283/job/152902369582) at `1b8e6cd` using filtered `gh api` results. The master-only `github-pages` environment already had the named secret when signing started. The job received an empty value and stopped before GPG import. The [GitHub reusable workflow contract](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow) requires the caller to pass even an environment secret. A local YAML check reproduced the missing mapping on master `f8c738430134d4190d8f63f88f36c1cce21ccfbf`. Its existing [Pages run 49736508322](https://github.com/tometchy/Didaske/actions/runs/49736508322) started before the fix.
