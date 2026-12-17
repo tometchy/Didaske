@@ -34,6 +34,7 @@ for (const locale of ['pl','en']) {
     const field = form.locator('input[name=q]');
     const button = form.locator('button:not([type]),button[type=submit]');
     const activity = page.locator('.search-activity');
+    await expect(form.locator('.search-filter-chips')).toHaveCount(1);
     await expect(form.locator('select[name=scope]')).toHaveCount(0);
     await expect(page.locator('form.search')).toHaveCount(1);
     await expect(button).toBeVisible();
@@ -103,4 +104,28 @@ test('Header search releases controls after error and ignores stale completion',
   await expect(page.locator('.search-activity')).toHaveCount(0);
   await expect(page.locator('main input[name=q]')).toHaveCount(0);
   await expect(page.locator('header input[name=q]')).toHaveCount(1);
+});
+
+test('Cold direct search URL exposes one busy header form before results', async ({page}) => {
+  await installGate(page);
+  await page.goto('/en/Search/?' + new URLSearchParams({q:'translation:TNP mił'}));
+  const form = page.locator('header form.search');
+  await expect(form).toHaveAttribute('aria-busy','true');
+  await expect(form.locator('button[type=submit]')).toBeDisabled();
+  await expect(form.locator('.search-button-spinner')).toBeVisible();
+  await expect(page.locator('form.search')).toHaveCount(1);
+  await page.evaluate(() => window.__searchGate.release());
+  await expect(page.locator('.hits li').first()).toBeVisible({timeout:45000});
+  await expect(form.locator('button[type=submit]')).toBeEnabled();
+});
+
+test('Static search document has exactly one header search without JavaScript', async ({browser,baseURL}) => {
+  const context = await browser.newContext({javaScriptEnabled:false});
+  try {
+    const page = await context.newPage();
+    await page.goto(baseURL+'/pl/Search/');
+    await expect(page.locator('form.search')).toHaveCount(1);
+    await expect(page.locator('header form.search button[type=submit]')).toBeVisible();
+    await expect(page.locator('main noscript')).toContainText(/./);
+  } finally { await context.close(); }
 });

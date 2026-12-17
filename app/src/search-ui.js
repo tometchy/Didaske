@@ -1,34 +1,33 @@
 import { bookName, catalog } from "./i18n/index.js";
 import { pathFor } from "./routes.js";
 import { maxSearchLength, searchParts, initialContextFilters, mergeSearchFilters, composeSearch } from "./search-query.js";
-import { esc } from "./views/html.js";
+import { searchFormMarkup } from "./views/html.js";
 
 let headerObserver;
 
 export function mountSearch(root, route, read) {
   const {locale} = route, t = catalog[locale];
   const header = root.querySelector("#reader > header"), top = header?.querySelector(".top");
-  if (top && !top.querySelector(".header-search")) {
+  if (top) {
+    if (!top.querySelector(".header-search")) {
+      top.querySelector(".tools").insertAdjacentHTML("beforebegin",searchFormMarkup(route,true));
+    }
     const path = pathFor({kind:"search", locale});
-    const form = document.createElement("form");
-    form.className = "search header-search";
-    form.action = path;
-    form.setAttribute("role", "search");
-    form.innerHTML = `<div><input type="search" name="q" aria-label="${esc(t.search)}"
-      placeholder="${esc(t.search)}" maxlength="${maxSearchLength}"><button type="submit" class="search-submit" aria-label="${esc(t.search)}" title="${esc(t.search)}">
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-      <circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg></button></div>`;
-    top.querySelector(".tools").before(form);
     header.querySelector(`nav a[href="${path}"]`)?.remove();
     headerObserver?.disconnect();
     const measure = () => document.documentElement.style.setProperty("--reader-header-height", header.offsetHeight + "px");
     measure();
     headerObserver = new ResizeObserver(measure);
     headerObserver.observe(header);
+    // Compatibility with older static Pages generations still cached by a browser.
+    root.querySelector("#reader > main form.search")?.remove();
+  } else if (route.kind === "search") {
+    // A deliberately opened secondary pane owns its own query and history.
+    const body = root.querySelector("[data-body]");
+    if (body && !body.querySelector("form.search")) {
+      body.insertAdjacentHTML("afterbegin",searchFormMarkup(route));
+    }
   }
-  // The main reader already has the global form. Keep a local form only in
-  // independent secondary reading panes (and in the static no-JS fallback).
-  if (top?.querySelector(".header-search")) root.querySelector("#reader > main form.search")?.remove();
   for (const form of root.querySelectorAll("form.search")) {
     if (!form.querySelector(".search-suggestions")) enhanceSearch(form, t, locale, read, route, root.querySelector("#reader > main") ?? root);
   }
@@ -48,7 +47,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     filters = mergeSearchFilters(filters, selection, inheritedLanguage);
     if (selection.lang || !filters.lang) inheritedLanguage = false;
   }
-  if (route.kind === "search") input.value = searchParts(route.q ?? "").text;
+  if (route.kind === "search" && (route.q || !input.value)) input.value = searchParts(route.q ?? "").text;
   const chips = document.createElement("div");
   chips.className = "search-filter-chips";
   chips.setAttribute("role", "group");

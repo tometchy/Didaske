@@ -1,6 +1,6 @@
 import { basePath, localized, pathFor, publicOrigin } from "../routes.js";
 import { catalog } from "../i18n/index.js";
-import { composeSearch } from "../search-query.js";
+import { composeSearch, maxSearchLength, routeSearchFilters, searchParts } from "../search-query.js";
 
 export const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export function link(route, text, options = {}) {
@@ -21,11 +21,20 @@ export function editionSwitcher(label, selected, links, workKey, searchContext, 
     ? `<details class="edition-switcher"${work}${context}><summary>${caption}</summary><div>${links.join("")}</div></details>`
     : `<p class="edition-line"${context}>${caption}</p>`;
 }
+// Render the search route's only primary form directly in its header. Other
+// static reader pages keep their compact HTML and mount the same form at runtime.
+export function searchFormMarkup(route, header = false) {
+  const {locale} = route, t = catalog[locale];
+  const query = route.kind === "search" ? composeSearch(routeSearchFilters(route), searchParts(route.q ?? "").text) : "";
+  const icon = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>';
+  return `<form action="${esc(pathFor({kind:"search", locale}))}" class="search${header ? " header-search" : ""}" role="search"><div class="search-input-row"><input type="search" name="q" value="${esc(query)}" aria-label="${esc(t.search)}" placeholder="${esc(t.search)}" maxlength="${maxSearchLength}"><button type="submit" class="search-submit" aria-label="${esc(t.search)}" title="${esc(t.search)}">${header ? icon : esc(t.search)}</button></div></form>`;
+}
+
 export function chrome(route, model) {
   const { locale } = route, t = catalog[locale];
   const other = locale === "pl" ? "en" : "pl";
   const nav = ["catalog","literature","dictionary","tags","search"];
-  return `<div id="reader"><a class="skip" href="#main-content">${esc(t.skip)}</a><header><div class="top"><a class="brand" href="${pathFor({kind:"home",locale})}">Didaske</a><div class="tools"><a href="${pathFor({kind:"help",locale})}">${t.help}</a><a class="language" data-language href="${esc(localized(route,other))}" hreflang="${other}" lang="${other}" aria-label="${t.language} · ${other === "en" ? "English" : "Polski"}">${other === "en" ? "English" : "Polski"}</a></div></div><nav aria-label="${esc(t.navigation)}">${nav.map(kind => link({ kind,locale },t[kind], {className: model.group === kind ? "active" : ""})).join("")}</nav></header><main id="main-content" up-main tabindex="-1"><div class="page"><div class="crumbs">${(model.crumbs ?? []).join('<span aria-hidden="true">/</span>')}</div><h1>${esc(model.title)}</h1><div data-body>${model.body}</div></div></main><footer><span>Didaske</span><div>${["application","help"].map(kind => link({kind,locale},t[kind])).join("")}</div></footer></div>`;
+  return `<div id="reader"><a class="skip" href="#main-content">${esc(t.skip)}</a><header><div class="top"><a class="brand" href="${pathFor({kind:"home",locale})}">Didaske</a>${route.kind === "search" ? searchFormMarkup(route,true) : ""}<div class="tools"><a href="${pathFor({kind:"help",locale})}">${t.help}</a><a class="language" data-language href="${esc(localized(route,other))}" hreflang="${other}" lang="${other}" aria-label="${t.language} · ${other === "en" ? "English" : "Polski"}">${other === "en" ? "English" : "Polski"}</a></div></div><nav aria-label="${esc(t.navigation)}">${nav.map(kind => link({ kind,locale },t[kind], {className: model.group === kind ? "active" : ""})).join("")}</nav></header><main id="main-content" up-main tabindex="-1"><div class="page"><div class="crumbs">${(model.crumbs ?? []).join('<span aria-hidden="true">/</span>')}</div><h1>${esc(model.title)}</h1><div data-body>${model.body}</div></div></main><footer><span>Didaske</span><div>${["application","help"].map(kind => link({kind,locale},t[kind])).join("")}</div></footer></div>`;
 }
 export function documentHtml(route, model, assets, study = "") {
   const canonical = new URL(pathFor(route),publicOrigin).href;

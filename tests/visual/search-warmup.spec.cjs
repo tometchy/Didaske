@@ -31,7 +31,7 @@ test('Static reader is usable while a single cold snapshot warms in the backgrou
     await expect(page.locator('form.search')).toHaveCount(1);
     await field.fill('łaska');
     await field.press('Enter');
-    await expect(page).toHaveURL(/q=/);
+    await expect.poll(() => new URL(page.url()).searchParams.get('q')).toContain('łaska');
     await expect(page.locator('.search-activity')).toHaveCount(0,{timeout:45000});
     await expect(page.locator('.hits li').first()).toBeVisible();
     expect(downloads).toBe(1);
