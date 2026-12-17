@@ -1,7 +1,7 @@
 import "unpoly/unpoly.es6.min.js";
 import "./styles/reader.css";
 import { isNative, readPublic as nativeRead } from "./tauri-db.js";
-import { readPublic as webRead } from "./browser-db.js";
+import { readPublic as webRead, scheduleSearchWarmup } from "./browser-db.js";
 import { getPreference, setPreference } from "./outbox.js";
 import { documentPath, studyId, editionPreferenceKey, localized, parseRoute, pathFor, publicOrigin } from "./routes.js";
 import { annotationDisplay, greekChapter, patristicReadings } from "./greek.js";
@@ -323,7 +323,7 @@ document.addEventListener("submit",event=>{
   url.search=new URLSearchParams(new FormData(event.target));
   if (workspace.go(event.target.closest("[data-pane]")?.dataset.pane,url)) return;
   navigate(url).catch(errorBox);
-});
+}, true);
 // The reader restores its own snapshot-backed history, including while offline.
 document.addEventListener("up:location:restore",event=>event.preventDefault());
 window.addEventListener("popstate",event=>{
@@ -361,6 +361,13 @@ async function start() {
     applyLayers();
     saveScroll();
   }
-  else await navigate(location.href,"restore",{preferEdition:true});
+  else {
+    // Direct search links must expose the same visible busy control before
+    // awaiting the cold database, not after the results have arrived.
+    if (route.kind === "search") mountSearch(app, route, read);
+    await navigate(location.href,"restore",{preferEdition:true});
+  }
 }
-start().catch(errorBox);
+start().then(() => {
+  if (!native) scheduleSearchWarmup({literatureFirst: ["literature","literatureFilter","fathers","author","work","passage"].includes(page?.kind) || page?.kind?.startsWith("literary")});
+}).catch(errorBox);

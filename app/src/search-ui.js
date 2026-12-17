@@ -15,7 +15,7 @@ export function mountSearch(root, route, read) {
     form.action = path;
     form.setAttribute("role", "search");
     form.innerHTML = `<div><input type="search" name="q" aria-label="${esc(t.search)}"
-      placeholder="${esc(t.search)}" maxlength="${maxSearchLength}"><button aria-label="${esc(t.search)}">
+      placeholder="${esc(t.search)}" maxlength="${maxSearchLength}"><button type="submit" class="search-submit" aria-label="${esc(t.search)}" title="${esc(t.search)}">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
       <circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg></button></div>`;
     top.querySelector(".tools").before(form);
@@ -26,6 +26,9 @@ export function mountSearch(root, route, read) {
     headerObserver = new ResizeObserver(measure);
     headerObserver.observe(header);
   }
+  // The main reader already has the global form. Keep a local form only in
+  // independent secondary reading panes (and in the static no-JS fallback).
+  if (top?.querySelector(".header-search")) root.querySelector("#reader > main form.search")?.remove();
   for (const form of root.querySelectorAll("form.search")) {
     if (!form.querySelector(".search-suggestions")) enhanceSearch(form, t, locale, read, route, root.querySelector("#reader > main") ?? root);
   }
@@ -34,6 +37,8 @@ export function mountSearch(root, route, read) {
 function enhanceSearch(form, t, locale, read, route, contextRoot) {
   const input = form.elements.q;
   const row = input.parentElement;
+  const submit = row.querySelector('button:not([type]),button[type="submit"]');
+  if (submit) { submit.type = "submit"; submit.classList.add("search-submit"); }
   row.classList.add("search-input-row");
   const metadata = contextRoot.querySelector("[data-search-context]");
   const displayed = searchParts(metadata?.dataset.searchContext ?? "").filters;
@@ -111,7 +116,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     return true;
   }
   input.addEventListener("input", event => {
-    if (event.isComposing) return;
+    if (event.isComposing || form.hasAttribute("data-search-pending")) return;
     acceptTyped(true);
     show();
   });
@@ -158,7 +163,8 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
       chip.setAttribute("aria-label", t.searchRemoveFilter + " " + names[key] + ": " + label);
     }
   }
-  // Results have already executed their search; other routes stay database-free until an explicit search interaction.
+  // Static context labels do not depend on database warmup. Resolve missing
+  // labels on the results route or after an explicit filter interaction.
   if (route.kind === "search" && route.q) void resolveLabels();
   const suggestions = document.createElement("div");
   suggestions.className = "search-suggestions";
@@ -207,6 +213,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     replaceQuery(before ? before + " " + operator + " " : "");
   }
   function show() {
+    if (form.hasAttribute("data-search-pending")) return;
     version++;
     suggestions.replaceChildren();
     suggestions.hidden = false;
@@ -286,6 +293,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   input.addEventListener("keydown", event => {
     if (event.isComposing) return;
     if (event.key === "Enter") {
+      if (form.hasAttribute("data-search-pending")) { event.preventDefault(); return; }
       const typed = searchParts(input.value);
       if (Object.keys(typed.filters).length && !typed.text) {
         event.preventDefault();
