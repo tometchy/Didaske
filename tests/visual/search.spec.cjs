@@ -18,7 +18,7 @@ for (const locale of ['pl', 'en']) {
     await expect(chips.locator('[data-filter=book]')).toContainText(polish ? 'Ewangelia Jana' : 'John');
     await field.click();
     await expect(suggestions.getByRole('button', {name:'AND', exact:true})).toBeVisible();
-    await expect(field.locator('..').locator('.search-filter-chip')).toHaveCount(4);
+    await expect(chips.locator('.search-filter-chip')).toHaveCount(4);
     await expect.soft(page).toHaveScreenshot(locale + '-search-suggestions.png');
     await suggestions.getByRole('button', {name:polish ? /^Przekład/ : /^Translation/}).click();
     await suggestions.getByRole('button', {name:/UBG/}).click();

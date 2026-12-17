@@ -126,6 +126,23 @@ test('Static search document has exactly one header search without JavaScript', 
     await page.goto(baseURL+'/pl/Search/');
     await expect(page.locator('form.search')).toHaveCount(1);
     await expect(page.locator('header form.search button[type=submit]')).toBeVisible();
-    await expect(page.locator('main noscript')).toContainText(/./);
+    // Playwright's text matcher intentionally ignores <noscript> text.
+    await expect.poll(() => page.locator('main noscript').evaluate(node => node.textContent)).toContain('Wyszukiwanie wymaga JavaScript');
   } finally { await context.close(); }
+});
+
+test('The search input and submit button stay on the same row with contextual chips', async ({page}) => {
+  await page.goto('/pl/Biblia/TNP/J/3/');
+  const form = page.locator('header form.search');
+  const field = form.locator('input[name=q]');
+  const button = form.locator('button[type=submit]');
+  await expect(form.locator('.search-filter-chip')).toHaveCount(4);
+  for (const width of [320,390,800,1280]) {
+    await page.setViewportSize({width,height:844});
+    const inputBox = await field.boundingBox();
+    const buttonBox = await button.boundingBox();
+    expect(inputBox.width).toBeGreaterThan(20);
+    expect(buttonBox.x).toBeGreaterThan(inputBox.x);
+    expect(Math.abs((inputBox.y + inputBox.height/2) - (buttonBox.y + buttonBox.height/2))).toBeLessThan(3);
+  }
 });

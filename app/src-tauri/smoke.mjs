@@ -208,7 +208,7 @@ try {
     const showSuggestions = await execute(`
       const input = document.querySelector('header input[name=q]');
       input.focus();
-      return !input.parentElement.querySelector('.search-suggestions').hidden;
+      return !input.closest('.search-input-row').querySelector('.search-suggestions').hidden;
     `);
     assert.equal(showSuggestions, true);
     await execute(`

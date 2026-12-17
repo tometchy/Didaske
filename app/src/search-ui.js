@@ -35,10 +35,17 @@ export function mountSearch(root, route, read) {
 
 function enhanceSearch(form, t, locale, read, route, contextRoot) {
   const input = form.elements.q;
-  const row = input.parentElement;
+  const row = input.closest(".search-input-row") ?? input.parentElement;
+  // Older cached static markup may not contain the new control wrapper yet.
   const submit = row.querySelector('button:not([type]),button[type="submit"]');
   if (submit) { submit.type = "submit"; submit.classList.add("search-submit"); }
   row.classList.add("search-input-row");
+  if (!input.closest(".search-controls") && submit) {
+    const controls = document.createElement("div");
+    controls.className = "search-controls";
+    row.insertBefore(controls,input);
+    controls.append(input,submit);
+  }
   const metadata = contextRoot.querySelector("[data-search-context]");
   const displayed = searchParts(metadata?.dataset.searchContext ?? "").filters;
   let filters = initialContextFilters(route, displayed);

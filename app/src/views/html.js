@@ -27,7 +27,7 @@ export function searchFormMarkup(route, header = false) {
   const {locale} = route, t = catalog[locale];
   const query = route.kind === "search" ? composeSearch(routeSearchFilters(route), searchParts(route.q ?? "").text) : "";
   const icon = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>';
-  return `<form action="${esc(pathFor({kind:"search", locale}))}" class="search${header ? " header-search" : ""}" role="search"><div class="search-input-row"><input type="search" name="q" value="${esc(query)}" aria-label="${esc(t.search)}" placeholder="${esc(t.search)}" maxlength="${maxSearchLength}"><button type="submit" class="search-submit" aria-label="${esc(t.search)}" title="${esc(t.search)}">${header ? icon : esc(t.search)}</button></div></form>`;
+  return `<form action="${esc(pathFor({kind:"search", locale}))}" class="search${header ? " header-search" : ""}" role="search"><div class="search-input-row"><div class="search-controls"><input type="search" name="q" value="${esc(query)}" aria-label="${esc(t.search)}" placeholder="${esc(t.search)}" maxlength="${maxSearchLength}"><button type="submit" class="search-submit" aria-label="${esc(t.search)}" title="${esc(t.search)}">${header ? icon : esc(t.search)}</button></div></div></form>`;
 }
 
 export function chrome(route, model) {
