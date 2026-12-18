@@ -38,7 +38,8 @@ class FakeAPI:
         self.protection = deepcopy(PROTECTION)
         self.runs = {w: [deepcopy(RUN)] for w in m.GATES}
         self.checks = deepcopy(CHECKS)
-        self.commits = [{"sha": HEAD, "author": USER, "commit": {"verification": {"verified": True}}}]
+        self.commits = [{"sha": HEAD, "author": USER, "commit": {"verification": {"verified": True},
+                                            "committer": {"date": "2026-12-18T04:22:24Z"}}}]
         self.files = [{"filename": "app/src-tauri/Cargo.lock", "status": "modified"}]
         self.base = BASE
         self.merge_base = BASE
@@ -54,7 +55,8 @@ class FakeAPI:
         if path == "/branches/master/protection":
             return self.protection
         if path == "/branches/master":
-            return {"commit": {"sha": self.base}}
+            return {"commit": {"sha": self.base, "commit": {
+                "committer": {"date": "2026-12-18T04:22:00Z"}}}}
         if path == "/pulls/61":
             return self.pr
         if path.startswith("/compare/"):
@@ -113,8 +115,9 @@ class DependencyAutomergeTests(unittest.TestCase):
         m.run(self.api)
         self.assertEqual(self.api.writes[0][:2], ("/issues/61/comments", "POST"))
         body = self.api.writes[0][2]["body"]
-        self.assertIn("@dependabot rebase", body)
-        self.api.comments = [{"body": body, "author_association": "OWNER"}]
+        self.assertEqual(body, "@dependabot rebase")
+        self.api.comments = [{"body": body, "author_association": "OWNER",
+                              "created_at": "2026-12-18T05:00:00Z"}]
         self.api.writes.clear()
         m.run(self.api)
         self.assertFalse(self.api.writes)
@@ -173,6 +176,36 @@ class DependencyAutomergeTests(unittest.TestCase):
             api.checks[0].update(change)
             m.run(api)
             self.assertFalse(api.writes)
+
+    def test_master_changes_between_read_and_merge(self):
+        request = self.api.request
+        reads = 0
+
+        def changed(path, method="GET", data=None):
+            nonlocal reads
+            if path == "/branches/master":
+                reads += 1
+                if reads > 1:
+                    self.api.base = "d" * 40
+            return request(path, method, data)
+
+        self.api.request = changed
+        m.run(self.api)
+        self.assertFalse(self.api.writes)
+
+    def test_merge_rejection_does_not_bypass_or_retry_unsafe(self):
+        request = self.api.request
+
+        def rejected(path, method="GET", data=None):
+            if path.endswith("/merge"):
+                self.api.writes.append((path, method, data))
+                raise m.APIError(405, path)
+            return request(path, method, data)
+
+        self.api.request = rejected
+        m.run(self.api)
+        self.assertEqual(len(self.api.writes), 1)
+        self.assertEqual(self.api.writes[0][2]["sha"], HEAD)
 
     def test_run_must_match_exact_pr_and_head(self):
         for field in ("number", "head"):

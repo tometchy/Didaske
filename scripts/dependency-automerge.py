@@ -144,7 +144,9 @@ def run(api):
     repo_id = repo["id"]
     if not strict_protection(api.request("/branches/master/protection")):
         raise RuntimeError("Configure strict master protection and both GitHub Actions checks; no merges attempted")
-    base = master(api)
+    base_info = api.request("/branches/master")["commit"]
+    base = base_info["sha"]
+    base_time = base_info["commit"]["committer"]["date"]
     stale = []
     waiting = False
     # Merge at most one PR per invocation; the new master invalidates other PRs.
@@ -157,7 +159,8 @@ def run(api):
         if not trusted_pr(pr, repo_id):
             continue
         head = pr["head"]["sha"]
-        if not allowed_files(api.list(path + "/files")) or not trusted_commits(api.list(path + "/commits"), head):
+        commits = api.list(path + "/commits")
+        if not allowed_files(api.list(path + "/files")) or not trusted_commits(commits, head):
             print(f"#{n}: manual review (non-standard files or commits)")
             continue
         if pr.get("mergeable") is None:
@@ -176,7 +179,7 @@ def run(api):
             continue
         comparison = api.request(f"/compare/{base}...{head}?per_page=1")
         if comparison["merge_base_commit"]["sha"] != base or "stale" in statuses:
-            stale.append((n, head))
+            stale.append((n, head, commits[-1]["commit"]["committer"]["date"]))
             print(f"#{n}: outdated verification or branch")
             continue
         if pr.get("mergeable") is not True:
@@ -211,17 +214,20 @@ def run(api):
     # Ask Dependabot, rather than modifying its branch as a different actor.
     # Avoid a rebase storm while another candidate is still verifying.
     if not waiting and master(api) == base:
-        for n, head in stale:
+        for n, head, head_time in stale:
             path = f"/pulls/{n}"
             fresh = api.request(path)
             if not trusted_pr(fresh, repo_id) or fresh["head"]["sha"] != head:
                 continue
-            marker = f"<!-- didaske-dependency-rebase:{head}:{base} -->"
             comments = api.list(f"/issues/{n}/comments")
-            if any(marker in c.get("body", "") and c.get("author_association") in
-                   ("OWNER", "MEMBER", "COLLABORATOR") for c in comments):
+            # Send the documented command verbatim. Existing commands newer than
+            # both commits are sufficient; avoid repeated requests for this pair.
+            if any(c.get("body", "").strip() == "@dependabot rebase"
+                   and c.get("created_at", "") >= max(base_time, head_time)
+                   and c.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR")
+                   for c in comments):
                 continue
-            api.request(f"/issues/{n}/comments", "POST", {"body": "@dependabot rebase\n\n" + marker})
+            api.request(f"/issues/{n}/comments", "POST", {"body": "@dependabot rebase"})
             print(f"#{n}: requested Dependabot rebase; wait for fresh CI")
             return
 
