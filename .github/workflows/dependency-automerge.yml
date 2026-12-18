@@ -1,0 +1,38 @@
+name: Merge verified dependency updates
+on:
+  workflow_run:
+    workflows: [Verify pull request, Dependency security review]
+    types: [completed]
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-automerge-master
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    # Never run against a manually selected branch or PR checkout.
+    if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch != null && startsWith(github.event.workflow_run.head_branch, 'dependabot/')))
+    environment: dependency-automerge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Fetch only the trusted script at the workflow's exact master SHA.
+      # No third-party action executes in this credential-bearing job.
+      - name: Fetch trusted reconciler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/dependency-automerge.py?ref=$GITHUB_SHA" \
+            -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/dependency-automerge.py"
+      - name: Reconcile verified Dependabot PRs
+        env:
+          # A dedicated credential is needed: GITHUB_TOKEN suppresses master push CI/deployments.
+          DEPENDENCY_AUTOMERGE_TOKEN: ${{ secrets.DEPENDENCY_AUTOMERGE_TOKEN }}
+        run: python3 "$RUNNER_TEMP/dependency-automerge.py"

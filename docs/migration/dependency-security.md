@@ -2,7 +2,7 @@
 
 ## Automated coverage
 
-- [Dependabot configuration](../../.github/dependabot.yml): npm in `app/`, Cargo in `app/src-tauri/` and GitHub Actions (including reusable workflows) are checked each weekday. Patch/minor version updates are grouped per ecosystem; major upgrades are separate and require review. Cargo also allows indirect version updates. Normal npm version updates cover direct dependencies and may refresh transitives during lockfile resolution; security scanning covers the locked transitive tree. No auto-merge.
+- [Dependabot configuration](../../.github/dependabot.yml): npm in `app/`, Cargo in `app/src-tauri/` and GitHub Actions (including reusable workflows) are checked each weekday. Patch/minor version updates are grouped per ecosystem; major upgrades are separate and subject to the same full automated verification. Cargo also allows indirect version updates. Normal npm version updates cover direct dependencies and may refresh transitives during lockfile resolution; security scanning covers the locked transitive tree. Successful standard Dependabot PRs are eligible for the dedicated auto-merge workflow.
 - [Scheduled dependency security scan](../../.github/workflows/dependency-security.yml): OSV-Scanner checks both committed lockfiles (production, development, direct and transitive dependencies) every day at 03:37 UTC, on relevant master pushes and on manual dispatch. The scan reports known advisories to Security > Code scanning on master and fails on vulnerabilities or scan errors. A separate default-branch-only job with issues:write maintains one bot-owned tracking issue when the scan fails; it links the current run, distinguishes investigation from confirmed findings and closes only on a successful scan. It never executes PR code or scan artifacts. No secrets or undisclosed exploit details are posted.
 - [Dependency security review](../../.github/workflows/dependency-security-pr.yml): compares the PR merge result with the base for newly introduced vulnerable locked packages. A failed scan is not a pass. Review the separate security check together with the existing seven-group PR verification. No change to release workflows or publication permissions.
 
@@ -12,18 +12,37 @@ Dependabot version updates start after the configuration lands on master. In [Se
 
 On every task, inspect [PRs](https://github.com/tometchy/Didaske/pulls), [issues](https://github.com/tometchy/Didaske/issues), [Dependabot alerts](https://github.com/tometchy/Didaske/security/dependabot), [code scanning](https://github.com/tometchy/Didaske/security/code-scanning), [secret scanning](https://github.com/tometchy/Didaske/security/secret-scanning) and recent security workflow/Dependabot update runs. If a security tab or API is not accessible, record the gap and ask for an authorized check; do not conclude there are no alerts. Prioritize unresolved security exceptions over unrelated work, highest risk first, and coordinate overlapping work. Do not duplicate an effective automated remediation or blindly merge, silence findings or alter baselines/gates.
 
+## Automatic merge (owner-authorized Dependabot updates only)
+
+[Merge verified dependency updates](../../.github/workflows/dependency-automerge.yml) reconciles after either required PR workflow finishes, every 30 minutes as a recovery path, and on manual dispatch from master. It serializes reconciliation and merges at most one update at a time. It does not depend on the repository's native "Allow auto-merge" option.
+
+- Only same-repository, open, non-draft Dependabot PRs targeting master with a Dependabot branch, verified bot-authored commits and standard modified manifest, lockfile or workflow paths are eligible. Human changes, other files, blocked policies and conflicts are never bypassed.
+- Require the latest successful `Verify pull request` and `Dependency security review` runs for exactly that PR/head/current master, all current-head check runs successful, strict branch protection with both checks originating from GitHub Actions, and a clean, up-to-date branch. GitHub enforces strict protection even if master moves between the final read and merge. The merge API receives the expected head SHA; no force push or admin bypass.
+- If the base advances, request Dependabot's own rebase, deduplicated using the last exact rebase command and both commit timestamps, and wait for new CI. While other candidates verify, defer rebase requests to avoid unnecessary CI pressure. Missing, cancelled, skipped or failed checks, persistent conflicts or non-standard changes remain open for investigation. Routine green PRs require no intervention, even for major updates; the full independent security and seven-group PR gates are unchanged.
+- The write-capable reconciliation runs only from the trusted default branch (fetches the trusted script at the exact workflow SHA with read-only credentials; never checks out PR code, executes PR artifacts, interpolates PR text into shell commands or uses third-party actions in the credential-bearing job). It uses a dedicated credential rather than `GITHUB_TOKEN` for merges so the ordinary master push verification, publishing/release workflows and their own gates still run. The separate default-branch vulnerability scan remains authoritative for existing findings.
+
+### One-time activation (repository owner)
+
+1. Under [Settings > Branches](https://github.com/tometchy/Didaske/settings/branches), add a branch protection rule for `master`: require status checks, require branches to be up to date, select the two exact checks below with **GitHub Actions** as their expected source, and enable **Do not allow bypassing the above settings**. Keep force pushes and deletion disallowed. Do not waive any existing rules. The reconciler deliberately refuses to run without this protection.
+   - `PR verification complete`
+   - `Check newly introduced vulnerable dependencies / osv-scan`
+2. In [Settings > Environments](https://github.com/tometchy/Didaske/settings/environments), configure `dependency-automerge` with deployment branches restricted to the protected `master` branch only (no required reviewers; this environment is for automatic merging). Use an environment secret named `DEPENDENCY_AUTOMERGE_TOKEN`, not a Dependabot secret. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) restricted to this repository, with Administration read (for verifying protection), Actions read, Contents read/write, Pull requests read/write, and Workflows read/write (for bot updates to workflow files). Metadata read is automatic. Do not grant Administration write or broad repository/organization scope. Set an expiration and rotate before it expires. Never paste the token into chat or a commit.
+3. After the implementation PR is merged and master checks complete, manually dispatch [Merge verified dependency updates](https://github.com/tometchy/Didaske/actions/workflows/dependency-automerge.yml) on master once. Inspect the result, subsequent bot rebase and PR verification, and the master push/release checks after its first real merge. A missing credential or incorrect protection makes the workflow fail closed.
+
+The GitHub-generated token intentionally suppresses ordinary push-triggered workflow runs for merges it performs, so it is not a suitable fallback. No production signing credential is made available to this reconciler. Rotating or revoking the dedicated credential immediately disables its write access.
+
 ## Exception-only agent work queue
 
 | Automation state | Agent action |
 | --- | --- |
-| Bot PR is green, conflict-free and awaiting owner review/merge | No task; leave it to the owner. |
+| Bot PR is green, conflict-free, current against master and fully verified | No task; the trusted auto-merge workflow reconciles it. |
 | Bot PR or update job is running/pending | No task; allow automation to complete. |
 | Temporary CI or registry error | Let normal retries/rebase/recreate recover; investigate only persistent failures. |
 | Persistent conflict, unsatisfiable dependency resolution, compile/test/visual/performance/security failure attributable to the bump, or failed updater unable to recover | Diagnose and repair the existing update or a linked focused replacement. |
 | Confirmed vulnerability with a working automated remediation PR | Do not duplicate it; monitor and flag urgent exposure if necessary. |
 | Confirmed vulnerability without an effective automated fix, or persistent security scanning failure | Prioritize triage and remediation; record the blocker if no safe fix is available. |
 
-Only the exception rows generate dependency tasks for new sessions. Routine upgrade availability (including major versions) does not. Do not add a recurring manual dependency-bump backlog. A bot PR's non-draft status alone is not proof of readiness; inspect current-head checks when classifying it. Preserve owner merge authority.
+Only the exception rows generate dependency tasks for new sessions. Routine upgrade availability (including major versions) does not. Do not add a recurring manual dependency-bump backlog. A bot PR's non-draft status alone is not proof of readiness; inspect current-head checks when classifying it. Preserve owner merge authority for all other PRs.
 
 ## Coverage limits
 
@@ -31,4 +50,4 @@ The lockfiles do not describe the complete platform supply chain. The following 
 
 ## Validation
 
-Keep every automated dependency PR subject to the same full product verification, including both Lighthouse profiles, visual comparison and the independent dependency review. For an exception requiring manual intervention, review changelogs, toolchain constraints, lockfile changes and major migrations; keep compatibility pins only with documented reasons. Do not disable checks to fix an update. A bot-created non-draft PR is not the agent's readiness signal: convert it to Draft when actively taking responsibility for an unfinished fix where permitted, and follow AGENTS.md before marking it Ready. The owner retains merge and release authority.
+Keep every automated dependency PR subject to the same full product verification, including both Lighthouse profiles, visual comparison and the independent dependency review. For an exception requiring manual intervention, review changelogs, toolchain constraints, lockfile changes and major migrations; keep compatibility pins only with documented reasons. Do not disable checks to fix an update. A bot-created non-draft PR is not the agent's readiness signal: convert it to Draft when actively taking responsibility for an unfinished fix where permitted, and follow AGENTS.md before marking it Ready. The owner retains merge and release authority for all non-automated updates.
