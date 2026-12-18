@@ -39,7 +39,10 @@ export function beginSearchActivity(root, message, accepts = () => true) {
     for (const button of form.querySelectorAll('button:not([type]),button[type="submit"]')) {
       const disabled = button.disabled;
       button.disabled = true;
-      restore.push(() => { button.disabled = disabled; });
+      const inlineSpinner = spinner.cloneNode();
+      inlineSpinner.classList.add("search-button-spinner");
+      button.append(inlineSpinner);
+      restore.push(() => { inlineSpinner.remove(); button.disabled = disabled; });
     }
   }
   for (const link of root.querySelectorAll("[data-search-page]")) {

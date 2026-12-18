@@ -18,7 +18,7 @@ for (const locale of ['pl', 'en']) {
     await expect(chips.locator('[data-filter=book]')).toContainText(polish ? 'Ewangelia Jana' : 'John');
     await field.click();
     await expect(suggestions.getByRole('button', {name:'AND', exact:true})).toBeVisible();
-    await expect(field.locator('..').locator('.search-filter-chip')).toHaveCount(4);
+    await expect(chips.locator('.search-filter-chip')).toHaveCount(4);
     await expect.soft(page).toHaveScreenshot(locale + '-search-suggestions.png');
     await suggestions.getByRole('button', {name:polish ? /^Przekład/ : /^Translation/}).click();
     await suggestions.getByRole('button', {name:/UBG/}).click();
@@ -51,8 +51,8 @@ for (const locale of ['pl', 'en']) {
     await first.click();
     await expect(page).toHaveURL(target.href);
     await page.goBack();
-    await expect(page.locator('main input[name=q]')).toHaveValue('("życie wieczne" OR świat) AND Jezus');
-    await expect(page.locator('main .search-filter-chip')).toHaveCount(3);
+    await expect(page.locator('header input[name=q]')).toHaveValue('("życie wieczne" OR świat) AND Jezus');
+    await expect(page.locator('header .search-filter-chip')).toHaveCount(3);
     await expect(hits.first()).toBeVisible();
   });
 }
@@ -71,7 +71,7 @@ test('Greek word search, NOT and malformed Boolean syntax', async ({page}) => {
     expect(text).toMatch(/(?:^|[^\p{L}\p{N}])λογοσ/u);
     expect(text).not.toMatch(/(?:^|[^\p{L}\p{N}])θεοσ/u);
   }
-  const field = page.locator('main input[name=q]');
+  const field = page.locator('header input[name=q]');
   await field.fill('λόγος OR');
   await field.press('Enter');
   await expect(page.getByRole('status')).toContainText('Check the search syntax');
@@ -105,7 +105,7 @@ for (const locale of ['pl','en']) {
     expect(query).toContain('translation:TNP');
     expect(query).toContain('lang:pl');
     expect(query).not.toContain('book:');
-    await expect(page.locator('main .search-filter-chip')).toHaveCount(3);
+    await expect(page.locator('header .search-filter-chip')).toHaveCount(3);
   });
 }
 

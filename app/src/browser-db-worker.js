@@ -141,10 +141,13 @@ async function read(name, params) {
   return db.selectObjects(bundle.queries[name], params);
 }
 
-// Await one local request at a time, including on engines without Web Locks.
-let previous = Promise.resolve();
+// Serialize requests within each package, including on engines without Web
+// Locks. An asynchronous literature download must not hold up an already
+// installed core search (or vice versa). Both use separate OPFS pools; each
+// synchronous SQLite operation still runs on this single worker thread.
 self.onmessage = ({ data: { id, name, params } }) => {
-  previous = previous.then(async () => {
+  const bundle = Object.hasOwn(literatureQueries, name) ? literature : core;
+  bundle.previous = (bundle.previous ?? Promise.resolve()).then(async () => {
     try {
       self.postMessage({ id, rows: await read(name, params) });
     } catch (error) {

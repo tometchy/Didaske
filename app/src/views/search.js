@@ -1,6 +1,6 @@
 import { catalog } from "../i18n/index.js";
-import { localized, pathFor } from "../routes.js";
-import { maxSearchLength, searchExpression, searchParts, routeSearchFilters, composeSearch } from "../search-query.js";
+import { localized } from "../routes.js";
+import { searchExpression, searchParts, routeSearchFilters } from "../search-query.js";
 import { readSearchPage, searchPageSize } from "../search-results.js";
 import { editionLanguage } from "./literature.js";
 import { esc, link, section } from "./html.js";
@@ -8,12 +8,8 @@ import { esc, link, section } from "./html.js";
 export async function searchView(route, read) {
   const {locale, q = ""} = route, scope = route.scope ?? "all";
   const t = catalog[locale], to = (kind, properties = {}) => ({kind, locale, ...properties});
-  const searchForm = {kind:"search", locale};
   const filters = routeSearchFilters(route), {text} = searchParts(q);
-  const query = composeSearch(filters, text);
-  let body = `<form action="${pathFor(searchForm)}" class="search"><label for="q">${esc(t.searchLibrary)}</label>` +
-    `<div><input id="q" type="search" name="q" value="${esc(query)}" maxlength="${maxSearchLength}"><button>${t.search}</button></div></form>` +
-    `<noscript><p>${t.searchDisabled}</p>${link(to("catalog"), t.catalog)} · ${link(to("literature"), t.literature)}</noscript>`;
+  let body = `<noscript><p>${t.searchDisabled}</p>${link(to("catalog"), t.catalog)} · ${link(to("literature"), t.literature)}</noscript>`;
   const language = filters.lang?.toLowerCase() ?? null, book = filters.book ?? null;
   const source = filters.translation ?? null;
   const {author,work,edition} = filters;
