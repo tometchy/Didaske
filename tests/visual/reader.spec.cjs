@@ -80,6 +80,44 @@ for (const locale of ['pl','en']) {
   });
 }
 
+test('Footnote activated before reading panes mount opens after startup', async ({page}) => {
+  // Delay the actual asynchronous preference database open without waiting
+  // an arbitrary amount of time or changing the visible static document.
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function(name, ...args) {
+      const request = open.call(this,name,...args);
+      if (name === 'didaske-local') Object.defineProperty(request,'onsuccess',{
+        configurable:true, set(handler) {
+          request.addEventListener('success', event => {
+            window.__releaseReadingPreferences = () => handler.call(request,event);
+          },{once:true});
+        }
+      });
+      return request;
+    };
+  });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const chapter = '/en/Biblia/TNP/J/3/';
+  await page.goto(chapter);
+  await expect.poll(() => page.evaluate(() => typeof window.__releaseReadingPreferences)).toBe('function');
+  await expect(page.locator('[data-pane="main"]')).toHaveCount(0);
+  const markers = page.locator('#v16 sup a');
+  await expect(markers).toHaveCount(2);
+  // Only the most recent activation should survive startup.
+  await markers.first().click();
+  await markers.nth(1).click();
+  await expect(page).toHaveURL(chapter);
+  await expect(page.locator('#dock')).toHaveCount(0);
+  await page.evaluate(() => window.__releaseReadingPreferences());
+  const dock = page.locator('#dock');
+  await expect(dock).toBeVisible();
+  await expect(dock.locator('[data-full]')).toHaveAttribute('href','/en/Biblia/Werset/J/3/16/#note-2');
+  await expect(page).toHaveURL(chapter);
+  expect(errors).toEqual([]);
+});
+
 test('Keyboard activation, edge changes, passage navigation and independent tabs', async ({page,context})=>{
   await page.goto('/en/Biblia/TNP/J/3/');
   const tab = await context.newPage();

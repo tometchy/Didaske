@@ -21,7 +21,7 @@ const native = isNative();
 const nativeFeatures = native ? Promise.all([import("./notes-ui.js"),import("./desktop-updater.js")]) : null;
 let state = history.state?.didaske ?? {};
 history.scrollRestoration = "manual";
-let page = null, generation = 0;
+let page = null, generation = 0, pendingDetail = null;
 const cache = new Map();
 const layers = {};
 
@@ -208,6 +208,19 @@ function metadata(route, data) {
   mountSearch(app, route, read);
   document.documentElement.lang = route.locale;
   workspace.mount(route,data);
+  // A static document can receive its first detail activation while startup
+  // is still reading preferences. Replay only the latest request for this
+  // document after the reading panes and initial scroll restoration exist.
+  const early = pendingDetail;
+  pendingDetail = null;
+  if (early && early.pageUrl === location.href) queueMicrotask(() => {
+    if (early.pageUrl !== location.href) return;
+    const trigger = early.anchor.isConnected ? early.anchor :
+      [...app.querySelectorAll("a[data-detail]")].find(link => link.href === early.href);
+    if (!trigger?.isConnected) return;
+    trigger.scrollIntoView({block:"nearest",inline:"nearest"});
+    workspace.show(early.route,trigger).catch(errorBox);
+  });
   if (native) {
     tagTools(app.querySelector("#main-content"),route,true);
   }
@@ -300,7 +313,14 @@ function handleReaderClick(event) {
   const route=parseRoute(anchor.href); if (!route) return;
   event.preventDefault();
   if (anchor.hasAttribute("data-search-pending")) return;
-  if (anchor.hasAttribute("data-detail")) { workspace.show(route,anchor).catch(errorBox); return; }
+  if (anchor.hasAttribute("data-detail")) {
+    if (!app.querySelector('[data-pane="main"]')) {
+      pendingDetail = {route,anchor,href:anchor.href,pageUrl:location.href};
+      return;
+    }
+    workspace.show(route,anchor).catch(errorBox);
+    return;
+  }
   const pane = anchor.closest("[data-pane]")?.dataset.pane;
   const returnDetail = anchor.closest(".magnifier") && pane === "main" ? workspace.current().detail : null;
   if (anchor.closest(".magnifier")) workspace.closeDetail(anchor);
