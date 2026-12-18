@@ -1,0 +1,29 @@
+/* Render the startup shell without waiting for the reader bundle.
+   Use a local stylesheet and image so the native CSP stays unchanged. */
+html {
+  background: #faf8f2;
+}
+
+body {
+  margin: 0;
+}
+
+#app > .startup-splash {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+}
+
+#app > .startup-splash img {
+  display: block;
+  width: min(128px, 40vw, 40vh);
+  height: auto;
+}
+
+/* Startup errors must remain visible and retryable rather than covered by the logo. */
+#app > #reading-error ~ .startup-splash {
+  display: none;
+}
