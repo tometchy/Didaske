@@ -90,7 +90,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
           ANDROID_CERT_SHA256: ${{ vars.PLAY_UPLOAD_CERT_SHA256 }}
         run: bash app/src-tauri/sign-play-bundle.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: google-play-internal-${{ needs.verify.outputs.version_code }}
           path: release/Didaske-android-arm64.aab

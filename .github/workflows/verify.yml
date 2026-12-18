@@ -43,14 +43,14 @@ jobs:
         run: |
           sha256sum --check "$RUNNER_TEMP/snapshot.sha256"
           python3 scripts/check-playwright-results.py screenshots/results/playwright-summary.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: success()
         with:
           name: application-page-captures
           path: screenshots/results/playwright/**/application-*.png
           if-no-files-found: error
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: reader-test-diagnostics
@@ -82,7 +82,7 @@ jobs:
               shutil.copyfile(summary, dest)
           (target / "README.txt").write_text("Original Playwright comparator PNGs; full diagnostics are separate.\n")
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: reader-test-report
