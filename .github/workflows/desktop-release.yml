@@ -153,7 +153,7 @@ jobs:
           if ($installer.ExitCode -ne 0) { throw 'NSIS installation failed.' }
           $app = Start-Process "$destination/didaske.exe" -ArgumentList '--self-test-standalone' -Wait -PassThru
           if ($app.ExitCode -ne 0) { throw 'Packaged reader self-test failed.' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}
           path: release/*
@@ -213,7 +213,7 @@ jobs:
           ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
           bash app/src-tauri/android-release.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-arm64
           path: release/Didaske-android-arm64.apk
