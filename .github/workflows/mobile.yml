@@ -125,7 +125,7 @@ jobs:
             mkdir -p build/mobile-check
             ditto -c -k --keepParent "$bundle" build/mobile-check/Didaske-simulator.zip
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.RETAIN_PACKAGES == 'true'
         with:
           name: didaske-${{ matrix.platform }}-development-${{ github.sha }}
