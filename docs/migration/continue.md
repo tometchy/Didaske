@@ -50,7 +50,7 @@ PLAYWRIGHT_BROWSERS_PATH="$(realpath ../KazdyDzienZJezusem/artifacts/playwright)
   env -u KDJ_VISUAL_BASE_URL bash scripts/test-screenshots.sh
 ```
 
-For optional local diagnosis, build the full archive with `npm --prefix app run build:pages:tar`, then run `python3 app/scripts/check-pages.py --tar`, or use the [native reader checks](../../app/src-tauri/README.md#build-and-check). Keep generated outputs under their ignored build paths. Open a Draft PR to run the complete hosted verification and mark it Ready for review only after the actual latest-head checks and applicable separate requirements pass, as described in AGENTS.md.
+For optional local diagnosis, build the full archive with `npm --prefix app run build:pages:tar`, then run `python3 app/scripts/check-pages.py --tar`, or use the [native reader checks](../../app/src-tauri/README.md#build-and-check). Keep generated outputs under their ignored build paths. Open a Draft PR while implementation is unfinished and mark it Ready for review as soon as implementation and applicable separate manual requirements are complete, without waiting for hosted CI. The trusted reconciler waits for all required checks on the latest integrated head before merging eligible owner-account AI PRs, as described in AGENTS.md.
 
 At each milestone and before interruption, update only the current PR's own [timestamped ADR](../adr/README.md) with the following information. Keep historical results attributed to their revision. Final latest-head evidence belongs in the PR description and live checks.
 

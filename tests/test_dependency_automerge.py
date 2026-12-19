@@ -12,6 +12,7 @@ spec.loader.exec_module(m)
 
 BASE, HEAD, REPO = "a" * 40, "b" * 40, 123
 USER = {"login": m.BOT, "id": m.BOT_ID}
+OWNER = {"login": "tometchy", "id": 39067049, "type": "User"}
 PR = {
     "number": 61, "state": "open", "draft": False, "user": USER,
     "head": {"ref": "dependabot/cargo/update", "sha": HEAD, "repo": {"id": REPO}},
@@ -51,7 +52,7 @@ class FakeAPI:
             self.writes.append((path, method, data))
             return {"merged": True, "sha": "c" * 40}
         if path == "":
-            return {"id": REPO}
+            return {"id": REPO, "owner": OWNER}
         if path == "/branches/master/protection":
             return self.protection
         if path == "/branches/master":
@@ -217,6 +218,126 @@ class DependencyAutomergeTests(unittest.TestCase):
                 candidate["head"]["sha"] = "d" * 40
             m.run(api)
             self.assertFalse(api.writes)
+
+
+    def agent_api(self, prefix="codex/"):
+        api = FakeAPI()
+        api.pr["user"] = deepcopy(OWNER)
+        api.pr["head"]["ref"] = prefix + "finished-change"
+        # Development PRs have normal code/docs changes and need not be bot-signed.
+        api.files = [{"filename": "app/src/main.js", "status": "modified"},
+                     {"filename": "docs/adr/example.md", "status": "added"}]
+        api.commits[0]["author"] = deepcopy(OWNER)
+        api.commits[0]["commit"]["verification"]["verified"] = False
+        return api
+
+    def test_owner_agent_ready_pr_merges_for_both_prefixes(self):
+        for prefix in ("codex/", "chatgpt/"):
+            api = self.agent_api(prefix)
+            m.run(api)
+            self.assertEqual(api.writes, [
+                ("/pulls/61/merge", "PUT", {"sha": HEAD, "merge_method": "squash"})])
+
+    def test_agent_prefix_alone_is_not_authorization(self):
+        for user in ({"login": "tometchy", "id": 42}, {"login": "outsider", "id": OWNER["id"]}):
+            api = self.agent_api()
+            api.pr["user"] = user
+            m.run(api)
+            self.assertFalse(api.writes)
+
+    def test_owner_manual_branch_draft_and_fork_are_not_eligible(self):
+        for change in ("manual", "draft", "fork", "other_base", "empty_prefix"):
+            api = self.agent_api()
+            if change == "manual":
+                api.pr["head"]["ref"] = "feature/manual"
+            elif change == "draft":
+                api.pr["draft"] = True
+            elif change == "fork":
+                api.pr["head"]["repo"]["id"] = 456
+            elif change == "other_base":
+                api.pr["base"]["ref"] = "develop"
+            else:
+                api.pr["head"]["ref"] = "codex/"
+            m.run(api)
+            self.assertFalse(api.writes)
+
+    def test_agent_must_pass_current_workflows_and_all_checks(self):
+        for state in ("pending", "failed", "missing", "extra_failed", "conflict", "blocked"):
+            api = self.agent_api()
+            if state == "pending":
+                api.runs["pr-verification.yml"][0]["status"] = "in_progress"
+            elif state == "failed":
+                api.runs["pr-verification.yml"][0]["conclusion"] = "failure"
+            elif state == "missing":
+                api.runs["dependency-security-pr.yml"] = []
+            elif state == "extra_failed":
+                api.checks.append({"name": "other", "status": "completed", "conclusion": "failure"})
+            elif state == "conflict":
+                api.pr["mergeable"] = False
+            else:
+                api.pr["mergeable_state"] = "blocked"
+            m.run(api)
+            self.assertFalse(api.writes)
+
+    def test_agent_behind_requests_update_with_expected_head(self):
+        api = self.agent_api()
+        api.base = "d" * 40
+        m.run(api)
+        self.assertEqual(api.writes, [
+            ("/pulls/61/update-branch", "PUT", {"expected_head_sha": HEAD})])
+
+    def test_agent_stale_branch_conflict_or_running_ci_is_not_updated(self):
+        for state in ("conflict", "draft", "pending"):
+            api = self.agent_api()
+            api.base = "d" * 40
+            if state == "conflict":
+                api.pr["mergeable"] = False
+            elif state == "draft":
+                api.pr["draft"] = True
+            else:
+                api.runs["pr-verification.yml"][0]["status"] = "in_progress"
+            m.run(api)
+            self.assertFalse(api.writes)
+
+    def test_agent_returned_to_draft_before_merge_cannot_merge(self):
+        api = self.agent_api()
+        request = api.request
+        reads = 0
+
+        def changed(path, method="GET", data=None):
+            nonlocal reads
+            if path == "/pulls/61":
+                reads += 1
+                if reads > 1:
+                    api.pr["draft"] = True
+            return request(path, method, data)
+
+        api.request = changed
+        m.run(api)
+        self.assertFalse(api.writes)
+
+    def test_agent_stale_verification_without_branch_lag_is_not_merged(self):
+        api = self.agent_api()
+        for runs in api.runs.values():
+            runs[0]["pull_requests"][0]["base"] = {**PR["base"], "sha": "d" * 40}
+        m.run(api)
+        self.assertFalse(api.writes)
+
+    def test_agent_update_rejection_does_not_merge(self):
+        api = self.agent_api()
+        api.base = "d" * 40
+        request = api.request
+
+        def rejected(path, method="GET", data=None):
+            if path.endswith("/update-branch"):
+                api.writes.append((path, method, data))
+                raise m.APIError(422, path)
+            return request(path, method, data)
+
+        api.request = rejected
+        m.run(api)
+        self.assertEqual(api.writes, [
+            ("/pulls/61/update-branch", "PUT", {"expected_head_sha": HEAD})])
 
 
 if __name__ == "__main__":
