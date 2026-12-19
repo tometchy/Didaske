@@ -128,14 +128,14 @@ jobs:
           controls="type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
           export CARGO_ENCODED_RUSTFLAGS="-Clink-arg=/MANIFEST:EMBED"$'\x1f'"-Clink-arg=/MANIFESTDEPENDENCY:$controls"
           cargo test --locked --manifest-path app/src-tauri/Cargo.toml --features standalone-updates --lib
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux' && success()
         with:
           name: native-ui-${{ matrix.platform }}
           path: tests/visual/reports/native/
           if-no-files-found: error
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: didaske-${{ matrix.platform }}-${{ github.sha }}
           path: build/desktop-check/
