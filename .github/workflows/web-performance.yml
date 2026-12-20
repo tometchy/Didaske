@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - uses: actions/setup-node@v4
@@ -55,7 +55,7 @@ jobs:
           node app/scripts/measure-entry.mjs app/dist > "$RUNNER_TEMP/web-perf/head-entry.json"
           python3 scripts/check-web-performance.py --measure-pages app/dist > "$RUNNER_TEMP/web-perf/head-pages.json"
       - name: Checkout comparison base
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.baseline.outputs.sha }}
           path: comparison-base
