@@ -3,13 +3,15 @@
     "49876770880": 1,
     "49973399803": 1,
     "50632563445": 1,
-    "50636261385": 1
+    "50636261385": 1,
+    "50639501882": 1
   },
   "processed": [
     49876770880,
     49973399803,
     50632563445,
-    50636261385
+    50636261385,
+    50639501882
   ],
   "records": [
     {
@@ -335,6 +337,96 @@
       "head": "370aa336dddc9b3c109d111a28bae9a872cd8985",
       "path": "tests/visual/baseline/phone/tag-editor-pl-revoked.png",
       "run": 50636261385
+    },
+    {
+      "after": "cc2339324d9632e5a4321c30cd49ba5d7d6486b2",
+      "attempt": 1,
+      "before": "980f71c05ff851839f136bbe6586633c359709de",
+      "diff": "493dbbf7f0e6b2789b7f27b9f5561bf0a0e24f30",
+      "head": "675741caf9a7d84ebd9e47d61ae857e1e8f29d23",
+      "path": "tests/visual/baseline/desktop/en-greek-comparison.png",
+      "run": 50639501882
+    },
+    {
+      "after": "fcaf6fa25fc6005092b62dfb3151f1326ac00b9c",
+      "attempt": 1,
+      "before": "a98b0f7fceb4bbe513e385d732a764182bc0ee9f",
+      "diff": "88ad51271179aa30e52d3d521a37e25dff4a6d16",
+      "head": "675741caf9a7d84ebd9e47d61ae857e1e8f29d23",
+      "path": "tests/visual/baseline/desktop/pl-greek-comparison.png",
+      "run": 50639501882
+    },
+    {
+      "after": "c96aa84df69bc5dcfb5d807447cfc38624f18858",
+      "attempt": 1,
+      "before": "cd401a577873291e1fb49ee62bf2a624d00d4d65",
+      "diff": "c6946daf8dfca0bf863842a7b674abf4531a7864",
+      "head": "675741caf9a7d84ebd9e47d61ae857e1e8f29d23",
+      "path": "tests/visual/baseline/phone/en-bible-contents.png",
+      "run": 50639501882
+    },
+    {
+      "after": "88af07ece5f1e5a8a7a07e3f34dd6b3eeda2c5e1",
+      "attempt": 1,
+      "before": "daf94eada8aeb55a670bb2147f25bd1fbcae2768",
+      "diff": "ed504f5b220de96de19808269647222e2363d1c7",
+      "head": "675741caf9a7d84ebd9e47d61ae857e1e8f29d23",
+      "path": "tests/visual/baseline/phone/en-greek-comparison.png",
+      "run": 50639501882
+    },
+    {
+      "after": "589c2502b1882d2e78601d38b9c1110ac0cc5b48",
+      "attempt": 1,
+      "before": "6e2e289ac0cc626fb9258c0d86a94f16718d241e",
+      "diff": "5f622971ac0a2931f404e98784798b0484e31fbc",
+      "head": "675741caf9a7d84ebd9e47d61ae857e1e8f29d23",
+      "path": "tests/visual/baseline/phone/pl-bible-contents.png",
+      "run": 50639501882
+    },
+    {
+      "after": "28ebd70cea72735c2daf64f3bbdc411d90a6b890",
+      "attempt": 1,
+      "before": "dbbe5c9555563ce9131bb78998eee0078d5265dc",
+      "diff": "ce562bdd7618c5a367355bc5d73f902c6b84604d",
+      "head": "675741caf9a7d84ebd9e47d61ae857e1e8f29d23",
+      "path": "tests/visual/baseline/phone/pl-greek-comparison.png",
+      "run": 50639501882
+    },
+    {
+      "after": "e4fc3fac7b553cafb72d1457f79ae4edbeedcb67",
+      "attempt": 1,
+      "before": "9abc4423c751a652adf08453f4c15db0fb984eff",
+      "diff": "f816ee8d71ca7db9e5eb825bcfcc6cbe276f26da",
+      "head": "675741caf9a7d84ebd9e47d61ae857e1e8f29d23",
+      "path": "tests/visual/baseline/phone/tag-editor-en-pending.png",
+      "run": 50639501882
+    },
+    {
+      "after": "018cafa1c8c2750d52cb406c7f50bda6cb2cc9c8",
+      "attempt": 1,
+      "before": "f02089ef29ab9b31c7b8e5df2c1c22964fb9088c",
+      "diff": "c668030a6159af5c0be0811685a0f60b2fba5ca2",
+      "head": "675741caf9a7d84ebd9e47d61ae857e1e8f29d23",
+      "path": "tests/visual/baseline/phone/tag-editor-en-revoked.png",
+      "run": 50639501882
+    },
+    {
+      "after": "0a2c9e8f1bc000ec6446a1d360e9569da65e2503",
+      "attempt": 1,
+      "before": "e29877dab81adec1e6b77e9eaf4eb82f00669ed3",
+      "diff": "dc8d54245332feb4d4ccc0937c7787aba8225d25",
+      "head": "675741caf9a7d84ebd9e47d61ae857e1e8f29d23",
+      "path": "tests/visual/baseline/phone/tag-editor-pl-pending.png",
+      "run": 50639501882
+    },
+    {
+      "after": "0744882806e61283e7d4aa51081437b8b8c30cbb",
+      "attempt": 1,
+      "before": "97a172555cdaa84160401db3dd47acb0b39b5614",
+      "diff": "b6f042567937d3d2f8e9b1b9bdc3f6af44094d95",
+      "head": "675741caf9a7d84ebd9e47d61ae857e1e8f29d23",
+      "path": "tests/visual/baseline/phone/tag-editor-pl-revoked.png",
+      "run": 50639501882
     }
   ],
   "version": 1
