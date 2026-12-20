@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reconcile trusted Dependabot updates without bypassing any merge gate."""
+"""Reconcile trusted Dependabot and owner-agent PRs without bypassing merge gates."""
 import json
 import os
 import re
@@ -11,6 +11,7 @@ import urllib.request
 BOT = "dependabot[bot]"
 BOT_ID = 49699333
 ACTIONS_APP = 15368
+AGENT_PREFIXES = ("codex/", "chatgpt/")
 GATES = {
     "pr-verification.yml": "PR verification complete",
     "dependency-security-pr.yml": "Check newly introduced vulnerable dependencies / osv-scan",
@@ -66,15 +67,27 @@ def bot(user):
     return user and user.get("login") == BOT and user.get("id") == BOT_ID
 
 
-def trusted_pr(pr, repo_id):
-    return (
+def pr_kind(pr, repo_id, owner):
+    """Only trusted, same-repository ready PRs targeting master are eligible."""
+    if not (
         pr.get("state") == "open" and pr.get("draft") is False
-        and bot(pr.get("user"))
         and pr["base"]["ref"] == "master"
         and pr["base"]["repo"]["id"] == repo_id
         and (pr["head"].get("repo") or {}).get("id") == repo_id
-        and pr["head"]["ref"].startswith("dependabot/")
-    )
+    ):
+        return None
+    branch = pr["head"]["ref"]
+    user = pr.get("user") or {}
+    if bot(user) and branch.startswith("dependabot/"):
+        return "dependency"
+    # ChatGPT/Codex currently opens PRs under the repository owner's account.
+    # A branch name or self-asserted author name alone is not authorization.
+    if (owner.get("type") == "User" and owner.get("id") is not None
+            and user.get("id") == owner["id"] and user.get("login") == owner.get("login")
+            and any(branch.startswith(prefix) and len(branch) > len(prefix)
+                    for prefix in AGENT_PREFIXES)):
+        return "agent"
+    return None
 
 
 def allowed_files(files):
@@ -142,6 +155,7 @@ def master(api):
 def run(api):
     repo = api.request("")
     repo_id = repo["id"]
+    owner = repo["owner"]
     if not strict_protection(api.request("/branches/master/protection")):
         raise RuntimeError("Configure strict master protection and both GitHub Actions checks; no merges attempted")
     base_info = api.request("/branches/master")["commit"]
@@ -151,18 +165,22 @@ def run(api):
     waiting = False
     # Merge at most one PR per invocation; the new master invalidates other PRs.
     for entry in api.list("/pulls?state=open&base=master&sort=created&direction=asc"):
-        if not bot(entry.get("user")):
+        if not pr_kind(entry, repo_id, owner):
             continue
         n = entry["number"]
         path = f"/pulls/{n}"
         pr = api.request(path)
-        if not trusted_pr(pr, repo_id):
+        kind = pr_kind(pr, repo_id, owner)
+        if not kind:
             continue
         head = pr["head"]["sha"]
-        commits = api.list(path + "/commits")
-        if not allowed_files(api.list(path + "/files")) or not trusted_commits(commits, head):
-            print(f"#{n}: manual review (non-standard files or commits)")
-            continue
+        head_time = None
+        if kind == "dependency":
+            commits = api.list(path + "/commits")
+            if not allowed_files(api.list(path + "/files")) or not trusted_commits(commits, head):
+                print(f"#{n}: manual review (non-standard files or commits)")
+                continue
+            head_time = commits[-1]["commit"]["committer"]["date"]
         if pr.get("mergeable") is None:
             print(f"#{n}: mergeability not yet known")
             continue
@@ -178,8 +196,10 @@ def run(api):
             print(f"#{n}: verification running")
             continue
         comparison = api.request(f"/compare/{base}...{head}?per_page=1")
-        if comparison["merge_base_commit"]["sha"] != base or "stale" in statuses:
-            stale.append((n, head, commits[-1]["commit"]["committer"]["date"]))
+        behind = comparison["merge_base_commit"]["sha"] != base
+        if behind or "stale" in statuses:
+            if kind == "dependency" or (behind and pr.get("mergeable") is True):
+                stale.append((n, head, kind, head_time))
             print(f"#{n}: outdated verification or branch")
             continue
         if pr.get("mergeable") is not True:
@@ -193,7 +213,7 @@ def run(api):
             continue
         # The protection rule also closes the race between these reads and the merge.
         fresh = api.request(path)
-        if (not trusted_pr(fresh, repo_id) or fresh["head"]["sha"] != head
+        if (pr_kind(fresh, repo_id, owner) != kind or fresh["head"]["sha"] != head
                 or fresh.get("mergeable_state") != "clean"
                 or master(api) != base
                 or not strict_protection(api.request("/branches/master/protection"))):
@@ -211,14 +231,30 @@ def run(api):
         print(f"#{n}: merged {result['sha']}; normal master push workflows will run")
         return
 
-    # Ask Dependabot, rather than modifying its branch as a different actor.
-    # Avoid a rebase storm while another candidate is still verifying.
+    # Update ready agent branches; let Dependabot update its own branches.
+    # Avoid an update storm while another candidate is still verifying.
     if not waiting and master(api) == base:
-        for n, head, head_time in stale:
+        for n, head, kind, head_time in stale:
             path = f"/pulls/{n}"
             fresh = api.request(path)
-            if not trusted_pr(fresh, repo_id) or fresh["head"]["sha"] != head:
+            if (pr_kind(fresh, repo_id, owner) != kind or fresh["head"]["sha"] != head
+                    or master(api) != base):
                 continue
+            if kind == "agent":
+                # GitHub merges master into the ready PR branch without rewriting history.
+                # expected_head_sha prevents overriding a concurrently changed branch.
+                if fresh.get("mergeable") is not True:
+                    print(f"#{n}: unresolved conflict or unknown mergeability")
+                    continue
+                try:
+                    api.request(path + "/update-branch", "PUT", {"expected_head_sha": head})
+                except APIError as error:
+                    if error.status in (405, 409, 422):
+                        print(f"#{n}: branch update blocked by GitHub; manual review if persistent")
+                        continue
+                    raise
+                print(f"#{n}: requested branch update; wait for fresh CI")
+                return
             comments = api.list(f"/issues/{n}/comments")
             # Send the documented command verbatim. Existing commands newer than
             # both commits are sufficient; avoid repeated requests for this pair.

@@ -1,8 +1,11 @@
-name: Merge verified dependency updates
+name: Merge verified pull requests
 on:
   workflow_run:
     workflows: [Verify pull request, Dependency security review]
     types: [completed]
+  pull_request_target:
+    types: [ready_for_review]
+    branches: [master]
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
@@ -17,7 +20,20 @@ concurrency:
 jobs:
   reconcile:
     # Never run against a manually selected branch or PR checkout.
-    if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch != null && startsWith(github.event.workflow_run.head_branch, 'dependabot/')))
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
+      startsWith(github.event.workflow_run.head_branch, 'codex/') ||
+      startsWith(github.event.workflow_run.head_branch, 'chatgpt/'))) ||
+      (github.event_name == 'pull_request_target' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.id == github.event.repository.owner.id &&
+      (startsWith(github.event.pull_request.head.ref, 'codex/') ||
+      startsWith(github.event.pull_request.head.ref, 'chatgpt/'))))
     environment: dependency-automerge
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -31,7 +47,7 @@ jobs:
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/contents/scripts/dependency-automerge.py?ref=$GITHUB_SHA" \
             -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/dependency-automerge.py"
-      - name: Reconcile verified Dependabot PRs
+      - name: Reconcile verified Dependabot and agent PRs
         env:
           # A dedicated credential is needed: GITHUB_TOKEN suppresses master push CI/deployments.
           DEPENDENCY_AUTOMERGE_TOKEN: ${{ secrets.DEPENDENCY_AUTOMERGE_TOKEN }}
