@@ -248,12 +248,12 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
         working-directory: app
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: release
           pattern: '{linux,windows}-*'
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: vars.DIDASKE_PUBLISH_ANDROID == 'true' && needs.android.result == 'success'
         with:
           name: android-arm64
