@@ -2,6 +2,7 @@ import importlib.util
 import pathlib
 import unittest
 from copy import deepcopy
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location(
     "dependency_automerge",
@@ -88,6 +89,50 @@ class DependencyAutomergeTests(unittest.TestCase):
         m.run(self.api)
         self.assertEqual(self.api.writes, [
             ("/pulls/61/merge", "PUT", {"sha": HEAD, "merge_method": "squash"})])
+
+    def test_retries_unknown_mergeability_before_merging(self):
+        request = self.api.request
+        reads = 0
+
+        def delayed(path, method="GET", data=None):
+            nonlocal reads
+            result = request(path, method, data)
+            if path == "/pulls/61" and method == "GET":
+                reads += 1
+                if reads <= 2:
+                    return {**result, "mergeable": None, "mergeable_state": "unknown"}
+            return result
+
+        self.api.request = delayed
+        with patch.object(m.time, "sleep") as sleep:
+            m.run(self.api)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual(self.api.writes, [
+            ("/pulls/61/merge", "PUT", {"sha": HEAD, "merge_method": "squash"})])
+
+    def test_unknown_mergeability_remains_fail_closed(self):
+        self.api.pr["mergeable"] = None
+        with patch.object(m.time, "sleep") as sleep:
+            m.run(self.api)
+        self.assertEqual(sleep.call_count, 3)
+        self.assertFalse(self.api.writes)
+
+    def test_unknown_then_conflict_does_not_merge(self):
+        request = self.api.request
+        reads = 0
+
+        def delayed(path, method="GET", data=None):
+            nonlocal reads
+            result = request(path, method, data)
+            if path == "/pulls/61" and method == "GET":
+                reads += 1
+                return {**result, "mergeable": None if reads == 1 else False}
+            return result
+
+        self.api.request = delayed
+        with patch.object(m.time, "sleep"):
+            m.run(self.api)
+        self.assertFalse(self.api.writes)
 
     def test_each_gate_must_pass(self):
         for workflow in m.GATES:

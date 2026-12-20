@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -152,6 +153,17 @@ def master(api):
     return api.request("/branches/master")["commit"]["sha"]
 
 
+def get_pr(api, path):
+    """GitHub calculates mergeability asynchronously on the first PR read."""
+    pr = api.request(path)
+    for delay in (1, 2, 4):
+        if pr.get("mergeable") is not None:
+            break
+        time.sleep(delay)
+        pr = api.request(path)
+    return pr
+
+
 def run(api):
     repo = api.request("")
     repo_id = repo["id"]
@@ -169,7 +181,7 @@ def run(api):
             continue
         n = entry["number"]
         path = f"/pulls/{n}"
-        pr = api.request(path)
+        pr = get_pr(api, path)
         kind = pr_kind(pr, repo_id, owner)
         if not kind:
             continue
@@ -212,7 +224,7 @@ def run(api):
             print(f"#{n}: current checks not all successful")
             continue
         # The protection rule also closes the race between these reads and the merge.
-        fresh = api.request(path)
+        fresh = get_pr(api, path)
         if (pr_kind(fresh, repo_id, owner) != kind or fresh["head"]["sha"] != head
                 or fresh.get("mergeable_state") != "clean"
                 or master(api) != base
@@ -236,7 +248,7 @@ def run(api):
     if not waiting and master(api) == base:
         for n, head, kind, head_time in stale:
             path = f"/pulls/{n}"
-            fresh = api.request(path)
+            fresh = get_pr(api, path)
             if (pr_kind(fresh, repo_id, owner) != kind or fresh["head"]["sha"] != head
                     or master(api) != base):
                 continue
