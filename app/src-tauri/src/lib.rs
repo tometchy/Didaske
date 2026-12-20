@@ -75,9 +75,51 @@ fn matches_manifest(path: &Path, manifest: &Manifest) -> Result<bool, Failure> {
     if file.metadata()?.len() != manifest.bytes {
         return Ok(false);
     }
+    let digest = sha256_reader(&mut file)?;
+    Ok(digest == manifest.sha256)
+}
+
+// sha2 0.11 no longer provides std::io::Write or LowerHex for its digest.
+// Read explicit chunks and encode the bytes; this also works with sha2 0.10.
+fn sha256_reader(mut reader: impl Read) -> io::Result<String> {
     let mut hash = Sha256::new();
-    io::copy(&mut file, &mut hash)?;
-    Ok(format!("{:x}", hash.finalize()) == manifest.sha256)
+    let mut buffer = [0u8; 8192];
+    loop {
+        match reader.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => hash.update(&buffer[..n]),
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(hex_digest(&hash.finalize()[..]))
+}
+
+fn hex_digest(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut result = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        write!(&mut result, "{byte:02x}").expect("Writing to String cannot fail");
+    }
+    result
+}
+
+#[cfg(test)]
+mod digest_tests {
+    use super::{hex_digest, sha256_reader};
+
+    #[test]
+    fn encodes_lowercase_with_leading_zeroes() {
+        assert_eq!(hex_digest(&[0, 1, 0xab, 0xff]), "0001abff");
+    }
+
+    #[test]
+    fn known_sha256_vector() {
+        assert_eq!(
+            sha256_reader(&b"abc"[..]).unwrap(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
 }
 
 fn open_snapshot(path: &Path) -> Result<Connection, Failure> {
@@ -219,9 +261,9 @@ pub fn self_test() -> Result<(), Failure> {
             } else {
                 "passages"
             };
-            let count: u64 =
+            let count: i64 =
                 db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))?;
-            if count == 0 {
+            if count <= 0 {
                 return Err(format!("The bundled database contains no {table}").into());
             }
             for (name, sql) in bundle.statements() {
