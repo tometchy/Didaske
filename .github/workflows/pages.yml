@@ -46,7 +46,7 @@ jobs:
           fi
       - id: deployment
         if: steps.current.outputs.deploy == 'true'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
   verify-public-alpha:
     needs: publish
     if: needs.publish.outputs.deployed == 'true'
