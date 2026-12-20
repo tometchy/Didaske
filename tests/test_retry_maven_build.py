@@ -55,5 +55,23 @@ class MavenRetryTests(unittest.TestCase):
                 self.assertEqual(RETRY.run_once(command), (3, expected))
 
 
+    def test_gradle_nested_status_lines(self):
+        for host, code, intervening, expected in [
+            ("repo.maven.apache.org", 429, "", True),
+            ("repo1.maven.org", 429, "", True),
+            ("repo.maven.apache.org", 404, "", False),
+            ("unrelated.example", 429, "", False),
+            ("repo.maven.apache.org", 429, "  > Could not GET 'https://unrelated.example/maven2/test.pom'.\n", False),
+            ("repo.maven.apache.org", 429, "  > An unrelated failure\n", False),
+        ]:
+            with self.subTest(host=host, code=code, intervening=intervening):
+                log = (
+                    f"  > Could not GET 'https://{host}/maven2/test.pom'.\n"
+                    f"{intervening}    > Received status code {code} from server: Too Many Requests"
+                )
+                command = [sys.executable, "-c", f"import sys; print({log!r}, file=sys.stderr); sys.exit(3)"]
+                self.assertEqual(RETRY.run_once(command), (3, expected))
+
+
 if __name__ == "__main__":
     unittest.main()
