@@ -40,7 +40,7 @@ jobs:
       DIDASKE_VERSION: 0.1.${{ github.event.workflow_run.run_number }}
       DIDASKE_UPDATER_PUBLIC_KEY: ${{ vars.DIDASKE_UPDATER_PUBLIC_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
@@ -176,7 +176,7 @@ jobs:
       CARGO_PROFILE_RELEASE_DEBUG: '0'
       CARGO_INCREMENTAL: '0'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
@@ -237,7 +237,7 @@ jobs:
       DIDASKE_UPDATER_PUBLIC_KEY: ${{ vars.DIDASKE_UPDATER_PUBLIC_KEY }}
       RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false

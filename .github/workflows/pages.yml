@@ -36,7 +36,7 @@ jobs:
     outputs:
       deployed: ${{ steps.current.outputs.deploy }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Reject stale revision at deployment boundary
         id: current
         run: |
@@ -59,7 +59,7 @@ jobs:
     env:
       EXPECTED_FINGERPRINT: ${{ vars.DIDASKE_FLATPAK_GPG_FINGERPRINT }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: scripts/disable-ci-microsoft-apt.py
