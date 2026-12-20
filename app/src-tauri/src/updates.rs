@@ -227,7 +227,7 @@ pub mod standalone {
         FileExt::try_lock_exclusive(&lock)?;
         let bytes = candidate.update.download(|_, _| {}, || {}).await?;
         if bytes.len() as u64 != candidate.bytes
-            || format!("{:x}", Sha256::digest(&bytes)) != candidate.sha256
+            || crate::hex_digest(&Sha256::digest(&bytes)[..]) != candidate.sha256
         {
             return Err("Desktop release digest or size mismatch".into());
         }
