@@ -28,7 +28,13 @@ repo="$out/flatpak/repo"
 ostree --repo="$repo" init --mode=archive
 gpg --batch --export "$fingerprint" > "$out/flatpak/public.gpg"
 id=com.didaske.Didaske.Dev
+mirror=https://tometchy.github.io/Didaske-Flatpak
 base=https://didaske.com/flatpak
+# Once the owner has confirmed migration on the real device, the legacy
+# origin is metadata-only. Restore the previous signed state from the mirror.
+if [[ "$production" == true && "${DIDASKE_FLATPAK_SPLIT:-}" == true ]]; then
+  base=$mirror
+fi
 # Restore the last successfully deployed signed state, not a short-lived CI cache.
 # A transport failure or incomplete existing repository is not a bootstrap.
 if [[ "$production" == true ]]; then
@@ -52,6 +58,7 @@ if [[ "$production" == true ]]; then
       ostree --repo="$repo" remote delete previous
       ;;
     404)
+      [[ "$base" != "$mirror" ]] || { echo 'Split requires a previously deployed mirror' >&2; exit 1; }
       status=$(curl --silent --show-error --retry 3 -o /dev/null -w '%{http_code}' "$base/repo/config")
       [[ "$status" == 404 ]] || { echo 'Partial existing repository; refusing bootstrap' >&2; exit 1; }
       ;;
@@ -93,7 +100,7 @@ key=$(base64 -w0 "$out/flatpak/public.gpg")
 cat > "$out/flatpak/didaske.flatpakrepo" <<EOF
 [Flatpak Repo]
 Title=Didaske ALPHA
-Url=$base/repo/
+Url=$mirror/repo/
 Homepage=https://didaske.com/
 Comment=Development testing only
 DefaultBranch=alpha
@@ -101,8 +108,24 @@ GPGKey=$key
 EOF
 printf '%s %s\n' "$version" "$source_sha" > "$out/flatpak/version.txt"
 gpg --batch --yes --local-user "$fingerprint" --armor --detach-sign "$out/flatpak/version.txt"
+# Keep the destination free of redirects. Sign a separate legacy summary
+# with the existing key; use a loopback destination only with disposable keys.
+redirect="$mirror/repo/"
+if [[ "$production" != true ]]; then
+  redirect=http://127.0.0.1:8765/split-repo/
+fi
+mkdir -p "$out/legacy"
+cp -a "$out/flatpak" "$out/legacy/flatpak"
+legacy="$out/legacy/flatpak/repo"
+flatpak build-update-repo --gpg-sign="$fingerprint" --gpg-homedir="$GNUPGHOME" \
+  --title='Didaske ALPHA' --default-branch=alpha --redirect-url="$redirect" "$legacy"
+ostree --repo="$legacy" fsck
+for arch in aarch64 x86_64; do
+  [[ "$(ostree --repo="$legacy" rev-parse "app/$id/$arch/alpha")" == "$(cat "$out/flatpak/$arch.commit")" ]]
+done
 # Never export the GPG home. Remove local OSTree scratch state and locks.
-for d in "$repo" "$out/previous/repo"; do
+for d in "$repo" "$out/previous/repo" "$legacy"; do
   rm -rf "$d/tmp" "$d/state" "$d/transaction"
   rm -f "$d/.lock" "$d/lock"
 done
+

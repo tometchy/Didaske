@@ -56,3 +56,31 @@ if ostree --repo="$tmp/wrong-repo" pull --mirror wrong "$ref"; then
   echo 'Unexpectedly accepted incorrect signing key' >&2; exit 1
 fi
 echo "Verified signed HTTP update $old -> $new and persistent sandbox data"
+
+
+# Exercise an already-installed legacy remote with no objects available at
+# the old URL. The redirect must be learned from signed metadata, without
+# remote-modify, changing app identity, or deleting data.
+if [[ "${2:-}" == redirect ]]; then
+  flatpak uninstall --user -y --noninteractive "$ref"
+  ln -s "$root/previous/repo" "$tmp/http/next"
+  mv -Tf "$tmp/http/next" "$tmp/http/repo"
+  flatpak remote-delete --user didaske
+  flatpak remote-add --user didaske "$tmp/test.flatpakrepo"
+  flatpak install --user -y --noninteractive didaske "$ref"
+  [[ "$(flatpak info --user --show-commit "$ref")" == "$old" ]]
+  flatpak run --branch=alpha --command=sh "$id" -ec 'printf "persistent-alpha-profile" > "$XDG_DATA_HOME/didaske-ci-marker"'
+  cp -a "$root/legacy/flatpak/repo" "$tmp/redirect-repo"
+  rm -rf "$tmp/redirect-repo/objects" "$tmp/redirect-repo/deltas"
+  mkdir -p "$tmp/redirect-repo/objects"
+  ln -s "$root/flatpak/repo" "$tmp/http/split-repo"
+  ln -s "$tmp/redirect-repo" "$tmp/http/next"
+  mv -Tf "$tmp/http/next" "$tmp/http/repo"
+  flatpak update --user -y --noninteractive "$ref"
+  [[ "$(flatpak info --user --show-commit "$ref")" == "$new" ]]
+  url=$(flatpak remotes --user --columns=name,url | awk '$1=="didaske"{print $2}')
+  [[ "${url%/}" == http://127.0.0.1:8765/split-repo ]]
+  flatpak run --branch=alpha --command=sh "$id" -ec 'test "$(cat "$XDG_DATA_HOME/didaske-ci-marker")" = persistent-alpha-profile'
+  flatpak run --branch=alpha "$id" --self-test
+  echo "Verified automatic signed repository URL migration and persistent profile"
+fi

@@ -191,6 +191,7 @@ jobs:
           DIDASKE_FLATPAK_GPG_KEY_BASE64: ${{ secrets.DIDASKE_FLATPAK_GPG_KEY_BASE64 }}
           DIDASKE_FLATPAK_GPG_FINGERPRINT: ${{ vars.DIDASKE_FLATPAK_GPG_FINGERPRINT }}
           VERSION: ${{ needs.version.outputs.version }}
+          DIDASKE_FLATPAK_SPLIT: ${{ vars.DIDASKE_FLATPAK_SPLIT }}
         run: |
           [[ "$GITHUB_REF" == refs/heads/master && "$GITHUB_EVENT_NAME" != pull_request ]]
           app/src-tauri/flatpak/sign-alpha.sh stages signed "$VERSION" "$GITHUB_SHA" true
@@ -200,7 +201,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: app/src-tauri/flatpak/sign-alpha.sh stages signed "$VERSION" "$GITHUB_SHA" false
       - name: Preserve signed repository and previous test state
-        run: tar -C signed -cf "$RUNNER_TEMP/signed.tar" flatpak previous
+        run: tar -C signed -cf "$RUNNER_TEMP/signed.tar" flatpak previous legacy
       - uses: actions/upload-artifact@v7
         with:
           name: signed-alpha
@@ -208,7 +209,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
   verify-alpha:
-    needs: sign
+    needs: [sign, site]
     strategy:
       fail-fast: false
       matrix:
@@ -226,10 +227,17 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: signed-alpha
-      - run: |
+      - name: Verify install, upgrade, and signed URL migration
+        env:
+          PRODUCTION: ${{ needs.site.outputs.publish }}
+        run: |
           mkdir signed
           tar -xf signed.tar -C signed
-          app/src-tauri/flatpak/test-alpha-http.sh signed
+          if [[ "$PRODUCTION" == true ]]; then
+            app/src-tauri/flatpak/test-alpha-http.sh signed
+          else
+            app/src-tauri/flatpak/test-alpha-http.sh signed redirect
+          fi
   assemble:
     needs: [site, verify-alpha]
     outputs:
@@ -246,12 +254,19 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: signed-alpha
-      - name: Check combined Pages size and preserve all existing content
+      - name: Check combined Pages size and measure the split
+        env:
+          SPLIT: ${{ vars.DIDASKE_FLATPAK_SPLIT }}
         run: |
           mkdir signed
           tar -xf signed.tar -C signed
           python3 -m unittest discover -s tests -p test_flatpak_pages.py
-          python3 app/scripts/append-flatpak-pages.py pages.tar signed/flatpak "$RUNNER_TEMP/combined.tar"
+          mirror_bytes=$(find signed/flatpak -type f -printf '%s\n' | awk '{sum += $1} END {printf "%.0f", sum}')
+          echo "Independent Flatpak Pages: $mirror_bytes / 950000000 served bytes" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$mirror_bytes" -le 950000000 ]]
+          args=()
+          [[ "$SPLIT" != true ]] || args+=(--split)
+          python3 app/scripts/append-flatpak-pages.py pages.tar signed/legacy/flatpak "$RUNNER_TEMP/combined.tar" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Prepare combined artifact
         run: mv "$RUNNER_TEMP/combined.tar" "$RUNNER_TEMP/artifact.tar"
       - uses: actions/upload-artifact@v7

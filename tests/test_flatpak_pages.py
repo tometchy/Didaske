@@ -45,6 +45,23 @@ class AssembleTest(unittest.TestCase):
             module.assemble(self.source, self.flatpak, self.out, 100000)
         self.assertEqual(self.out.read_bytes(), b'old')
 
+    def test_split_preserves_site_and_signed_redirect_metadata(self):
+        for subdir in ('objects', 'deltas'):
+            objects = self.flatpak / 'repo' / subdir / 'ab'
+            objects.mkdir(parents=True)
+            (objects / 'large').write_bytes(b'x' * 1000)
+        (self.flatpak / 'repo/summary.idx').write_bytes(b'index')
+        module.assemble(self.source, self.flatpak, self.out, 100000, split=True)
+        original, _ = module.members(self.source)
+        final, size = module.members(self.out)
+        self.assertTrue(all(final.get(name) == value for name, value in original.items()))
+        self.assertIn('./flatpak/repo/summary.sig', final)
+        self.assertIn('./flatpak/repo/summary.idx', final)
+        self.assertFalse(any(name.startswith(('./flatpak/repo/objects/', './flatpak/repo/deltas/')) for name in final))
+        full = self.root / 'full.tar'
+        module.assemble(self.source, self.flatpak, full, 100000)
+        self.assertEqual(module.members(full)[1] - size, 2000)
+
     def test_reject_size_limit(self):
         with self.assertRaises(ValueError):
             module.assemble(self.source, self.flatpak, self.out, 1)
@@ -52,3 +69,4 @@ class AssembleTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
