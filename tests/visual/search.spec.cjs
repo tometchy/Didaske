@@ -149,6 +149,33 @@ for (const locale of ['pl','en']) {
 }
 
 
+
+test('Static search input typed before startup still opens qualifier suggestions', async ({page}) => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  // Hold the production-style entry bundle, not the database: the HTML form
+  // is already interactive but enhanceSearch has not installed listeners.
+  await page.route('**/assets/index-*.js', async route => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto('/pl/Search/', {waitUntil:'commit'});
+    const form = page.locator('header form.search');
+    const field = form.locator('input[name=q]');
+    const menu = form.locator('.search-suggestions');
+    await expect(field).toBeVisible();
+    await expect(menu).toHaveCount(0);
+    await field.fill('translation:TN');
+    await expect(field).toBeFocused();
+    release();
+    await expect(menu.getByRole('button',{name:/TNP/})).toBeVisible();
+    await menu.getByRole('button',{name:/TNP/}).click();
+    await expect(form.locator('[data-filter=translation]')).toHaveAttribute('data-value','TNP');
+    await expect(field).toHaveValue('');
+  } finally { release(); }
+});
+
 test('Passive Bible reading renders contextual labels without initializing SQLite', async ({page}) => {
   await page.addInitScript(() => {
     const original = Worker.prototype.postMessage;
