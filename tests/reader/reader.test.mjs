@@ -162,8 +162,13 @@ for (const locale of ["pl","en"]) {
     ]) {
       const base = `/${locale}/Biblia/${source}/${book}/`;
       const {body} = await render(base + chapter + "/");
-      const pagers = [...body.matchAll(/<div class="pager">([\s\S]*?)<\/div>/g)];
+      const pagers = [...body.matchAll(/<div class="pager(?: next-only)?">([\s\S]*?)<\/div>/g)];
       assert.equal(pagers.length, neighbors.length ? 2 : 0);
+      if (source === "TNP" && chapter === 1) {
+        assert.ok(pagers.every(pager => pager[0].includes('class="pager next-only"')));
+      } else {
+        assert.ok(pagers.every(pager => !pager[0].includes("next-only")));
+      }
       if (!neighbors.length) continue;
       const passage = body.indexOf('<div class="passage"');
       assert.ok(passage > pagers[0].index);
