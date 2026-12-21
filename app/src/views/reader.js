@@ -115,7 +115,8 @@ function senses(rows,t) {
 }
 function pager(ids,current,anchor,t) {
   const index = ids.indexOf(current);
-  return '<div class="pager">' + (index > 0 ? anchor(ids[index-1], "← "+t.previous) : "") + (index >= 0 && index+1 < ids.length ? anchor(ids[index+1], t.next+" →") : "") + '</div>';
+  const nextOnly = index === 0 && index+1 < ids.length;
+  return '<div class="pager' + (nextOnly ? ' next-only' : '') + '">' + (index > 0 ? anchor(ids[index-1], "← "+t.previous) : "") + (index >= 0 && index+1 < ids.length ? anchor(ids[index+1], t.next+" →") : "") + '</div>';
 }
 export async function view(route, read, layers = {}, continuous = false) {
   const {locale,kind,source,chapter,verse} = route, t = catalog[locale];

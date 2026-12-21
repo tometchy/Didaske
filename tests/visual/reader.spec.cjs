@@ -5,6 +5,19 @@ const { checkSourceNotes } = require('../dsl/reader.cjs');
 const examples = require('../fixtures/tnp-notes.cjs');
 
 for (const locale of ['pl','en']) {
+  test(`Next chapter link aligns right at the start of a book in ${locale}`, async ({ page }) => {
+    const book = '/' + locale + '/Biblia/TNP/J/';
+    await page.goto(book + '1/');
+    const pager = page.locator('.pager').first();
+    const next = pager.locator('a');
+    await expect(next).toHaveAttribute('href', book + '2/');
+    const { pagerRight, nextRight } = await pager.evaluate(element => ({
+      pagerRight: element.getBoundingClientRect().right,
+      nextRight: element.querySelector('a').getBoundingClientRect().right
+    }));
+    expect(nextRight).toBeGreaterThan(pagerRight - 1);
+  });
+
   test(`TNP note and dock in ${locale}`, async ({ page }) => {
     await page.goto('/' + locale + '/Biblia/TNP/J/3/');
     const markers = page.locator('#v16 sup a');
