@@ -315,6 +315,7 @@ dialog.magnifier { max-height:80dvh; }
 .family-list li { padding:.35rem 0; border-top:1px solid var(--rule); }
 .family-list small { margin-inline-start:.35rem; white-space:nowrap; }
 .family-list span { display:block; font-size:.92rem; }
+.pager.next-only { justify-content:flex-end; }
 
 /* Compact public Greek detail table. Only the addressed row is visible;
    actual HTML headers/values remain readable and linked without scripting. */
