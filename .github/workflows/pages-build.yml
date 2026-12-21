@@ -191,7 +191,6 @@ jobs:
           DIDASKE_FLATPAK_GPG_KEY_BASE64: ${{ secrets.DIDASKE_FLATPAK_GPG_KEY_BASE64 }}
           DIDASKE_FLATPAK_GPG_FINGERPRINT: ${{ vars.DIDASKE_FLATPAK_GPG_FINGERPRINT }}
           VERSION: ${{ needs.version.outputs.version }}
-          DIDASKE_FLATPAK_SPLIT: ${{ vars.DIDASKE_FLATPAK_SPLIT }}
         run: |
           [[ "$GITHUB_REF" == refs/heads/master && "$GITHUB_EVENT_NAME" != pull_request ]]
           app/src-tauri/flatpak/sign-alpha.sh stages signed "$VERSION" "$GITHUB_SHA" true
@@ -258,6 +257,7 @@ jobs:
         env:
           SPLIT: ${{ vars.DIDASKE_FLATPAK_SPLIT }}
         run: |
+          set -euo pipefail
           mkdir signed
           tar -xf signed.tar -C signed
           python3 -m unittest discover -s tests -p test_flatpak_pages.py
@@ -265,7 +265,13 @@ jobs:
           echo "Independent Flatpak Pages: $mirror_bytes / 950000000 served bytes" >> "$GITHUB_STEP_SUMMARY"
           [[ "$mirror_bytes" -le 950000000 ]]
           args=()
-          [[ "$SPLIT" != true ]] || args+=(--split)
+          # Physical Pixel migration is verified; the default is metadata-only.
+          # Explicit false is an emergency full-legacy rollback, if within budget.
+          case "${SPLIT:-true}" in
+            true) args+=(--split) ;;
+            false) ;;
+            *) echo '::error::DIDASKE_FLATPAK_SPLIT must be true or false'; exit 1 ;;
+          esac
           python3 app/scripts/append-flatpak-pages.py pages.tar signed/legacy/flatpak "$RUNNER_TEMP/combined.tar" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Prepare combined artifact
         run: mv "$RUNNER_TEMP/combined.tar" "$RUNNER_TEMP/artifact.tar"

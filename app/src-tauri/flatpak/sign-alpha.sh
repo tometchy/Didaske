@@ -29,14 +29,12 @@ ostree --repo="$repo" init --mode=archive
 gpg --batch --export "$fingerprint" > "$out/flatpak/public.gpg"
 id=com.didaske.Didaske.Dev
 mirror=https://tometchy.github.io/Didaske-Flatpak
-base=https://didaske.com/flatpak
-# Once the owner has confirmed migration on the real device, the legacy
-# origin is metadata-only. Restore the previous signed state from the mirror.
-if [[ "$production" == true && "${DIDASKE_FLATPAK_SPLIT:-}" == true ]]; then
-  base=$mirror
-fi
+# The real Pixel has migrated and the public mirror is authoritative.
+# Always restore the preceding signed state from the mirror, even when
+# an emergency full-legacy publication is requested. The old origin may
+# no longer have objects. A missing/incomplete mirror is never a bootstrap.
+base=$mirror
 # Restore the last successfully deployed signed state, not a short-lived CI cache.
-# A transport failure or incomplete existing repository is not a bootstrap.
 if [[ "$production" == true ]]; then
   code=$(curl --silent --show-error --retry 3 -H 'Cache-Control: no-cache' -o "$out/old-version" -w '%{http_code}' "$base/version.txt")
   case "$code" in
@@ -58,9 +56,8 @@ if [[ "$production" == true ]]; then
       ostree --repo="$repo" remote delete previous
       ;;
     404)
-      [[ "$base" != "$mirror" ]] || { echo 'Split requires a previously deployed mirror' >&2; exit 1; }
-      status=$(curl --silent --show-error --retry 3 -o /dev/null -w '%{http_code}' "$base/repo/config")
-      [[ "$status" == 404 ]] || { echo 'Partial existing repository; refusing bootstrap' >&2; exit 1; }
+      echo 'The authoritative Flatpak mirror is missing; refusing bootstrap' >&2
+      exit 1
       ;;
     *) echo "Unexpected previous version HTTP $code" >&2; exit 1 ;;
   esac
