@@ -35,6 +35,9 @@ export function mountSearch(root, route, read) {
 
 function enhanceSearch(form, t, locale, read, route, contextRoot) {
   const input = form.elements.q;
+  // The static input can already be focused and edited before startup mounts it.
+  const wasFocused = document.activeElement === input;
+  const typedBeforeMount = input.value !== input.defaultValue;
   const row = input.closest(".search-input-row") ?? input.parentElement;
   // Older cached static markup may not contain the new control wrapper yet.
   const submit = row.querySelector('button:not([type]),button[type="submit"]');
@@ -54,7 +57,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     filters = mergeSearchFilters(filters, selection, inheritedLanguage);
     if (selection.lang || !filters.lang) inheritedLanguage = false;
   }
-  if (route.kind === "search" && (route.q || !input.value)) input.value = searchParts(route.q ?? "").text;
+  if (!typedBeforeMount && route.kind === "search" && (route.q || !input.value)) input.value = searchParts(route.q ?? "").text;
   const chips = document.createElement("div");
   chips.className = "search-filter-chips";
   chips.setAttribute("role", "group");
@@ -323,4 +326,11 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     if (!form.contains(document.activeElement)) close();
   }));
   form.addEventListener("submit", close);
+  // A focus/input event that occurred before these listeners were registered
+  // will not be replayed by the browser. Process that interaction now.
+  if (wasFocused) {
+    acceptTyped(true);
+    if (document.activeElement !== input) input.focus();
+    else show();
+  }
 }
