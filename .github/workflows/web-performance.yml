@@ -47,6 +47,7 @@ jobs:
       - name: Install pinned Lighthouse
         run: npm install --prefix "$RUNNER_TEMP/lighthouse" --no-audit --no-fund lighthouse@12.8.2
       - name: Build and measure head
+        id: head_build
         run: |
           npm ci --prefix app
           python3 data/build/snapshot.py
@@ -60,6 +61,7 @@ jobs:
           ref: ${{ steps.baseline.outputs.sha }}
           path: comparison-base
       - name: Build and measure base
+        id: base_build
         run: |
           npm ci --prefix comparison-base/app
           (cd comparison-base && python3 data/build/snapshot.py && npm --prefix app run build)
@@ -110,6 +112,38 @@ jobs:
         run: |
           set -o pipefail
           python3 scripts/check-web-performance.py "$RUNNER_TEMP/web-perf" --profile "${{ matrix.profile }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compare actual base and integrated PR views
+        id: paired_views
+        if: always() && !cancelled() && github.event_name == 'pull_request' && matrix.profile == 'desktop' && steps.head_build.outcome == 'success' && steps.base_build.outcome == 'success'
+        env:
+          PAIRED_BASE_SHA: ${{ steps.baseline.outputs.sha }}
+          PAIRED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          sudo python3 scripts/disable-ci-microsoft-apt.py
+          bash scripts/setup-visual-tests.sh --with-deps
+          export FONTCONFIG_FILE="$PWD/tests/visual/fonts.conf"
+          export PAIRED_INTEGRATED_SHA="$(git rev-parse HEAD)"
+          tmp="$(mktemp -d)"
+          python3 comparison-base/scripts/serve-preview.py "$tmp/base-port" > "$tmp/base.log" 2>&1 &
+          base_pid=$!
+          python3 scripts/serve-preview.py "$tmp/head-port" > "$tmp/head.log" 2>&1 &
+          head_pid=$!
+          trap 'kill "$base_pid" "$head_pid" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          for i in {1..100}; do
+            if [[ -s "$tmp/base-port" && -s "$tmp/head-port" ]]; then break; fi
+            sleep .1
+          done
+          export PAIRED_BASE_URL="http://127.0.0.1:$(cat "$tmp/base-port")"
+          export PAIRED_HEAD_URL="http://127.0.0.1:$(cat "$tmp/head-port")"
+          node scripts/capture-paired-visuals.cjs "$RUNNER_TEMP/paired-visual-evidence"
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.paired_views.outcome == 'success'
+        with:
+          name: paired-visual-evidence
+          path: ${{ runner.temp }}/paired-visual-evidence/
+          if-no-files-found: error
+          retention-days: 7
       - name: Observe production HTTP headers (not a deployment)
         if: always() && matrix.profile == 'mobile'
         run: |
@@ -128,3 +162,4 @@ jobs:
           name: web-performance-${{ matrix.profile }}
           path: ${{ runner.temp }}/web-perf/
           if-no-files-found: warn
+

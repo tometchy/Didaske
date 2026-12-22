@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import json
 from pathlib import Path
 import unittest
 import zipfile
@@ -124,5 +125,103 @@ class VisualEvidenceTests(unittest.TestCase):
         self.assertTrue(report.eligible(run, 'owner/repo'))
 
 
+class PairedEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.base, self.head, self.integrated, self.evidence = 'a'*40, 'b'*40, 'c'*40, 'd'*40
+        self.meta = {"version":1,"run":17,"attempt":1,"base":self.base,"head":self.head,
+                     "integrated":self.integrated,"tolerance":0.001,
+                     "cases":[{"project":p,"name":l+"-first-chapter-next-top","changed":p=="phone" and l=="pl"}
+                              for p in ("desktop","phone") for l in ("pl","en")]}
+        self.dir = "pairs/phone/pl-first-chapter-next-top"
+        self.images = [(self.dir+"/"+kind+".png",report.PNG+kind.encode()) for kind in ("before","diff","after")]
+
+    def data(self):
+        return fixture(("manifest.json",json.dumps(self.meta).encode()),*self.images)
+
+    def test_pairs_publish_when_only_geometry_changes(self):
+        summary, records, blobs = report.parse_paired_report(self.data(),17,self.head)
+        self.assertEqual((summary["checked"],summary["changed"]),(4,1))
+        self.assertEqual(len(blobs),3)
+        report.validate_pair_summary("17-1",summary,records)
+        section=report.render_paired_section("owner/repo",self.evidence,summary,records,"")
+        self.assertIn("Independent of test success",section)
+        self.assertIn("pl-first-chapter-next-top · phone",section)
+        self.assertNotIn("en-first-chapter-next-top",section)
+        row=next(x for x in section.splitlines() if x.startswith("| ![Before]"))
+        self.assertLess(row.index("![Before]"),row.index("![Diff]"))
+        self.assertLess(row.index("![Diff]"),row.index("![After]"))
+        self.assertIn(self.evidence,row)
+        self.assertEqual(report.select_records(records,{},{}),([],[]))
+
+    def test_zero_changes_and_complete_inventory(self):
+        for c in self.meta["cases"]: c["changed"]=False
+        self.images=[]
+        summary, records, blobs = report.parse_paired_report(self.data(),17,self.head)
+        self.assertEqual((summary["checked"],summary["changed"]),(4,0))
+        self.assertEqual(records,[])
+        self.assertEqual(blobs,{})
+        self.meta["cases"].pop()
+        with self.assertRaises(ValueError): report.parse_paired_report(self.data(),17,self.head)
+
+    def test_reject_stale_head_attempt_and_missing_diff(self):
+        for run,head,attempt in [(18,self.head,1),(17,'e'*40,1),(17,self.head,2)]:
+            with self.assertRaises(ValueError): report.parse_paired_report(self.data(),run,head,attempt)
+        self.images.pop()
+        with self.assertRaises(ValueError): report.parse_paired_report(self.data(),17,self.head)
+
+    def test_reject_unsafe_or_unexpected_entry(self):
+        self.images.append(("../script.sh",b'untrusted'))
+        with self.assertRaises(ValueError): report.parse_paired_report(self.data(),17,self.head)
+
+    def test_size_limit_gallery_and_existing_sections_preserved(self):
+        summary,records,_=report.parse_paired_report(self.data(),17,self.head)
+        old="human intro\n"+report.START+"\nlegacy failures\n"+report.END
+        section=report.render_paired_section('owner/repo',self.evidence,summary,records,old,0)
+        updated=report.replace_section(old,section,report.PAIR_START,report.PAIR_END)
+        self.assertIn("showing 0 of 1",updated)
+        self.assertIn("paired-gallery/17-1.md",updated)
+        self.assertIn("legacy failures",updated)
+        self.assertIn("human intro",updated)
+
+    def test_publisher_handles_success_already_merged(self):
+        case=self
+        stamp="2026-12-22T10:00:00Z"
+        pr={"number":76,"state":"closed","merged_at":"2026-12-22T10:15:00Z","created_at":stamp,
+            "head":{"repo":{"full_name":"owner/repo"},"sha":self.head},
+            "base":{"sha":self.base},"body":"Human description"}
+        event={"id":17,"name":"Verify pull request","event":"pull_request","conclusion":"success",
+               "head_repository":{"full_name":"owner/repo"},"head_branch":"codex/test","head_sha":self.head,
+               "run_attempt":1,"created_at":stamp,"pull_requests":[{"number":76}]}
+        class Fake:
+            repo="owner/repo"
+            updated=None
+            def api(self,endpoint,method="GET",data=None,**kwargs):
+                if endpoint=="actions/runs/17": return event
+                if endpoint==f"git/commits/{case.integrated}": return {"parents":[{"sha":case.base},{"sha":case.head}]}
+                if endpoint.startswith("compare/"): return {"merge_base_commit":{"sha":case.base}}
+                if endpoint=="pulls/76":
+                    if method=="PATCH": self.updated=data["body"]; return pr
+                    return pr
+                raise AssertionError(endpoint)
+            def pages(self,endpoint,key=None):
+                return [pr] if endpoint.startswith("pulls?") else [event]
+            def read_evidence(self,number):
+                return "visual-evidence/pr-76",None,{"version":1,"records":[],"attempts":{},"paired_runs":{}}
+            def report(self,run,name="reader-test-report"):
+                if name=="paired-visual-evidence": return case.data()
+                raise AssertionError("Passing run should not fetch failed assertions")
+            def write_evidence(self,branch,old,manifest,records,blobs):
+                case.assertEqual(len(records),1)
+                case.assertEqual(len(blobs),3)
+                return case.evidence
+            def baseline_hashes(self,commit): return {}
+        gh=Fake()
+        report.publish(gh,17)
+        self.assertIn("Human description",gh.updated)
+        self.assertIn("pl-first-chapter-next-top",gh.updated)
+        self.assertIn("1 changed above",gh.updated)
+
+
 if __name__ == '__main__':
     unittest.main()
+
