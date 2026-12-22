@@ -1,11 +1,13 @@
 {
   "attempts": {
     "51016140532": 1,
-    "51042653234": 1
+    "51042653234": 1,
+    "51044487751": 1
   },
   "processed": [
     51016140532,
-    51042653234
+    51042653234,
+    51044487751
   ],
   "records": [
     {
@@ -664,6 +666,321 @@
       "head": "e1db42735bf270a50be05200456bcd319d3ac1c1",
       "path": "tests/visual/baseline/phone/tag-editor-pl-revoked.png",
       "run": 51042653234
+    },
+    {
+      "after": "1c7d334335909b27f346bab0c192825c24a75d14",
+      "attempt": 1,
+      "before": "c938ce8237287508f0d5c1888681133225496f42",
+      "diff": "754f986b41bbe556e78b088d9e21d61022b81843",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/en-bible-contents.png",
+      "run": 51044487751
+    },
+    {
+      "after": "66440a8ee3ea905e4e05f80eb80ef5d403fb5145",
+      "attempt": 1,
+      "before": "3d257747f7d6bfa39f87d4fff3c795ae8b4e1a6e",
+      "diff": "5d300e01c33d69a5cccdeef68f1aa4946ec486f5",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/en-greek-family.png",
+      "run": 51044487751
+    },
+    {
+      "after": "f873fcea2ca5fe05afa2d494d9204c8e019f17be",
+      "attempt": 1,
+      "before": "3763e5543735d0e20539efdcddc13baeaf09b65c",
+      "diff": "a81fd16cd99e74cffca8255ac3a2567dfc71d8f6",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/en-ignatius-editions.png",
+      "run": 51044487751
+    },
+    {
+      "after": "b80b3c3d3cdd1991bdc9f3cebc7d2a490f9bce5a",
+      "attempt": 1,
+      "before": "9a8fa8299370f7dc8861ca9e140d1e019a6fa84d",
+      "diff": "11541e678df912f3c2197abb6bd6f0585f4ab441",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/en-note.png",
+      "run": 51044487751
+    },
+    {
+      "after": "2f516444bbc30db11c398837c3a0b1bd52aaa1a3",
+      "attempt": 1,
+      "before": "091873ebae6f8cba7eb864ef321065c9834e47c6",
+      "diff": "699a212b1a3538fcb78a895f5201d389c1afa0c4",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/en-reading-panels.png",
+      "run": 51044487751
+    },
+    {
+      "after": "6503058e5cb29f938c73fa2b017166d8159481e3",
+      "attempt": 1,
+      "before": "e0c17284e926ff1a936f2b78f82c4f7ac5c4e848",
+      "diff": "96ce9514f5980ff60bcb068dc3e1ed173acd24b4",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/en-search-suggestions.png",
+      "run": 51044487751
+    },
+    {
+      "after": "c31e35d58ca2236c742f89f5af4619c6891ebf08",
+      "attempt": 1,
+      "before": "2734c500684544e098164c9a1bdd9b8f83d96636",
+      "diff": "06f214415b9673756345261793eb23668b04862a",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/pl-bottom.png",
+      "run": 51044487751
+    },
+    {
+      "after": "cd357d9bc365b700107c46511b73a8299eb788b0",
+      "attempt": 1,
+      "before": "8cdccb2326972c3eb61637bb1985cf62017bdb1d",
+      "diff": "2c85cb41a158166eafdbe6b0f51da7afb01d3fcb",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/pl-dock.png",
+      "run": 51044487751
+    },
+    {
+      "after": "ad99f670ff9454f4a699bc2211dbe2ab4888cb89",
+      "attempt": 1,
+      "before": "f9bcc32c5ec7d5070250b5579ad47238fd1f1e30",
+      "diff": "8b352126c0d02bc97b8d888aad5a1ff990f51b74",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/pl-greek-family.png",
+      "run": 51044487751
+    },
+    {
+      "after": "a7ade6288a07e8902612bd1e2ab97e798a62ae06",
+      "attempt": 1,
+      "before": "49b2b7ef2e0479b301dfa3516f666f8aa977987f",
+      "diff": "ac65c9184066845bdeefe391c0bbe4a5addbdb45",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/pl-note.png",
+      "run": 51044487751
+    },
+    {
+      "after": "144a3a62b8186835be45380435e2a6ac8dbf6d2d",
+      "attempt": 1,
+      "before": "6f20daf2cf5978d49a31186f34ba8b2390bd2d93",
+      "diff": "6ac4bc441dde001239571c031f8e004fefe804bc",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/pl-reading-panels.png",
+      "run": 51044487751
+    },
+    {
+      "after": "c98e8716cf1dcfe6c7e3575a103169ac08314bbe",
+      "attempt": 1,
+      "before": "fe34367af235d88f34afae557d9e21b11b4fd5a0",
+      "diff": "eae0617f4317647801eacba1d333f5d28d978825",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/pl-search-suggestions.png",
+      "run": 51044487751
+    },
+    {
+      "after": "87d6ac4e618d705b7c4c62b6202ba4d88c338187",
+      "attempt": 1,
+      "before": "c6007eb5f1d148e3ab34e42ee492e4fdf226a934",
+      "diff": "4ed29299dcb40f9f4a3da5eeeb5902cbb6cf9659",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/tag-editor-en-pending.png",
+      "run": 51044487751
+    },
+    {
+      "after": "f947a814ed4fda9bf01d476fa51f793298d9e780",
+      "attempt": 1,
+      "before": "c6393aca4af8b4d2df5078f58ca9335d99fcbb25",
+      "diff": "89a1055667b2f4e81e6f81dfc96f805ba11c6ffb",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/desktop/tag-editor-pl-pending.png",
+      "run": 51044487751
+    },
+    {
+      "after": "7df4afd095e66edc2b1b8c17c353f15599e0fd72",
+      "attempt": 1,
+      "before": "b3cf9779af320948ed6fea31b6b27ce49b889b92",
+      "diff": "db8320af52e3f0e10a14c20df4bb4d2a98a59b9c",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/en-bottom.png",
+      "run": 51044487751
+    },
+    {
+      "after": "e17902811e74c0757fef44c3048e50ebcc2711c2",
+      "attempt": 1,
+      "before": "76329602315b332b22b7a4c74190d283e5772a97",
+      "diff": "bebef929f63b6090c9d8df16d09a0ed127c5c0fe",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/en-continuous-selection.png",
+      "run": 51044487751
+    },
+    {
+      "after": "a7ab8e03f3ee5f3ea8b7f0916204878c0adabc38",
+      "attempt": 1,
+      "before": "80dbc87e7ad36dc86659091da4c971898ff7b2bf",
+      "diff": "93f4b17bf81e5b690131b16f06f3e9ff9790ff77",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/en-dock.png",
+      "run": 51044487751
+    },
+    {
+      "after": "5474185fef75fb6c7dbc4207b8252db5f9f873eb",
+      "attempt": 1,
+      "before": "05bc615f4e2b0ed5d1254eb31ae6bb2d57663371",
+      "diff": "41a66e0d4705ff112a405f49c7a92f5e9aad7b00",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/en-greek-word.png",
+      "run": 51044487751
+    },
+    {
+      "after": "6f67a5c973a42c3da53210e98200b8afb068da1f",
+      "attempt": 1,
+      "before": "23a1b8c580d9fbb0040aaf92015818cc0b3dbd59",
+      "diff": "adb7c001c911c5c27cd281b02ae2d582486f7241",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/en-ignatius-editions.png",
+      "run": 51044487751
+    },
+    {
+      "after": "de84ade55d62d24c4b4417990ee14665aa31f17a",
+      "attempt": 1,
+      "before": "d3ca962f4dc77496610ee3a79cadf68515944e3c",
+      "diff": "e43b0290a0df31505dbcb52ae68ce7325e7fe495",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/en-literature.png",
+      "run": 51044487751
+    },
+    {
+      "after": "b8a2d21d1c698deb17e68be90abb89ed9eab25db",
+      "attempt": 1,
+      "before": "defaf4b83a77b027017a10c52aab46a8198ec8d4",
+      "diff": "d1c6a3d36b40589994dfa3a041cf02c5bfca5db9",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/en-note.png",
+      "run": 51044487751
+    },
+    {
+      "after": "e00c3ae270f5dfd77504d0d0c60ec166d21866cc",
+      "attempt": 1,
+      "before": "b49e1f7d8ba7a65a0d52a7786acc0610b2d8308c",
+      "diff": "32f3c9c4edafa84f9cef4c3b25ae732687fdba93",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/en-reading-panels.png",
+      "run": 51044487751
+    },
+    {
+      "after": "8c909ace4c77de442ed754cbaf67d99813d2dfc6",
+      "attempt": 1,
+      "before": "e1c64514c08bf796d12cdbfaf0fb5a517d8ea582",
+      "diff": "25fa8d928b1c053301ce36fa2a5842b286cd6544",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/en-search-suggestions.png",
+      "run": 51044487751
+    },
+    {
+      "after": "b06b8c23aae04919508a19f69898047e820956e0",
+      "attempt": 1,
+      "before": "ffe680eaf12276fec4eb4d00d79cff3e9c461403",
+      "diff": "50341ea08c2ea4523cce6d5ade9782575291f6b0",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/pl-bottom.png",
+      "run": 51044487751
+    },
+    {
+      "after": "fd3b9c82b3b96d4131003bfb6a1611559624750d",
+      "attempt": 1,
+      "before": "a54f70285d474dff19db0a3be1293cbd329e2564",
+      "diff": "2ba56fa1ba3aeb5d3adb545573056339da7654da",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/pl-dock.png",
+      "run": 51044487751
+    },
+    {
+      "after": "fb603fea8b9e9b94acd0f984cef33069f00773eb",
+      "attempt": 1,
+      "before": "ba61efc417442dd4cc76c6bbaf7200a770826347",
+      "diff": "d038b44651e2d178009fdaf01e1c484eb25dcd91",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/pl-greek-word.png",
+      "run": 51044487751
+    },
+    {
+      "after": "0698f6eed47d29c088e28900af431ea4ca7c2442",
+      "attempt": 1,
+      "before": "07fa5180f79b45795b0f25743a6e658c651bca50",
+      "diff": "78a4c20fc1884a74fb9d1910a16a75c230e1e5d4",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/pl-ignatius-editions.png",
+      "run": 51044487751
+    },
+    {
+      "after": "c976209d3ac67b31bbcda1c6fd2d8839fb1db3c8",
+      "attempt": 1,
+      "before": "cfb717160007ac9d3672884a8db855e954dab18b",
+      "diff": "6e2cb159cba2d943eb53645ff866f365ee0d4bb3",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/pl-literature.png",
+      "run": 51044487751
+    },
+    {
+      "after": "dc5fc9c01521c2248168e70821d6eb4cf8b6c1c3",
+      "attempt": 1,
+      "before": "63f6e8b1b9b76f67b970c3aea654487b1465bdb5",
+      "diff": "a967b59aaa31581347ac02e24e3f2bbd33fd0a9f",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/pl-note.png",
+      "run": 51044487751
+    },
+    {
+      "after": "19da5c01d5eece84bffa66bcb956be9d82b79f4e",
+      "attempt": 1,
+      "before": "e1fbebe4ee46ab953095268289e1bda47ec5131e",
+      "diff": "785f52afc4f8b7aeac908110b1312d9880f9be7c",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/pl-reading-panels.png",
+      "run": 51044487751
+    },
+    {
+      "after": "a77596e9f0c63604c55a49c114e45e1fbec95319",
+      "attempt": 1,
+      "before": "7b34f1da095f7e0b535c80729fccc2f37d8be9ef",
+      "diff": "03430cb4af39272019a60d52013937e3d2ca3e60",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/pl-search-suggestions.png",
+      "run": 51044487751
+    },
+    {
+      "after": "b09a566d388a4e94342eafc9c2c27bbb16fdd76b",
+      "attempt": 1,
+      "before": "e4fc3fac7b553cafb72d1457f79ae4edbeedcb67",
+      "diff": "5cfc60c4fd81f96a800723eabc39a75737ce02ec",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/tag-editor-en-pending.png",
+      "run": 51044487751
+    },
+    {
+      "after": "49539a86767858ec8bb95d379d629d30549132fa",
+      "attempt": 1,
+      "before": "018cafa1c8c2750d52cb406c7f50bda6cb2cc9c8",
+      "diff": "f52e635370caa879a110d2401c7fcdb46fb213b1",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/tag-editor-en-revoked.png",
+      "run": 51044487751
+    },
+    {
+      "after": "48d17982991284f02c7c3c91814f230f12ed2052",
+      "attempt": 1,
+      "before": "0a2c9e8f1bc000ec6446a1d360e9569da65e2503",
+      "diff": "03b28cdf0748200ee66b8e2f5e3cbfb4fb31f926",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/tag-editor-pl-pending.png",
+      "run": 51044487751
+    },
+    {
+      "after": "d8b8b2efb81f966aad2bce8a66c46e5e95c86591",
+      "attempt": 1,
+      "before": "0744882806e61283e7d4aa51081437b8b8c30cbb",
+      "diff": "fe965c11fd2b4259156df10e8ab6a5411717e81e",
+      "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
+      "path": "tests/visual/baseline/phone/tag-editor-pl-revoked.png",
+      "run": 51044487751
     }
   ],
   "version": 1
