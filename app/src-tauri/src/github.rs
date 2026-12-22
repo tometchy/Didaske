@@ -16,6 +16,7 @@ type Result<T> = std::result::Result<T, String>;
 const DEVICE_URL: &str = "https://github.com/login/device";
 const CLIENT_ID: Option<&str> = option_env!("DIDASKE_GITHUB_CLIENT_ID");
 const APP_ID: Option<&str> = option_env!("DIDASKE_GITHUB_APP_ID");
+const APP_SLUG: Option<&str> = option_env!("DIDASKE_GITHUB_APP_SLUG");
 const MAX_NOTE_BYTES: usize = 512 * 1024;
 
 #[derive(Clone, Serialize)]
@@ -418,7 +419,9 @@ impl<'a> Access<'a> {
     }
     async fn repository(&self, expected: Option<u64>, create: bool) -> Result<Repo> {
         let u = self.check_identity().await?;
-        let installation = self.installation().await?;
+        // A newly authorized reader may not yet have an installation or any repositories.
+        // Request creation of exactly one private Notes repo before requiring membership;
+        // no note content is sent until the resulting ID and installation are validated.
         let lookup = async || {
             if let Some(id) = expected {
                 self.get(&["repositories", &id.to_string()]).await
@@ -438,16 +441,24 @@ impl<'a> Access<'a> {
                     "auto_init":true,"has_issues":false,"has_projects":false,"has_wiki":false})),
                     )
                     .await;
-                if let Err(e) = result {
-                    if e != "HTTP_422" && e != "NETWORK_ERROR" {
-                        return Err(e);
-                    }
+                match result {
+                    Ok(_) => lookup().await?,
+                    Err(e) if e == "HTTP_422" => match lookup().await {
+                        // An existing private repository can look absent before consent.
+                        Err(e) if e == "HTTP_404" => return Err("INSTALLATION_ACCESS_REQUIRED".into()),
+                        other => other?,
+                    },
+                    Err(e) if e == "NETWORK_ERROR" => match lookup().await {
+                        Ok(v) => v,
+                        Err(_) => return Err("NETWORK_ERROR".into()),
+                    },
+                    Err(e) => return Err(e),
                 }
-                lookup().await?
             }
             Err(e) => return Err(e),
         };
         let repo = Repo::from_metadata(&metadata, &u, expected)?;
+        let installation = self.installation().await?;
         self.selected(
             &[
                 "user",
@@ -500,6 +511,35 @@ pub async fn github_notes(
     let access = Access::new(&github, account_id)?;
     let repo = access.repository(repository_id, create).await?;
     Ok(json!({"id":repo.id,"name":"Notes","ownerId":account_id,"defaultBranch":repo.branch}))
+}
+
+fn installation_url(installation: Option<u64>) -> Result<String> {
+    if let Some(id) = installation {
+        return Ok(format!("https://github.com/settings/installations/{id}"));
+    }
+    let slug = APP_SLUG
+        .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'))
+        .ok_or("GITHUB_UNCONFIGURED")?;
+    Ok(format!("https://github.com/apps/{slug}/installations/new"))
+}
+
+#[tauri::command]
+pub async fn github_open_installation(
+    app: AppHandle,
+    github: State<'_, GitHub>,
+    account_id: u64,
+) -> Result<Value> {
+    let access = Access::new(&github, account_id)?;
+    access.check_identity().await?;
+    let installation = match access.installation().await {
+        Ok(id) => Some(id),
+        Err(e) if e == "INSTALLATION_ACCESS_REQUIRED" => None,
+        Err(e) => return Err(e),
+    };
+    let url = installation_url(installation)?;
+    // Only the configured GitHub App or this verified personal installation may be opened.
+    app.opener().open_url(&url, None::<&str>).map_err(|_| "BROWSER_UNAVAILABLE")?;
+    Ok(json!({"opened":true}))
 }
 
 fn valid_note(name: &str) -> bool {
