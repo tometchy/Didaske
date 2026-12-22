@@ -187,6 +187,6 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     if (floating || refocus) panel.querySelector("[data-full]").focus({preventScroll:true});
     restore(position);
   }
-  return {show, close, remove, get panel() {return panel;}};
+  return {show, close, remove, applySize, get panel() {return panel;}};
 }
 

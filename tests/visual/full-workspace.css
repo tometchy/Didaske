@@ -1,0 +1,11 @@
+/* Capture the complete document for the long-content screenshots. The real
+   fixed workspace scroll geometry is tested separately in panes.spec.cjs.
+   Do not hide or replace any reader content or navigation in these captures. */
+body:has(#reader > .reading-layout) { overflow: visible !important; }
+#reader:has(> .reading-layout) { height: auto !important; }
+.reading-layout, .reading-row, .reading-pane, .pane-view, .reading-pane-body {
+  display: block !important;
+  overflow: visible !important;
+  height: auto !important;
+  max-height: none !important;
+}

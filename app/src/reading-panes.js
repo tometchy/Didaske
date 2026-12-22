@@ -44,7 +44,8 @@ export function createReadingPanes(app, {load, mountDetail, openPrimary, onError
     let y = anchor.pixels;
     if (verse && region.contains(verse)) {
       const rect = viewport();
-      const offset = Math.max(-verse.offsetHeight/2, Math.min(anchor.offset, rect.bottom - rect.top - 48));
+      const offset = Math.max(1 - verse.offsetHeight, Math.min(anchor.offset,
+        Math.max(0, rect.height - Math.min(48, verse.offsetHeight))));
       y = position() + verse.getBoundingClientRect().top - rect.top - offset;
     }
     region.scrollTo(0,y);

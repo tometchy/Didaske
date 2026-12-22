@@ -4,7 +4,9 @@ for (const locale of ['pl','en']) {
   test('One independent resizable magnifier per tab in '+locale, async ({page}) => {
     const chapter = '/'+locale+'/Biblia/TNP/J/3/';
     await page.goto(chapter);
-    const tabs = page.getByRole('tab');
+    // An open modal makes background tabs inaccessible to role queries. Check
+    // the restored DOM independently, then exercise tabs after closing it.
+    const tabs = page.locator('[role=tab]');
     const dock = page.locator('#dock');
     const modal = page.locator('#detail-modal');
     const note = page.locator('#v16 sup a');
@@ -75,7 +77,7 @@ test('The workspace scrolls independently and restores the reading position on r
   expect(await header.boundingBox()).toEqual(before);
   const offset=await page.locator('#v25').evaluate(node=>node.getBoundingClientRect().top);
   await page.reload();
-  await expect.poll(()=>page.locator('#v25').evaluate(node=>Math.abs(node.getBoundingClientRect().top - offset))).toBeLessThan(12);
+  await expect.poll(()=>page.locator('#v25').evaluate((node,offset)=>Math.abs(node.getBoundingClientRect().top - offset), offset)).toBeLessThan(12);
   await page.locator('[data-new-tab]').click();
   await expect(page.getByRole('tab')).toHaveCount(2);
   const another=await context.newPage();

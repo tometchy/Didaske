@@ -66,13 +66,13 @@ async function checkReadingPanes(path) {
   const ubg = path.replace('/TNP/', '/UBG/');
   await execute(`document.querySelector('.edition-switcher a[href*="/UBG/"]').click()`);
   await waitForReader([ubg], '.edition-switcher summary');
-  await execute("document.querySelector('[data-tab=0]').click()");
+  await execute("document.querySelector('[data-tab=\"0\"]').click()");
   await waitForReader([path], '#v16 sup a');
   await execute("document.querySelector('#v16 sup a').click()");
   await waitForReader([path], '.pane-view[data-edge=bottom] #dock [data-full]');
   assert.equal(await execute("return document.querySelectorAll('.reading-pane').length"), 1);
   await execute(`document.querySelector('#dock [data-detail-size="1"]').click()`);
-  await execute("document.querySelector('[data-tab=1]').click()");
+  await execute("document.querySelector('[data-tab=\"1\"]').click()");
   await waitForReader([ubg], '[data-close-tab]');
   await until(() => execute("return !document.querySelector('.magnifier')"));
   await execute("document.querySelector('[data-close-tab]').click()");
@@ -245,7 +245,7 @@ try {
   }}}));
   await waitForReader([last], '.pane-view[data-edge=right] #dock [data-full]');
   assert.equal(await execute("return document.querySelectorAll('[role=tab]').length"),2);
-  assert.equal(await execute("return document.querySelector('[data-tab=1]').getAttribute('aria-selected')"),"true");
+  assert.equal(await execute("return document.querySelector('[data-tab=\"1\"]').getAttribute('aria-selected')"),"true");
   assert.equal(await execute("return document.querySelector('#v16').getBoundingClientRect().bottom > document.querySelector('.reading-pane-body').getBoundingClientRect().top"),true);
   console.log('Verified offline Bible startup, chapter and footnote, Greek word families, independent reading tabs, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
 } finally {

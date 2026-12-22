@@ -72,11 +72,15 @@ html { scroll-padding-top:calc(var(--reader-header-height, 0px) + 2.5rem); }
 .header-search input { width:100%; }
 .header-search button svg { display:block; }
 .search .search-input-row { position:relative; }
-.search-suggestions {
-  position:absolute; inset:calc(100% + .35rem) 0 auto; z-index:3; max-height:min(24rem, 52vh);
+.search-popover {
+  position:absolute; inset:calc(100% + .35rem) 0 auto; z-index:3; max-height:min(28rem, 52dvh);
   overflow:auto; padding:.45rem; color:var(--ink); background:var(--paper);
   border:1px solid var(--rule); border-radius:.35rem; box-shadow:0 .4rem 1.2rem #17283e33;
-  font-size:.88rem;
+  font-size:.88rem; cursor:default;
+}
+.search-popover[hidden] { display:none; }
+.search-popover > .search-filter-chips:not([hidden]) {
+  padding-bottom:.45rem; margin-bottom:.35rem; border-bottom:1px solid var(--rule);
 }
 .search-suggestions > button {
   display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
@@ -325,17 +329,17 @@ body:has(#word-table tr:target) #app{display:none}
 
 /* One bordered search field contains chips, free text and the submit control. */
 .search .search-input-row {
-  display:flex; flex-wrap:wrap; align-items:center; gap:.25rem;
+  display:flex; flex-wrap:nowrap; align-items:center; gap:.25rem;
   padding:.25rem; border:1px solid #b2bcad; border-radius:.35rem;
   background:#fffdf7; color:var(--ink); cursor:text; min-width:0;
 }
 .search .search-input-row:focus-within { outline:2px solid #ac8050; outline-offset:1px; }
 .search-controls {
-  display:flex; flex:1 1 6rem; align-items:center; gap:.25rem; min-width:0; max-width:100%;
+  display:flex; flex:1 1 7rem; align-items:center; gap:.25rem; min-width:7rem; max-width:100%;
 }
 .search .search-controls > input {
   flex:1 1 0; width:0; min-width:0; max-width:100%;
-  border:0; background:transparent; padding:.35rem; outline:none;
+  border:0; background:transparent; padding:.35rem; outline:none; min-height:2rem;
 }
 .search .search-controls > .search-submit {
   flex:0 0 auto; margin-inline-start:auto; display:inline-flex; align-items:center; justify-content:center;
@@ -351,7 +355,7 @@ body:has(#word-table tr:target) #app{display:none}
 .search-filter-chips { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; max-width:100%; min-width:0; }
 .search-filter-chips[hidden] { display:none; }
 .search-filter-chip { display:inline-flex; align-items:center; gap:.25rem; max-width:100%;
-  min-height:1.75rem; padding:.1rem .35rem; border:1px solid var(--rule); border-radius:.3rem;
+  min-height:2rem; padding:.1rem .35rem; border:1px solid var(--rule); border-radius:.3rem;
   background:var(--sand); font-size:.78rem; line-height:1.2; text-align:start; }
 .search-filter-chip span:first-child { overflow-wrap:anywhere; }
 .search-filter-chip span:last-child { font-size:1.1rem; line-height:1; padding-inline:.15rem; }
@@ -362,19 +366,17 @@ body:has(#word-table tr:target) #app{display:none}
 }
 
 
-/* Keep the idle search at one line, and expand its complete filter set
-   as soon as the user focuses any control (mouse, touch or keyboard). */
-.search .search-input-row:not(.search-expanded) { flex-wrap:nowrap; }
-.search .search-input-row:not(.search-expanded) .search-controls { min-width:7rem; }
-.search-input-row:not(.search-expanded) .search-filter-chips {
+/* Compact inline filters never force the field to wrap. Active filters
+   are shown in the overlay, outside normal layout at every screen size. */
+.search-input-row > .search-filter-chips {
   flex:0 1 auto; flex-wrap:nowrap; overflow:hidden;
 }
-.search-input-row:not(.search-expanded) .search-filter-chip {
+.search-input-row > .search-filter-chips .search-filter-chip {
   flex:none; max-width:none; white-space:nowrap;
 }
 .search-filter-chip[hidden], .search-filter-overflow[hidden] { display:none; }
 .search-filter-overflow {
-  flex:none; white-space:nowrap; min-height:1.75rem;
+  flex:none; white-space:nowrap; min-height:2rem;
   padding:.1rem .35rem; background:var(--sand); font-size:.78rem;
 }
 @media (pointer:coarse) {

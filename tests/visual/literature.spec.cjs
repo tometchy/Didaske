@@ -12,7 +12,7 @@ for (const locale of ['en', 'pl']) {
     await expect(page.locator('[data-pdf]')).toHaveCount(0);
     await expect(page.locator('main a[href="' + catalog + 'ignatius/"]')).toBeVisible();
     await expect(page.locator('main a[href="' + catalog + 'philo/"]')).toBeVisible();
-    await expect(page).toHaveScreenshot(locale + '-literature.png', {fullPage:true});
+    await expect(page).toHaveScreenshot(locale + '-literature.png', {fullPage:true, stylePath:require("node:path").join(__dirname,"full-workspace.css")});
     await page.locator('main a[href="' + catalog + 'filters/non-christian/"]').click();
     await expect(page.locator('main a[href="' + catalog + 'ignatius/"]')).toHaveCount(0);
     await page.locator('main a[href="' + catalog + 'philo/"]').click();
@@ -44,3 +44,4 @@ for (const locale of ['en', 'pl']) {
     } finally { await context.close(); }
   });
 }
+

@@ -62,13 +62,18 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   overflow.className = "search-filter-overflow";
   overflow.hidden = true;
   overflow.addEventListener("mousedown", event => event.preventDefault());
-  overflow.addEventListener("click", () => input.focus());
-  // Avoid clipping a partial chip. Inactive forms keep complete chips that
-  // fit alongside a usable text field; the counter represents the remainder.
+  overflow.addEventListener("click", () => { input.focus(); if (!expanded) show(); });
+  // The one-line field never expands vertically. While searching, move the
+  // same filter controls into a dropdown above suggestions (not into a second
+  // row of the navbar). The same DOM preserves focus, labels and query state.
+  const popup = document.createElement("div");
+  popup.className = "search-popover";
+  popup.hidden = true;
+  row.append(popup);
+  let expanded = false;
+
   function fitChips() {
     const buttons = [...chips.querySelectorAll(".search-filter-chip")];
-    const expanded = form.contains(document.activeElement);
-    row.classList.toggle("search-expanded", expanded);
     overflow.hidden = true;
     for (const button of buttons) button.hidden = false;
     if (expanded || !buttons.length || !row.isConnected) return;
@@ -76,7 +81,6 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     const gap = parseFloat(css.columnGap) || 0;
     const widths = buttons.map(button=>button.getBoundingClientRect().width);
     const total = widths.reduce((sum,width)=>sum+width,0) + gap*(widths.length-1);
-    // The controls flex to fill surplus space; only reserve their minimum.
     const minControls = parseFloat(getComputedStyle(input.closest(".search-controls")).minWidth) || 112;
     const budget = row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - minControls - gap;
     if (total <= budget) return;
@@ -91,14 +95,23 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     }
     const hidden = buttons.length-visible;
     overflow.textContent = "… +" + hidden;
-    overflow.setAttribute("aria-label",t.searchHiddenFilters+" ("+hidden+")");
+    // The accessible name must contain the visible label (WCAG label in name).
+    overflow.setAttribute("aria-label",overflow.textContent+" — "+t.searchHiddenFilters);
     for (let i=visible;i<buttons.length;i++) buttons[i].hidden = true;
   }
-  form.addEventListener("focusin",event=>{
-    if (event.target === overflow) input.focus();
-    else fitChips();
-  });
-  form.addEventListener("focusout",()=>queueMicrotask(fitChips));
+  function expand(value) {
+    if (expanded === value) return;
+    expanded = value;
+    if (value) {
+      popup.hidden = false;
+      popup.prepend(chips);
+    } else {
+      row.prepend(chips);
+      popup.hidden = true;
+    }
+    row.classList.toggle("search-expanded",value);
+    fitChips();
+  }
   filterObserver?.disconnect();
   filterObserver = new ResizeObserver(fitChips);
   filterObserver.observe(row);
@@ -139,11 +152,13 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
       cross.setAttribute("aria-hidden", "true");
       cross.textContent = "×";
       chip.append(caption, cross);
+      chip.addEventListener("mousedown", event => event.preventDefault());
       chip.addEventListener("click", event => {
         if (form.hasAttribute("data-search-pending")) return;
         delete filters[key];
         renderChips();
         input.focus();
+        show();
       });
       chips.append(chip);
     }
@@ -172,7 +187,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   });
   input.addEventListener("compositionend", () => { acceptTyped(true); show(); });
   row.addEventListener("click", event => {
-    if (event.target === row || event.target === chips) input.focus();
+    if (event.target === row || event.target === chips) { input.focus(); if (!expanded) show(); }
   });
   // This also covers programmatic form submission, native and SPA routing.
   form.addEventListener("formdata", event => {
@@ -220,7 +235,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   const suggestions = document.createElement("div");
   suggestions.className = "search-suggestions";
   suggestions.hidden = true;
-  row.append(suggestions);
+  popup.append(suggestions);
   // Keep the search interaction open while a mouse activates a suggestion on WebKit.
   suggestions.addEventListener("mousedown", event => {
     if (event.target.closest("button")) event.preventDefault();
@@ -230,6 +245,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   function close() {
     version++;
     suggestions.hidden = true;
+    expand(false);
   }
   function button(label, action, value) {
     const element = document.createElement("button");
@@ -266,6 +282,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   function show() {
     if (form.hasAttribute("data-search-pending")) return;
     version++;
+    expand(true);
     suggestions.replaceChildren();
     suggestions.hidden = false;
     const partial = /^(translation|book|lang|in|author|work|edition):([^\s]*)$/i.exec(input.value);

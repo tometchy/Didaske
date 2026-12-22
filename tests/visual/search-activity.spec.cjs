@@ -131,39 +131,63 @@ test('Static search document has exactly one header search without JavaScript', 
   } finally { await context.close(); }
 });
 
-test('The search input and submit button stay on the same row with contextual chips', async ({page}) => {
-  await page.goto('/pl/Biblia/TNP/J/3/');
-  const form = page.locator('header form.search');
-  const field = form.locator('input[name=q]');
-  const button = form.locator('button[type=submit]');
-  await expect(form.locator('.search-filter-chip')).toHaveCount(4);
-  for (const width of [320,390,800,1280]) {
-    await page.setViewportSize({width,height:844});
-    const inputBox = await field.boundingBox();
-    const buttonBox = await button.boundingBox();
-    expect(inputBox.width).toBeGreaterThan(20);
-    expect(buttonBox.x).toBeGreaterThan(inputBox.x);
-    expect(Math.abs((inputBox.y + inputBox.height/2) - (buttonBox.y + buttonBox.height/2))).toBeLessThan(3);
-  }
-});
 
+for (const locale of ['pl','en']) {
+  test('Search stays on one row during idle and active filtering at all widths ('+locale+')', async ({page}) => {
+    await page.goto('/'+locale+'/Biblia/TNP/J/3/');
+    const form = page.locator('header form.search');
+    const header = page.locator('#reader > header');
+    const row = form.locator('.search-input-row');
+    const field = form.locator('input[name=q]');
+    const button = form.locator('button[type=submit]');
+    const hidden = form.locator('.search-filter-overflow');
+    const popup = form.locator('.search-popover');
+    await expect(form.locator('.search-filter-chip')).toHaveCount(4);
 
-test('Idle filters use one row and disclose all chips when focused', async ({page}) => {
-  await page.goto('/pl/Biblia/TNP/J/3/');
-  const form = page.locator('header form.search');
-  const row = form.locator('.search-input-row');
-  const field = form.locator('input[name=q]');
-  const hidden = form.locator('.search-filter-overflow');
-  await page.setViewportSize({width:320,height:844});
-  await expect(hidden).toBeVisible();
-  await expect(hidden).toContainText(/… \+\d/);
-  const idleHeight=(await row.boundingBox()).height;
-  await hidden.click();
-  await expect(field).toBeFocused();
-  await expect(hidden).toBeHidden();
-  await expect(form.locator('.search-filter-chip:visible')).toHaveCount(4);
-  expect((await row.boundingBox()).height).toBeGreaterThan(idleHeight);
-  await field.evaluate(node=>node.blur());
-  await expect(hidden).toBeVisible();
-  await expect.poll(async ()=>(await row.boundingBox()).height).toBeCloseTo(idleHeight,0);
-});
+    const assertAligned = async () => {
+      const rowBox = await row.boundingBox();
+      const inputBox = await field.boundingBox();
+      const buttonBox = await button.boundingBox();
+      expect(inputBox.width).toBeGreaterThan(20);
+      expect(buttonBox.x).toBeGreaterThan(inputBox.x);
+      expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+      for (const box of [buttonBox, ...await form.locator('.search-input-row > .search-filter-chips > button:visible').evaluateAll(nodes => nodes.map(node => {
+        const {x,y,width,height} = node.getBoundingClientRect(); return {x,y,width,height};
+      }))]) {
+        expect(Math.abs((inputBox.y + inputBox.height/2) - (box.y + box.height/2))).toBeLessThan(3);
+      }
+    };
+    for (const width of [280,320,390,600,800,1280,1920]) {
+      await page.setViewportSize({width,height:844});
+      await expect(popup).toBeHidden();
+      await expect.poll(async () => {
+        const visible = await form.locator('.search-filter-chip:visible').count();
+        return visible + (await hidden.isVisible() ? Number((await hidden.innerText()).match(/\d+/)?.[0]) : 0);
+      }).toBe(4);
+      if (width <= 320) {
+        await expect(hidden).toBeVisible();
+        await expect(hidden).toContainText(/… \+\d/);
+      }
+      const idleHeight=(await row.boundingBox()).height;
+      const headerHeight=(await header.boundingBox()).height;
+      await assertAligned();
+      if (await hidden.isVisible()) await hidden.click();
+      else await field.click();
+      await expect(field).toBeFocused();
+      await expect(popup).toBeVisible();
+      await expect(hidden).toBeHidden();
+      await expect(popup.locator('.search-filter-chip:visible')).toHaveCount(4);
+      expect((await row.boundingBox()).height).toBeCloseTo(idleHeight,0);
+      expect((await header.boundingBox()).height).toBeCloseTo(headerHeight,0);
+      await assertAligned();
+      await field.press('Escape');
+      await expect(popup).toBeHidden();
+      await field.click(); // Reopen even when Escape left focus on the input.
+      await expect(popup).toBeVisible();
+      await field.evaluate(node=>node.blur());
+      await expect(popup).toBeHidden();
+      expect((await row.boundingBox()).height).toBeCloseTo(idleHeight,0);
+      expect((await header.boundingBox()).height).toBeCloseTo(headerHeight,0);
+    }
+  });
+}
