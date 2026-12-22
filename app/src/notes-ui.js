@@ -1,11 +1,15 @@
 import { getPreference, setPreference, getPending, saveNote, exportPending, resolveNote } from "./outbox.js";
 import { syncOne } from "./notes-sync.js";
+import { connectPrivateNotes, needsInstallation, noteTitle } from "./notes-onboarding.js";
 
 const strings = {
   pl: {
     title:"Prywatne notatki", configuration:"Logowanie wymaga zarejestrowanej aplikacji GitHub z włączonym Device Flow.",
     signIn:"Zaloguj przez GitHub", cancel:"Anuluj", code:"Wpisz ten kod na github.com/login/device",
-    connect:"Połącz prywatne repozytorium Notes", create:"Utwórz prywatne repozytorium Notes",
+    intro:"Zaloguj się lub utwórz konto w GitHub. Didaske zapisuje notatki w prywatnym miejscu o nazwie Notes. Jeśli go nie masz, aplikacja spróbuje utworzyć je automatycznie.",
+    connecting:"Przygotowywanie prywatnych notatek…", authorize:"Potwierdź dostęp w GitHub",
+    consent:"Jeśli GitHub poprosi o dostęp do repozytoriów, wybierz Only select repositories i tylko Notes. Nie wybieraj All repositories. Jeśli Notes nie ma na liście, wróć tutaj i ponów próbę. Nie udzielaj dostępu do innych repozytoriów.",
+    retryConnect:"Spróbuj ponownie", remoteNotes:"Twoje notatki", loadingNotes:"Ładowanie notatek…", noNotes:"Nie masz jeszcze zsynchronizowanych notatek.", more:"Pokaż więcej", untitled:"Notatka",
     newNote:"Nowa notatka", save:"Zapisz na urządzeniu", send:"Synchronizuj", edit:"Otwórz",
     export:"Eksportuj oczekujące zmiany", pending:"Oczekujące zmiany", clean:"Brak oczekujących zmian.",
     saved:"Zapisano na tym urządzeniu.", synced:"Zapisano i sprawdzono w GitHub.", editor:"Treść Markdown",
@@ -17,7 +21,10 @@ const strings = {
   en: {
     title:"Private notes", configuration:"Sign-in requires a registered GitHub App with Device Flow enabled.",
     signIn:"Sign in with GitHub", cancel:"Cancel", code:"Enter this code at github.com/login/device",
-    connect:"Connect private Notes repository", create:"Create private Notes repository",
+    intro:"Sign in or create a GitHub account. Didaske saves notes in a private place called Notes. If you do not have one, the app will try to create it automatically.",
+    connecting:"Preparing private notes…", authorize:"Confirm access in GitHub",
+    consent:"If GitHub asks for repository access, choose Only select repositories and only Notes. Do not select All repositories. If Notes is not listed, return here and retry. Do not grant access to unrelated repositories.",
+    retryConnect:"Try again", remoteNotes:"Your notes", loadingNotes:"Loading notes…", noNotes:"You do not have any synchronized notes yet.", more:"Show more", untitled:"Note",
     newNote:"New note", save:"Save on this device", send:"Synchronize", edit:"Open",
     export:"Export pending changes", pending:"Pending changes", clean:"No pending changes.",
     saved:"Saved on this device.", synced:"Saved and verified on GitHub.", editor:"Markdown text",
@@ -63,6 +70,7 @@ export function mountNotes(parent, locale) {
   panel.append(node("h2",t.title),content,status);
   (parent.querySelector(".page") ?? parent).append(panel);
   let session, binding, connected = false, pollGeneration = 0, editor;
+  let attemptedAccount = null, connectionError = null, renderGeneration = 0, waitingConsent = false;
   let editedText, savedText, activeActions = 0;
   const guard = event => {
     if (activeActions || (editedText?.isConnected && editedText.value !== savedText)) event.preventDefault();
@@ -84,13 +92,14 @@ export function mountNotes(parent, locale) {
       finally { activeActions--; b.disabled = false; }
     });
     container.append(b);
+    return b;
   }
 
   async function openEditor(row) {
     editor?.remove();
     editor = node("section");
     content.append(editor);
-    editor.append(node("h3",row.path));
+    editor.append(node("h3",noteTitle(row.markdown,t.newNote)));
     const label = node("label",t.editor);
     const text = node("textarea");
     text.rows = 12;
@@ -127,53 +136,129 @@ export function mountNotes(parent, locale) {
     text.focus();
   }
 
-  async function show() {
+  async function show(retry = false) {
+    const generation = ++renderGeneration;
+    const current = () => panel.isConnected && generation === renderGeneration;
     const info = await invoke("github_status");
-    if (!panel.isConnected) return;
+    if (!current()) return;
+    if (Number(session?.id) !== Number(info.user?.id)) {
+      connected = false;
+      attemptedAccount = null;
+      connectionError = null;
+      waitingConsent = false;
+    }
     session = info.user;
     const selectedAccount = session ? Number(session.id) : await getPreference("notes","offlineAccount");
-    binding = selectedAccount ? await getPreference("notes-account",String(selectedAccount)) : null;
+    const previous = selectedAccount ? await getPreference("notes-account",String(selectedAccount)) : null;
+    if (!current()) return;
+    binding = previous;
     content.replaceChildren();
     if (!info.configured) { content.append(node("p",t.configuration)); return; }
-    if (!session) button(t.signIn, login);
-    else {
+    if (!session) {
+      content.append(node("p",t.intro));
+      button(t.signIn, login);
+    } else {
+      const account = session;
+      if (!connected && (retry || attemptedAccount !== Number(account.id))) {
+        attemptedAccount = Number(account.id);
+        content.append(node("p",t.connecting));
+        activeActions++;
+        try {
+          const next = await connectPrivateNotes(invoke,account,binding);
+          const fresh = await invoke("github_status");
+          if (!current() || Number(fresh.user?.id) !== Number(account.id)) return;
+          await setPreference("notes-account",String(next.accountId),next);
+          await setPreference("notes","offlineAccount",next.accountId);
+          if (!current()) return;
+          binding = next;
+          connected = true;
+          connectionError = null;
+          waitingConsent = false;
+        } catch (error) {
+          if (!current()) return;
+          connectionError = error;
+        } finally { activeActions--; }
+        content.replaceChildren();
+      }
       content.append(node("p",t.connected + " · " + session.login));
       button(t.logout, async () => {
+        renderGeneration++;
         await invoke("github_logout");
         notifyAccountChange();
         await setPreference("notes","offlineAccount",null);
-        connected=false; await show();
+        connected=false; attemptedAccount=null; waitingConsent=false; await show();
       });
-    }
-    if (session && !connected) {
-      button(t.connect, () => connect(false));
-      if (!binding) button(t.create, () => connect(true));
+      if (!connected) {
+        content.append(node("p",t.failed));
+        if (needsInstallation(connectionError)) {
+          content.append(node("p",t.consent));
+          button(t.authorize, async () => {
+            waitingConsent = true;
+            try { await invoke("github_open_installation",{accountId:Number(account.id)}); }
+            catch (e) { waitingConsent = false; throw e; }
+          });
+        }
+        button(t.retryConnect, () => show(true));
+      }
     }
     if (!binding) return;
     content.append(node("p",t.active));
     const target = { accountId:binding.accountId, repositoryId:binding.repositoryId, branch:binding.branch };
     button(t.newNote, () => openEditor({...target,path:"kdzj/notes/"+crypto.randomUUID()+".md",markdown:"",baseSha:null,revision:0}));
-    if (session && connected) {
-      button(t.load, async () => {
-        const files = await invoke("github_list_notes",target);
-        for (const file of files) {
-          const path = typeof file === "string" ? file : file.path;
-          button(path,async () => {
-            const existing = (await getPending(target.accountId)).find(r => r.kind === "note-upsert" && r.path === path && r.repositoryId === target.repositoryId && r.branch === target.branch);
-            if (existing) return openEditor(existing);
-            const remote = await get({...target,path});
-            if (!remote) throw new Error("NOT_FOUND");
-            return openEditor({...target,path,markdown:remote.markdown,baseMarkdown:remote.markdown,baseSha:remote.blobSha,revision:0});
-          });
-        }
-      });
-    }
     const rows = (await getPending(binding.accountId)).filter(row => row.kind === "note-upsert");
+    if (!current()) return;
+    const localRows = rows.filter(r => r.repositoryId === target.repositoryId && r.branch === target.branch);
+    if (session && connected) {
+      const list = node("section");
+      content.append(list);
+      async function loadNotes() {
+        list.replaceChildren(node("h3",t.remoteNotes),node("p",t.loadingNotes));
+        try {
+          const files = await invoke("github_list_notes",target);
+          if (!current()) return;
+          const remote = files.map(f => typeof f === "string" ? f : f.path)
+            .filter(path => !localRows.some(row => row.path === path));
+          list.replaceChildren(node("h3",t.remoteNotes));
+          if (!remote.length) list.append(node("p",t.noNotes));
+          let offset = 0;
+          async function page() {
+            const end = Math.min(offset+8,remote.length);
+            for (;offset<end && current();offset++) {
+              const path = remote[offset];
+              const fallback = t.untitled + " " + (offset+1);
+              const b = button(fallback,async () => {
+                const existing = (await getPending(target.accountId)).find(r => r.kind === "note-upsert" && r.path === path && r.repositoryId === target.repositoryId && r.branch === target.branch);
+                if (!current()) return;
+                if (existing) return openEditor(existing);
+                const note = await get({...target,path});
+                if (!current()) return;
+                if (!note) throw new Error("NOT_FOUND");
+                return openEditor({...target,path,markdown:note.markdown,baseMarkdown:note.markdown,baseSha:note.blobSha,revision:0});
+              },list);
+              // Retrieve only the visible page's titles; never persist synchronized text.
+              try {
+                const note = await get({...target,path});
+                if (current() && note) b.textContent = noteTitle(note.markdown,fallback);
+              } catch { /* The reader can retry by opening the note. */ }
+            }
+            if (offset<remote.length && current()) {
+              const more = button(t.more,async () => { more.remove(); await page(); },list);
+            }
+          }
+          await page();
+        } catch {
+          if (!current()) return;
+          list.replaceChildren(node("h3",t.remoteNotes),node("p",t.failed));
+          button(t.retryConnect,loadNotes,list);
+        }
+      }
+      void loadNotes();
+    }
     content.append(node("h3",t.pending));
     if (!rows.length) content.append(node("p",t.clean));
-    for (const row of rows.filter(r => r.repositoryId === binding.repositoryId && r.branch === binding.branch)) {
+    for (const row of localRows) {
       const line = node("div");
-      line.append(node("span",(row.state === "conflict" ? t.conflict+" · " : "")+row.path));
+      line.append(node("span",(row.state === "conflict" ? t.conflict+" · " : "")+noteTitle(row.markdown,t.untitled)));
       button(t.edit,() => openEditor(row),line);
       if (row.state === "pending" && session && connected) button(t.send, async () => {
         const result = await syncOne(row,{get,put});
@@ -185,20 +270,18 @@ export function mountNotes(parent, locale) {
     if (rows.length) button(t.export, async () => download(await exportPending(binding.accountId,"note-upsert"),"didaske-pending.json","application/json"));
   }
 
-  async function connect(create) {
-    const repo = await invoke("github_notes",{accountId:Number(session.id),repositoryId:binding?.repositoryId ?? null,create});
-    if (Number(repo.ownerId) !== Number(session.id) || repo.name !== "Notes" || (binding && binding.repositoryId !== Number(repo.id))) throw new Error("REPOSITORY_CHANGED");
-    binding = {accountId:Number(session.id),repositoryId:Number(repo.id),branch:repo.defaultBranch};
-    await setPreference("notes-account",String(binding.accountId),binding);
-    await setPreference("notes","offlineAccount",binding.accountId);
-    connected = true;
-    await show();
-  }
+  window.addEventListener("focus",function resumeConsent() {
+    if (!panel.isConnected) { window.removeEventListener("focus",resumeConsent); return; }
+    if (waitingConsent && !activeActions) {
+      waitingConsent = false;
+      void show(true).catch(() => { status.textContent=t.failed; });
+    }
+  });
 
   async function login() {
     const attempt = ++pollGeneration;
     const start = await invoke("github_start");
-    content.replaceChildren(node("p",t.code), node("strong",start.userCode));
+    content.replaceChildren(node("p",t.intro), node("p",t.code), node("strong",start.userCode));
     button(t.cancel,async () => { pollGeneration++; await invoke("github_logout"); await show(); });
     const expiry = Date.now()+start.expiresIn*1000;
     let interval = start.interval;
