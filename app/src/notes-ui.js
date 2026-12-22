@@ -9,6 +9,7 @@ const strings = {
     intro:"Zaloguj się lub utwórz konto w GitHub. Didaske zapisuje notatki w prywatnym miejscu o nazwie Notes. Jeśli go nie masz, aplikacja spróbuje utworzyć je automatycznie.",
     connecting:"Przygotowywanie prywatnych notatek…", authorize:"Potwierdź dostęp w GitHub",
     consent:"Jeśli GitHub poprosi o dostęp do repozytoriów, wybierz Only select repositories i tylko Notes. Nie wybieraj All repositories. Jeśli Notes nie ma na liście, wróć tutaj i ponów próbę. Nie udzielaj dostępu do innych repozytoriów.",
+    unsafe:"Nie można bezpiecznie połączyć notatek. Sprawdź, czy Notes nadal jest Twoim prywatnym repozytorium i nie zmieniło nazwy ani domyślnej gałęzi.",
     retryConnect:"Spróbuj ponownie", remoteNotes:"Twoje notatki", loadingNotes:"Ładowanie notatek…", noNotes:"Nie masz jeszcze zsynchronizowanych notatek.", more:"Pokaż więcej", untitled:"Notatka",
     newNote:"Nowa notatka", save:"Zapisz na urządzeniu", send:"Synchronizuj", edit:"Otwórz",
     export:"Eksportuj oczekujące zmiany", pending:"Oczekujące zmiany", clean:"Brak oczekujących zmian.",
@@ -24,6 +25,7 @@ const strings = {
     intro:"Sign in or create a GitHub account. Didaske saves notes in a private place called Notes. If you do not have one, the app will try to create it automatically.",
     connecting:"Preparing private notes…", authorize:"Confirm access in GitHub",
     consent:"If GitHub asks for repository access, choose Only select repositories and only Notes. Do not select All repositories. If Notes is not listed, return here and retry. Do not grant access to unrelated repositories.",
+    unsafe:"The notes cannot be connected safely. Check that Notes is still your private repository and that its name and default branch have not changed.",
     retryConnect:"Try again", remoteNotes:"Your notes", loadingNotes:"Loading notes…", noNotes:"You do not have any synchronized notes yet.", more:"Show more", untitled:"Note",
     newNote:"New note", save:"Save on this device", send:"Synchronize", edit:"Open",
     export:"Export pending changes", pending:"Pending changes", clean:"No pending changes.",
@@ -141,7 +143,7 @@ export function mountNotes(parent, locale) {
     const current = () => panel.isConnected && generation === renderGeneration;
     const info = await invoke("github_status");
     if (!current()) return;
-    if (Number(session?.id) !== Number(info.user?.id)) {
+    if ((session?.id ?? null) !== (info.user?.id ?? null)) {
       connected = false;
       attemptedAccount = null;
       connectionError = null;
@@ -189,7 +191,8 @@ export function mountNotes(parent, locale) {
         connected=false; attemptedAccount=null; waitingConsent=false; await show();
       });
       if (!connected) {
-        content.append(node("p",t.failed));
+        const errorCode = String(connectionError?.message ?? connectionError);
+        content.append(node("p",["UNSAFE_NOTES_REPOSITORY","REPOSITORY_CHANGED"].includes(errorCode) ? t.unsafe : t.failed));
         if (needsInstallation(connectionError)) {
           content.append(node("p",t.consent));
           button(t.authorize, async () => {
@@ -219,7 +222,7 @@ export function mountNotes(parent, locale) {
           const remote = files.map(f => typeof f === "string" ? f : f.path)
             .filter(path => !localRows.some(row => row.path === path));
           list.replaceChildren(node("h3",t.remoteNotes));
-          if (!remote.length) list.append(node("p",t.noNotes));
+          if (!files.length) list.append(node("p",t.noNotes));
           let offset = 0;
           async function page() {
             const end = Math.min(offset+8,remote.length);
