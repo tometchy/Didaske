@@ -31,7 +31,8 @@ async function capture(browser, origin, project, locale, scenario, compare) {
       return url.origin === origin || ['blob:','data:'].includes(url.protocol) ? route.continue() : route.abort();
     });
     const page = await context.newPage();
-    const [name,route,prepare] = scenario;
+    const [name,route,prepare,initialize] = scenario;
+    if (initialize) await initialize(page);
     const response = await page.goto(origin+'/'+locale+route,{waitUntil:'domcontentloaded'});
     if (!response?.ok()) throw Error('Route unavailable: '+name+' '+response?.status());
     await page.locator('.reading-pane-body #main-content').waitFor({state:'visible',timeout:45000});
