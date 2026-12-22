@@ -48,9 +48,9 @@ for (const locale of ['pl', 'en']) {
     expect(await familyGreek.locator('p').textContent()).toBe(familyOriginal);
     await expect(credit).toContainText('CC BY-NC-ND 4.0');
     await expect(credit).toContainText('CC BY-SA 4.0');
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => document.querySelector(".reading-pane-body").scrollTo(0, 0));
     // Continue the independent link assertions even if the image needs review.
-    await expect.soft(page).toHaveScreenshot(locale + '-greek-comparison.png', { fullPage: true });
+    await expect.soft(page).toHaveScreenshot(locale + '-greek-comparison.png', { fullPage: true, stylePath:require("node:path").join(__dirname,"full-workspace.css") });
     const trigger = passage.locator('a.token').nth(1);
     const target = await trigger.getAttribute('href');
     await trigger.press('Enter');
@@ -128,3 +128,4 @@ for (const locale of ['pl', 'en']) {
     await expect(page.locator('#dock')).toContainText('There is no definite article.');
   });
 }
+

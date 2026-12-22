@@ -46,13 +46,13 @@ The build uses the host architecture, regenerates both embedded databases, and b
 
 Didaske opens in **Bible**, with books grouped by testament and the translation picker at the top. Select a book to see its chapters. Open **Literature** to choose Ignatius of Antioch or Philo of Alexandria. A work opens its chapter list, and the edition picker switches between Greek and English on the list or while reading. Didaske remembers your Bible translation and the edition you select for each work in the current app or browser profile. Edition sources and coverage are documented in the [Ignatius source notes](input-raw/ignatius/README.md) and [Philo inventory](input-raw/philo/README.md).
 
-Start a search from the header anywhere in the reader. Choose a Bible translation, book, collection or text language from the suggestions. For example, `translation:UBG book:J lang:pl ("życie wieczne" OR świat) AND Jezus` searches Polish text in that translation of John. Put phrases in quotes, group expressions with parentheses, and use `NOT` between terms to exclude a match.
+Start a search from the header anywhere in the reader. Choose a Bible translation, book, collection or text language from the suggestions. When the search field is idle, filters that do not fit are summarized by a count; focus the field to see all filters in a dropdown that does not change the height of the search bar, on any screen size. For example, `translation:UBG book:J lang:pl ("życie wieczne" OR świat) AND Jezus` searches Polish text in that translation of John. Put phrases in quotes, group expressions with parentheses, and use `NOT` between terms to exclude a match.
 
-Use **+ New tab** below the navigation bar to open another copy of the current page. Each tab remembers its reading position, **Continuous reading** setting and detail placement within this browser session. Continuous reading loads all available chapters of a Bible book in order. **Panels** can also split the reading area into columns and rows. On narrow screens, swipe sideways between columns.
+Use **+ New tab** below the navigation bar to open another copy of the current page. Each tab remembers its reading position, **Continuous reading** setting and its own magnifier placement and size. The installed reader restores the last active tab and all open tabs when restarted; browser tabs keep independent session state. Continuous reading loads all available chapters of a Bible book in order. The navigation and tab bar remain outside the scrolling workspace.
 
 Select a verse number to mark it or remove the mark. **Copy Markdown** collects the marked verses across tabs, books and translations, with a link to the start of each consecutive range. Use the arrows beside a number to compare translations.
 
-A comparison, footnote or word replaces the current detail at the bottom of the tab. The toolbar below the detail has controls to open its full page, move it to another edge, undock or close it. Click outside a floating dialog or press Escape to dismiss it. The next detail uses the same placement.
+A comparison, footnote or word replaces the current detail at the bottom of the tab. The toolbar below the detail has controls to open its full page, move it to another edge, undock or close it, and enlarge or shrink it. Click outside a floating dialog or press Escape to dismiss it. The next detail uses the same placement.
 
 The earlier GNOME 51 development Flatpak is available locally at `build/native/Didaske.flatpak`. Install and open it with:
 
@@ -149,3 +149,4 @@ Accepted changes become visible in the public reader when the matching snapshot 
 Read the [development ADRs](docs/adr/README.md) for decisions and historical verification evidence; consult current issues, PRs and applicable release gates for active work. The [roadmap](docs/migration/migration-roadmap.md) records the complete migration and cutover criteria. Public web reading is anonymous and read-only. Native GitHub sign-in requires registration of a GitHub App and a configured build.
 
 The transferred texts retain their original notices. Application code is licensed under the root [LICENSE](LICENSE). Source and channel-specific conditions are recorded in the [redistribution matrix](docs/migration/repository-audit.md).
+

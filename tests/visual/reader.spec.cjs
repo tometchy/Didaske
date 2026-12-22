@@ -33,6 +33,8 @@ for (const locale of ['pl','en']) {
     await dock.locator('[data-undock]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
+    // A short footnote has intrinsic height before the user explicitly resizes it.
+    expect((await dialog.boundingBox()).height).toBeLessThan(page.viewportSize().height * .6);
     await expect.soft(page).toHaveScreenshot(locale + '-note.png');
     await dialog.locator('[data-edge-select]').selectOption('right');
     await expect(dock).toBeVisible();
@@ -164,3 +166,4 @@ test('Keyboard activation, edge changes, passage navigation and independent tabs
   await expect(page).toHaveURL(/#note-1$/);
   await expect(tab).toHaveURL(/\/pl\/Biblia\/TNP\/J\/1\/$/);
 });
+

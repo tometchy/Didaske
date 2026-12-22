@@ -38,20 +38,24 @@ async function until(read) {
   throw new Error('Timed out waiting for the native reader: ' + (session ? await execute('return document.documentElement.outerHTML.slice(0,3500)') : 'no session'));
 }
 async function waitForReader(paths, selector) {
-  await until(async () => {
-    try {
-      return await execute(`
-        const [paths, selector] = arguments;
-        return paths.includes(location.pathname)
-          && document.documentElement.lang === location.pathname.split('/')[1]
-          && !!document.querySelector(selector);
-      `, [paths, selector]);
-    } catch (error) {
-      // WebKit can discard the previous document while handling a navigation.
-      if (error.code === 'no such frame' && /unload/i.test(error.message)) return false;
-      throw error;
-    }
-  });
+  try {
+    await until(async () => {
+      try {
+        return await execute(`
+          const [paths, selector] = arguments;
+          return paths.includes(location.pathname)
+            && document.documentElement.lang === location.pathname.split('/')[1]
+            && !!document.querySelector(selector);
+        `, [paths, selector]);
+      } catch (error) {
+        // WebKit can discard the previous document while handling a navigation.
+        if (error.code === 'no such frame' && /unload/i.test(error.message)) return false;
+        throw error;
+      }
+    });
+  } catch (error) {
+    throw new Error('Expected reader path ' + paths.join(' or ') + ' and selector ' + selector + ': ' + error.message, {cause:error});
+  }
 }
 async function follow(currentPath, targetPath) {
   const selector = '#main-content a[href="' + targetPath + '"]';
@@ -60,28 +64,25 @@ async function follow(currentPath, targetPath) {
 }
 
 async function checkReadingPanes(path) {
-  await waitForReader([path], '#app [data-panel-menu]');
-  await execute(`
-    document.querySelector('#app [data-panel-menu]').click();
-    const form = document.querySelector('#panel-menu [data-panel-action=add]');
-    form.elements.content.value = 'current';
-    form.requestSubmit();
-  `);
-  const second = '.reading-pane:not([data-pane=main]) .edition-switcher';
-  await waitForReader([path], second + ' a[href*="/UBG/"]');
-  await execute(`
-    const picker = document.querySelector(arguments[0]);
-    picker.open = true;
-    picker.querySelector('a[href*="/UBG/"]').click();
-  `, [second]);
-  await until(() => execute("return document.querySelector(arguments[0] + ' summary')?.textContent.includes('UBG')", [second]));
-  await execute("document.querySelector('#app #v16 sup a').click()");
+  await waitForReader([path], '#app [data-new-tab]');
+  await execute("document.querySelector('[data-new-tab]').click()");
+  await waitForReader([path], '[data-close-tab]');
+  const ubg = path.replace('/TNP/', '/UBG/');
+  await execute(`document.querySelector('.edition-switcher a[href*="/UBG/"]').click()`);
+  await waitForReader([ubg], '.edition-switcher summary');
+  await execute("document.querySelector('[data-tab=\"0\"]').click()");
+  await waitForReader([path], '#v16 sup a');
+  await execute("document.querySelector('#v16 sup a').click()");
   await waitForReader([path], '.pane-view[data-edge=bottom] #dock [data-full]');
-  assert.equal(await execute("return document.querySelectorAll('.reading-row > [data-pane]').length"), 2);
+  assert.equal(await execute("return document.querySelectorAll('.reading-pane').length"), 1);
+  await execute(`document.querySelector('#dock [data-detail-size="1"]').click()`);
+  await execute("document.querySelector('[data-tab=\"1\"]').click()");
+  await waitForReader([ubg], '[data-close-tab]');
+  await until(() => execute("return !document.querySelector('.magnifier')"));
+  await execute("document.querySelector('[data-close-tab]').click()");
+  await waitForReader([path], '#dock [data-close]');
   await execute(`
     document.querySelector('#dock [data-close]').click();
-    document.querySelector('.reading-pane:not([data-pane=main]) [data-panel-menu]').click();
-    document.querySelector('#panel-menu [data-panel-remove]').click();
     document.querySelector('#v16 .verse-number').click();
     document.querySelector('[data-continuous]').click();
   `);
@@ -111,8 +112,10 @@ async function checkLiterature(origin, locale) {
   const bible = home + 'Biblia/';
   const menuSelector = 'header nav a[href="' + catalog + '"]';
   await request('/session/' + session + '/url', {url: origin + home});
-  const books = locale === 'pl' ? home : bible + 'TNP/';
-  const book = bible + (locale === 'pl' ? 'UBG' : 'TNP') + '/J/';
+  // checkReadingPanes deliberately selects UBG, which is remembered across
+  // languages. Polish defaults to UBG; English redirects from KJV to UBG.
+  const books = locale === 'pl' ? home : bible + 'UBG/';
+  const book = bible + 'UBG/J/';
   const john = book + '3/';
   await follow(books, book);
   await follow(book, john);
@@ -227,7 +230,48 @@ try {
     await waitForReader([greek], '#dock .family-list a[href*="/Werset/Mt/1/20/#word-18"]');
     await execute("document.querySelector('#dock [data-close]').click()");
   }
-  console.log('Verified offline Bible startup, chapter and footnote, Greek word families, split reading panels, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
+  const last = '/en/Biblia/TNP/J/3/';
+  await request('/session/' + session + '/url', {url:origin + last});
+  await waitForReader([last], '#v16 sup a');
+  await execute("document.querySelector('[data-new-tab]').click()");
+  await waitForReader([last], '[data-close-tab]');
+  await execute("document.querySelector('#v16 sup a').click()");
+  await waitForReader([last], '#dock [data-full]');
+  await execute(`document.querySelector('#dock [data-edge-select]').value='right';
+    document.querySelector('#dock [data-edge-select]').dispatchEvent(new Event('change',{bubbles:true}));`);
+  await waitForReader([last], '.pane-view[data-edge=right] #dock [data-full]');
+  await execute("document.querySelector('#v16').scrollIntoView({block:'center'})");
+  await until(() => execute(`
+    const state = JSON.parse(localStorage.getItem('didaske-workspace-v1'));
+    const active = state?.tabs.find(tab=>tab.id===state.active);
+    const region = document.querySelector('.reading-pane-body');
+    return state?.tabs.length === 2 && active?.edge === 'right' &&
+      active.anchor?.pixels > 0 && Math.abs(region.scrollTop - active.anchor.pixels) < 3;
+  `));
+  const savedPosition = await execute(`
+    const region = document.querySelector('.reading-pane-body');
+    return document.querySelector('#v16').getBoundingClientRect().top - region.getBoundingClientRect().top;
+  `);
+  // Close the installed application, then create a fresh session in the
+  // same isolated WebKit profile. No history or sessionStorage is reused.
+  await request('/session/' + session, undefined, 'DELETE');
+  session = undefined;
+  ({sessionId: session} = await request('/session', {capabilities:{alwaysMatch:{
+    'webkitgtk:browserOptions':{binary}
+  }}}));
+  await waitForReader([last], '.pane-view[data-edge=right] #dock [data-full]');
+  assert.equal(await execute("return document.querySelectorAll('[role=tab]').length"),2);
+  assert.equal(await execute("return document.querySelector('[data-tab=\"1\"]').getAttribute('aria-selected')"),"true");
+  assert.equal(await execute(`
+    const verse = document.querySelector('#v16').getBoundingClientRect();
+    const region = document.querySelector('.reading-pane-body').getBoundingClientRect();
+    return verse.bottom > region.top && verse.top < region.bottom;
+  `),true);
+  assert.ok(Math.abs((await execute(`
+    const region = document.querySelector('.reading-pane-body');
+    return document.querySelector('#v16').getBoundingClientRect().top - region.getBoundingClientRect().top;
+  `))-savedPosition) < 12, 'Restored reading position after a fresh WebKit session');
+  console.log('Verified offline Bible startup, chapter and footnote, Greek word families, independent reading tabs, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
 } finally {
   if (session) await request('/session/' + session, undefined, 'DELETE').catch(() => {});
   driver.kill();
@@ -235,3 +279,4 @@ try {
   // The WebKit GPU process can finish writing Mesa's cache after the driver exits.
   await rm(profile, {recursive:true, force:true, maxRetries:5, retryDelay:200});
 }
+

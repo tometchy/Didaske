@@ -3,7 +3,7 @@ import { pathFor } from "./routes.js";
 import { maxSearchLength, searchParts, initialContextFilters, mergeSearchFilters, composeSearch } from "./search-query.js";
 import { searchFormMarkup } from "./views/html.js";
 
-let headerObserver;
+let headerObserver, filterObserver;
 
 export function mountSearch(root, route, read) {
   const {locale} = route, t = catalog[locale];
@@ -21,12 +21,6 @@ export function mountSearch(root, route, read) {
     headerObserver.observe(header);
     // Compatibility with older static Pages generations still cached by a browser.
     root.querySelector("#reader > main form.search")?.remove();
-  } else if (route.kind === "search") {
-    // A deliberately opened secondary pane owns its own query and history.
-    const body = root.querySelector("[data-body]");
-    if (body && !body.querySelector("form.search")) {
-      body.insertAdjacentHTML("afterbegin",searchFormMarkup(route));
-    }
   }
   for (const form of root.querySelectorAll("form.search")) {
     if (!form.querySelector(".search-suggestions")) enhanceSearch(form, t, locale, read, route, root.querySelector("#reader > main") ?? root);
@@ -63,6 +57,64 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   chips.setAttribute("role", "group");
   chips.setAttribute("aria-label", t.searchScope);
   row.prepend(chips);
+  const overflow = document.createElement("button");
+  overflow.type = "button";
+  overflow.className = "search-filter-overflow";
+  overflow.hidden = true;
+  overflow.addEventListener("mousedown", event => event.preventDefault());
+  overflow.addEventListener("click", () => { input.focus(); if (!expanded) show(); });
+  // The one-line field never expands vertically. While searching, move the
+  // same filter controls into a dropdown above suggestions (not into a second
+  // row of the navbar). The same DOM preserves focus, labels and query state.
+  const popup = document.createElement("div");
+  popup.className = "search-popover";
+  popup.hidden = true;
+  row.append(popup);
+  let expanded = false;
+
+  function fitChips() {
+    const buttons = [...chips.querySelectorAll(".search-filter-chip")];
+    overflow.hidden = true;
+    for (const button of buttons) button.hidden = false;
+    if (expanded || !buttons.length || !row.isConnected) return;
+    const css = getComputedStyle(row);
+    const gap = parseFloat(css.columnGap) || 0;
+    const widths = buttons.map(button=>button.getBoundingClientRect().width);
+    const total = widths.reduce((sum,width)=>sum+width,0) + gap*(widths.length-1);
+    const minControls = parseFloat(getComputedStyle(input.closest(".search-controls")).minWidth) || 112;
+    const budget = row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - minControls - gap;
+    if (total <= budget) return;
+    overflow.hidden = false;
+    let used = 0, visible = 0;
+    for (const width of widths) {
+      overflow.textContent = "… +" + (buttons.length-visible);
+      const counterWidth = overflow.getBoundingClientRect().width;
+      if (used + width + gap + counterWidth > budget) break;
+      used += width + gap;
+      visible++;
+    }
+    const hidden = buttons.length-visible;
+    overflow.textContent = "… +" + hidden;
+    // The accessible name must contain the visible label (WCAG label in name).
+    overflow.setAttribute("aria-label",overflow.textContent+" — "+t.searchHiddenFilters);
+    for (let i=visible;i<buttons.length;i++) buttons[i].hidden = true;
+  }
+  function expand(value) {
+    if (expanded === value) return;
+    expanded = value;
+    if (value) {
+      popup.hidden = false;
+      popup.prepend(chips);
+    } else {
+      row.prepend(chips);
+      popup.hidden = true;
+    }
+    row.classList.toggle("search-expanded",value);
+    fitChips();
+  }
+  filterObserver?.disconnect();
+  filterObserver = new ResizeObserver(fitChips);
+  filterObserver.observe(row);
   const names = {in:t.searchScope, translation:t.translation, book:t.searchBook, lang:t.language,
     author:t.searchAuthor, work:t.searchWork, edition:t.edition};
   // Static pages already contain their reading context. Do not initialize the
@@ -100,16 +152,20 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
       cross.setAttribute("aria-hidden", "true");
       cross.textContent = "×";
       chip.append(caption, cross);
+      chip.addEventListener("mousedown", event => event.preventDefault());
       chip.addEventListener("click", event => {
         if (form.hasAttribute("data-search-pending")) return;
         delete filters[key];
         renderChips();
-        if (event.detail === 0) (chips.querySelector("button") ?? input).focus();
+        input.focus();
+        show();
       });
       chips.append(chip);
     }
+    chips.append(overflow);
     chips.hidden = !Object.keys(filters).length;
     input.maxLength = Math.max(0, maxSearchLength - (chips.hidden ? 0 : composeSearch(filters).length + 1));
+    fitChips();
   }
   renderChips();
 
@@ -131,7 +187,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   });
   input.addEventListener("compositionend", () => { acceptTyped(true); show(); });
   row.addEventListener("click", event => {
-    if (event.target === row || event.target === chips) input.focus();
+    if (event.target === row || event.target === chips) { input.focus(); if (!expanded) show(); }
   });
   // This also covers programmatic form submission, native and SPA routing.
   form.addEventListener("formdata", event => {
@@ -165,12 +221,13 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     } catch { /* Stable identifiers remain visible when a catalog is unavailable. */ }
     if (!form.isConnected) return;
     // Do not replace a focused removal control or reintroduce a removed filter.
-    for (const chip of chips.querySelectorAll("button")) {
+    for (const chip of chips.querySelectorAll(".search-filter-chip")) {
       const {filter:key,value} = chip.dataset;
       const label = labelFor(key,value);
       chip.firstElementChild.textContent = label;
       chip.setAttribute("aria-label", t.searchRemoveFilter + " " + names[key] + ": " + label);
     }
+    fitChips();
   }
   // Static context labels do not depend on database warmup. Resolve missing
   // labels on the results route or after an explicit filter interaction.
@@ -178,7 +235,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   const suggestions = document.createElement("div");
   suggestions.className = "search-suggestions";
   suggestions.hidden = true;
-  row.append(suggestions);
+  popup.append(suggestions);
   // Keep the search interaction open while a mouse activates a suggestion on WebKit.
   suggestions.addEventListener("mousedown", event => {
     if (event.target.closest("button")) event.preventDefault();
@@ -188,6 +245,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   function close() {
     version++;
     suggestions.hidden = true;
+    expand(false);
   }
   function button(label, action, value) {
     const element = document.createElement("button");
@@ -224,6 +282,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   function show() {
     if (form.hasAttribute("data-search-pending")) return;
     version++;
+    expand(true);
     suggestions.replaceChildren();
     suggestions.hidden = false;
     const partial = /^(translation|book|lang|in|author|work|edition):([^\s]*)$/i.exec(input.value);
@@ -334,3 +393,4 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     else show();
   }
 }
+

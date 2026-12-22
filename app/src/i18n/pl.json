@@ -39,7 +39,7 @@
   "dismiss": "Anuluj",
   "previous": "Poprzedni",
   "next": "Następny",
-  "dictionary": "Słownik grecki",
+  "dictionary": "Słownik",
   "fathers": "Ojcowie apostolscy",
   "author": "Ignacy Antiocheński",
   "tags": "Tagi",
@@ -62,6 +62,10 @@
   "clearVerses": "Wyczyść zaznaczenie",
   "copied": "Skopiowano",
   "copyFailed": "Kopiowanie nie powiodło się. Zaznacz i skopiuj tekst poniżej.",
+  "tabs": "Karty",
+  "smallerDetail": "Pomniejsz lupę",
+  "largerDetail": "Powiększ lupę",
+  "searchHiddenFilters": "Pokaż ukryte filtry",
   "panels": "Panele",
   "mainPanel": "Czytnik główny",
   "studyPanel": "Szczegóły",
@@ -75,7 +79,7 @@
   "closePanel": "Zamknij panel",
   "panelBack": "Wstecz",
   "panelDone": "Gotowe",
-  "helpPanels": "Przyciskiem + otworzysz nową kartę. Każda karta pamięta położenie szczegółów i ustawienie czytania ciągłego. W menu paneli możesz podzielić widok na wiersze lub kolumny.",
+  "helpPanels": "Przyciskiem + otworzysz nową kartę. Każda karta pamięta miejsce czytania, położenie i rozmiar lupy oraz ustawienie czytania ciągłego. Przyciskami − i + zmienisz rozmiar lupy.",
   "application": "Aplikacja",
   "appBody": "Zainstalowany czytnik Didaske udostępnia dołączone teksty offline. Wybierz pakiet dla swojego systemu.",
   "downloads": {
@@ -342,3 +346,4 @@
   "searchHelp": "Wpisz początek słowa (np. mil lub mił*) albo ujmij całe słowo lub frazę w cudzysłów. Wielkość liter i znaki diakrytyczne nie mają znaczenia. Użyj podpowiedzi translation:, book:, in: i lang: oraz operatorów AND, OR, NOT i nawiasów. Przechodź między stronami po 50 wyników.",
   "greekInferredCode": "Kod wywnioskowany ze zgodnej formy i numeru Stronga"
 }
+

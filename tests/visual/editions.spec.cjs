@@ -14,7 +14,7 @@ for (const locale of ['en', 'pl']) {
     await expect(testaments.nth(1).locator('a[href="' + book + '"]')).toBeVisible();
     await expect(page.locator('main a[href="' + chapter + '"]')).toHaveCount(0);
     await expect(page.locator('.edition-switcher summary')).toContainText(preferred);
-    await expect(page).toHaveScreenshot(locale + '-bible-contents.png', {fullPage:true});
+    await expect(page).toHaveScreenshot(locale + '-bible-contents.png', {fullPage:true, stylePath:require("node:path").join(__dirname,"full-workspace.css")});
     await page.locator('main a[href="' + book + '"]').click();
     await expect(page.locator('main a[href="' + chapter + '"]')).toBeVisible();
     await page.locator('main a[href="' + chapter + '"]').click();
@@ -101,3 +101,4 @@ test('Literature remembers each work independently across visits and languages',
   await page.reload();
   await expect(page.locator('main a[href="' + greek + '1/"]')).toBeVisible();
 });
+
