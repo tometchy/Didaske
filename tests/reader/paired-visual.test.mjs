@@ -20,8 +20,9 @@ test('Paired comparison uses actual pinned screenshot comparator and normal tole
   assert.equal(compare(base,base,options),null);
   assert.equal(compare(screenshot(1),base,options),null);
   const changed=compare(screenshot(20),base,options);
-  assert.ok(Buffer.isBuffer(changed.diff));
-  assert.deepEqual(changed.diff.subarray(0,8),base.subarray(0,8));
+  const diff=changed.diff();
+  assert.ok(Buffer.isBuffer(diff));
+  assert.deepEqual(diff.subarray(0,8),base.subarray(0,8));
 });
 test('Capture inventory includes first chapter top/bottom and distinct state names',()=>{
   assert.equal(new Set(cases.map(c=>c[0])).size,cases.length);

@@ -5,9 +5,10 @@ const path = require('node:path');
 const cases = require('./paired-visual-cases.cjs');
 
 const config = () => require('../tests/visual/playwright.config.cjs');
-function comparator(core = require('../app/node_modules/playwright-core/lib/utils')) {
-  // The pinned Playwright package exports its own comparator here. Fail closed
-  // on incompatible dependency upgrades; never substitute a looser algorithm.
+function comparator(core = require('../app/node_modules/playwright-core/lib/coreBundle').utils) {
+  // Playwright 1.66.1 exports the exact matcher comparator in coreBundle.utils
+  // (not the older lib/utils module); its diff is now encoded lazily.
+  // Fail closed on incompatible upgrades, never substitute another algorithm.
   return core.getComparator('image/png');
 }
 async function stableScreenshot(page, compare) {
@@ -65,10 +66,11 @@ async function run() {
       const result=compare(after,before,options);
       manifest.cases.push({project:project.name,name,changed:!!result});
       if (!result) continue;
-      if (!Buffer.isBuffer(result.diff)) throw Error('Missing original Playwright diff: '+name);
+      const diff = result.diff?.();
+      if (!Buffer.isBuffer(diff)) throw Error('Missing original Playwright diff: '+name);
       const folder=path.join(output,'pairs',project.name,name);
       await fs.mkdir(folder,{recursive:true});
-      await Promise.all([['before',before],['after',after],['diff',result.diff]].map(([key,data])=>fs.writeFile(path.join(folder,key+'.png'),data)));
+      await Promise.all([['before',before],['after',after],['diff',diff]].map(([key,data])=>fs.writeFile(path.join(folder,key+'.png'),data)));
     }
   } finally { await browser.close(); }
   // Manifest written only after every scenario has completed, including zero diffs.
