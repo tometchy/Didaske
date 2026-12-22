@@ -26,7 +26,7 @@ test('Paired comparison uses actual pinned screenshot comparator and normal tole
 });
 test('Capture inventory includes first chapter top/bottom and distinct state names',()=>{
   assert.equal(new Set(cases.map(c=>c[0])).size,cases.length);
-  for(const name of ['first-chapter-next-top','first-chapter-next-bottom','chapter-idle','search-filters-focused','footnote-floating','reading-tabs']){
+  for(const name of ['first-chapter-next-top','first-chapter-next-bottom','chapter-idle','search-filters-focused','footnote-floating','reading-tabs','native-notes-sign-in','native-notes-connected']){
     assert.ok(cases.some(c=>c[0]===name),name);
   }
 });
