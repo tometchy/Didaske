@@ -2,6 +2,7 @@ const {test,expect}=require('../../app/node_modules/@playwright/test');
 const config=require('../../app/src/app-config.json');
 const locales={en:require('../../app/src/i18n/en.json').tagEditor,pl:require('../../app/src/i18n/pl.json').tagEditor};
 const sample='---\nfragments:\n  - Mt1,18-25\n---\n\n# Agape\n\nἀγάπη\n';
+const fullWorkspace = require('node:path').join(__dirname,'full-workspace.css');
 
 async function mockNative(page,protectedBranch=false) {
   await page.addInitScript(({sample,config,protectedBranch})=>{
@@ -55,9 +56,10 @@ for(const [locale,t] of Object.entries(locales)) {
     await editor.getByRole('button',{name:t.stageAdd}).click();
     await expect(editor.getByRole('status')).toHaveText(t.saved);
     await expect(editor.getByLabel(t.markdown)).toHaveValue(sample.replace('  - Mt1,18-25\n','  - Mt1,18-25\n  - J3,16\n'));
-    // Keep the sticky header and tab strip out of the editor-only captures.
-    await page.addStyleTag({content:'#reader > header, .reading-pane-tools { position: static; } html { scroll-padding-top:0; }'});
-    await expect.soft(editor).toHaveScreenshot('tag-editor-'+locale+'-pending.png');
+    // Use the existing full-content capture stylesheet only for screenshots:
+    // the editor is taller than the real workspace on a phone. Keep all
+    // functionality and scroll checks on the actual fixed workspace.
+    await expect.soft(editor).toHaveScreenshot('tag-editor-'+locale+'-pending.png',{stylePath:fullWorkspace});
     await page.evaluate(()=>{window.tagFixture.allow=false;});
     await editor.getByRole('button',{name:t.send}).click();
     await expect(editor.getByRole('status')).toHaveText(t.denied);
@@ -65,7 +67,9 @@ for(const [locale,t] of Object.entries(locales)) {
     await expect(editor.getByRole('button',{name:t.export})).toBeVisible();
     await expect(editor.getByRole('button',{name:t.send})).toHaveCount(0);
     expect(await page.evaluate(()=>window.tagFixture.puts)).toEqual([]);
-    await expect.soft(editor).toHaveScreenshot('tag-editor-'+locale+'-revoked.png');
+    await editor.getByRole('button',{name:t.export}).scrollIntoViewIfNeeded();
+    await expect(editor.getByRole('button',{name:t.export})).toBeInViewport();
+    await expect.soft(editor).toHaveScreenshot('tag-editor-'+locale+'-revoked.png',{stylePath:fullWorkspace});
   });
 }
 
@@ -123,3 +127,4 @@ test('public tag catalog is read-only',async({page})=>{
   await expect(page.locator('#tag-editor')).toHaveCount(0);
   await expect(page.getByRole('link',{name:locales.en.addToTag})).toHaveCount(0);
 });
+

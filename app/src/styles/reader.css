@@ -223,7 +223,7 @@ body:has(#reader > .reading-layout) { overflow:hidden; }
 
 .magnifier.detail-panel { padding:0; overflow:hidden; min-height:0; container-type:inline-size; }
 .magnifier:is(aside,[open]) { display:flex; flex-direction:column; }
-dialog.magnifier { max-height:80dvh; height:var(--floating-height,auto); width:clamp(min(15rem,calc(100% - 2rem)),var(--floating-size,40rem),calc(100% - 2rem)); }
+dialog.magnifier { max-height:80dvh; height:var(--floating-height,fit-content); width:clamp(min(15rem,calc(100% - 2rem)),var(--floating-size,40rem),calc(100% - 2rem)); }
 .detail-scroll { flex:auto; overflow:auto; overscroll-behavior:contain; padding:.65rem clamp(.65rem,3cqw,1.75rem); }
 .detail-scroll > h2 { margin:0 0 .45rem; font-size:1.3rem; }
 .panel-content > :first-child { margin-top:.4rem; }
@@ -335,7 +335,9 @@ body:has(#word-table tr:target) #app{display:none}
 }
 .search .search-input-row:focus-within { outline:2px solid #ac8050; outline-offset:1px; }
 .search-controls {
-  display:flex; flex:1 1 7rem; align-items:center; gap:.25rem; min-width:7rem; max-width:100%;
+  /* Leave room for the entire localized placeholder, input padding and
+     native search decoration, even beside the 44px touch submit button. */
+  display:flex; flex:1 1 8.5rem; align-items:center; gap:.25rem; min-width:8.5rem; max-width:100%;
 }
 .search .search-controls > input {
   flex:1 1 0; width:0; min-width:0; max-width:100%;

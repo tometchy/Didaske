@@ -148,7 +148,18 @@ for (const locale of ['pl','en']) {
       const rowBox = await row.boundingBox();
       const inputBox = await field.boundingBox();
       const buttonBox = await button.boundingBox();
-      expect(inputBox.width).toBeGreaterThan(20);
+      // In addition to no wrapping, reserve actual space for the whole
+      // localized placeholder, including padding and search decorations.
+      const {available,required} = await field.evaluate(input => {
+        const css = getComputedStyle(input);
+        const canvas = document.createElement('canvas').getContext('2d');
+        canvas.font = css.font;
+        return {
+          available: input.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight),
+          required: canvas.measureText(input.placeholder).width + 8
+        };
+      });
+      expect(available).toBeGreaterThanOrEqual(required);
       expect(buttonBox.x).toBeGreaterThan(inputBox.x);
       expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
       for (const box of [buttonBox, ...await form.locator('.search-input-row > .search-filter-chips > button:visible').evaluateAll(nodes => nodes.map(node => {
