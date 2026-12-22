@@ -24,10 +24,11 @@ test("reconnecting never creates a replacement repository", async () => {
 });
 
 test("reject mismatched account, name, or bound repository ID", async () => {
-  for (const bad of [{...repo,ownerId:43},{...repo,name:"notes"},{...repo,id:18},{...repo,defaultBranch:""}]) {
+  for (const bad of [{...repo,ownerId:43},{...repo,name:"notes"},{...repo,id:18},{...repo,defaultBranch:""},{...repo,defaultBranch:"renamed"}]) {
     await assert.rejects(connectPrivateNotes(async () => bad,user,binding),/REPOSITORY_CHANGED/);
   }
   await assert.rejects(connectPrivateNotes(async () => assert.fail("no native call"),user,{...binding,accountId:43}),/ACCOUNT_CHANGED/);
+  await assert.rejects(connectPrivateNotes(async () => assert.fail("no native call"),user,{...binding,repositoryId:null}),/REPOSITORY_CHANGED/);
 });
 
 test("consent UI does not treat network or unsafe repository errors as permission prompts", () => {
