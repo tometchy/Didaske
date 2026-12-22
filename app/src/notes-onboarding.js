@@ -3,12 +3,14 @@ export async function connectPrivateNotes(invoke, user, binding) {
   const accountId = Number(user?.id);
   if (!Number.isSafeInteger(accountId) || accountId <= 0 ||
       (binding && binding.accountId !== accountId)) throw new Error("ACCOUNT_CHANGED");
+  if (binding && (!Number.isSafeInteger(binding.repositoryId) || binding.repositoryId <= 0 || !binding.branch)) throw new Error("REPOSITORY_CHANGED");
   const repositoryId = binding?.repositoryId ?? null;
   const repo = await invoke("github_notes", {accountId, repositoryId, create: repositoryId === null});
   const id = Number(repo?.id);
   if (!Number.isSafeInteger(id) || id <= 0 || Number(repo.ownerId) !== accountId ||
       repo.name !== "Notes" || (repositoryId !== null && repositoryId !== id) ||
-      typeof repo.defaultBranch !== "string" || !repo.defaultBranch) throw new Error("REPOSITORY_CHANGED");
+      typeof repo.defaultBranch !== "string" || !repo.defaultBranch ||
+      (binding && binding.branch !== repo.defaultBranch)) throw new Error("REPOSITORY_CHANGED");
   return {accountId, repositoryId:id, branch:repo.defaultBranch};
 }
 
