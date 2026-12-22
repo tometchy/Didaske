@@ -2,12 +2,14 @@
   "attempts": {
     "51016140532": 1,
     "51042653234": 1,
-    "51044487751": 1
+    "51044487751": 1,
+    "51049449315": 1
   },
   "processed": [
     51016140532,
     51042653234,
-    51044487751
+    51044487751,
+    51049449315
   ],
   "records": [
     {
@@ -981,6 +983,150 @@
       "head": "ee2d1af248a17f472a8d5ac87a689f6eacca7a71",
       "path": "tests/visual/baseline/phone/tag-editor-pl-revoked.png",
       "run": 51044487751
+    },
+    {
+      "after": "510ac358b95e5e7f419c69f6c83c0aac3ad775c6",
+      "attempt": 1,
+      "before": "6d77663b2ee75ef8f5088225447047379bd55232",
+      "diff": "c91ed914024810263696e44e4a4bea4942fef7ec",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/desktop/en-bottom.png",
+      "run": 51049449315
+    },
+    {
+      "after": "40608ea987a67e3f94c6332dd407cf223aec2749",
+      "attempt": 1,
+      "before": "0e01e90de262e15c98394d261805433206338fd0",
+      "diff": "f98c0d67a6c4cf2b9cd8663b8a0eb82b015f2608",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/desktop/en-continuous-selection.png",
+      "run": 51049449315
+    },
+    {
+      "after": "1d43d349e405ef5bde469daf6772d4da32e865b2",
+      "attempt": 1,
+      "before": "2716900de2f2dad44307df69878d30a887b7d225",
+      "diff": "120801e799d26ec1abee21247bd64715a966f575",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/desktop/en-dock.png",
+      "run": 51049449315
+    },
+    {
+      "after": "f1a5789a68c2c3aea3fb22fc0972965e79cfa1db",
+      "attempt": 1,
+      "before": "49b2b7ef2e0479b301dfa3516f666f8aa977987f",
+      "diff": "0868e27fe9023a134eb1c000f8ad3b94ec2f4bd4",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/desktop/pl-note.png",
+      "run": 51049449315
+    },
+    {
+      "after": "b7586e8c14c8d6f6a6c9cb0b443fcda2a6976100",
+      "attempt": 1,
+      "before": "c6007eb5f1d148e3ab34e42ee492e4fdf226a934",
+      "diff": "8aff69c0208cde15cdd5596b49b9e3144d7a70ae",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/desktop/tag-editor-en-pending.png",
+      "run": 51049449315
+    },
+    {
+      "after": "4bfac4b58bfabdd2cfc15a5f3e9071e7e77b9c7e",
+      "attempt": 1,
+      "before": "c6393aca4af8b4d2df5078f58ca9335d99fcbb25",
+      "diff": "5a2277c76f0d4b4c73f128e5af83daf0e67812d9",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/desktop/tag-editor-pl-pending.png",
+      "run": 51049449315
+    },
+    {
+      "after": "1e3764fc66dd4984f67dcb44944b240d76a5892c",
+      "attempt": 1,
+      "before": "b3cf9779af320948ed6fea31b6b27ce49b889b92",
+      "diff": "46aacadb07f3171e40b396835e618cbbe51a375f",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/phone/en-bottom.png",
+      "run": 51049449315
+    },
+    {
+      "after": "13632adeba1525c19ff0cc51102410337942767d",
+      "attempt": 1,
+      "before": "76329602315b332b22b7a4c74190d283e5772a97",
+      "diff": "338331e0535058e93090ccc242d95eb1ea8c799f",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/phone/en-continuous-selection.png",
+      "run": 51049449315
+    },
+    {
+      "after": "82d43d7f7df24651a4268233f0686fa6e87c4869",
+      "attempt": 1,
+      "before": "80dbc87e7ad36dc86659091da4c971898ff7b2bf",
+      "diff": "8180e9b16f650ebcb9d777aac87abcf7b2a736bf",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/phone/en-dock.png",
+      "run": 51049449315
+    },
+    {
+      "after": "77f1c9555775415f81382a52083990cae0edddd9",
+      "attempt": 1,
+      "before": "0674a3f0e8fb4b089824c4bc78e1076b7e68d8eb",
+      "diff": "809c3cbf117e2f10400ae6c9f44d7f19fb5e68e6",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/phone/en-greek-family.png",
+      "run": 51049449315
+    },
+    {
+      "after": "19e32c7592bbe6865771275690f2ccbbfe6924f2",
+      "attempt": 1,
+      "before": "defaf4b83a77b027017a10c52aab46a8198ec8d4",
+      "diff": "3f0dd127fac2c38739710c5ab7a6c42342ca87ee",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/phone/en-note.png",
+      "run": 51049449315
+    },
+    {
+      "after": "dee2ba663ae4ceeacc572def29627e3e386e9ff5",
+      "attempt": 1,
+      "before": "b49e1f7d8ba7a65a0d52a7786acc0610b2d8308c",
+      "diff": "c396dac6fd481f2f53571f51d6c91baa70dbd66c",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/phone/en-reading-panels.png",
+      "run": 51049449315
+    },
+    {
+      "after": "c1f33399cd66cd79c9d324239428090c3186bbea",
+      "attempt": 1,
+      "before": "74240566c79d430ad236e37b607d53b4bf67ce22",
+      "diff": "64f80c2305c3f255f4716ca9384533fab1eeb156",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/phone/pl-greek-family.png",
+      "run": 51049449315
+    },
+    {
+      "after": "812ac10f334d4d25725b30a1d59b225d63611038",
+      "attempt": 1,
+      "before": "63f6e8b1b9b76f67b970c3aea654487b1465bdb5",
+      "diff": "1746cd9339a7283734ab6eefeb60e9b37eb6b85a",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/phone/pl-note.png",
+      "run": 51049449315
+    },
+    {
+      "after": "f1a112bad06becf60f2ef113e577c3af0a91526d",
+      "attempt": 1,
+      "before": "018cafa1c8c2750d52cb406c7f50bda6cb2cc9c8",
+      "diff": "acd6e648d7c4606cf3e91e28b8e23f06bab06ab0",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/phone/tag-editor-en-revoked.png",
+      "run": 51049449315
+    },
+    {
+      "after": "bc6d6c95ab35423509f02f4f91b51277254f68a0",
+      "attempt": 1,
+      "before": "0744882806e61283e7d4aa51081437b8b8c30cbb",
+      "diff": "b91d19d7683d838fcbbcbd1dc493ec499fd1e31f",
+      "head": "6057e26b56016b7d105645e739877966bb9ef35b",
+      "path": "tests/visual/baseline/phone/tag-editor-pl-revoked.png",
+      "run": 51049449315
     }
   ],
   "version": 1
