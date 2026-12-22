@@ -38,20 +38,24 @@ async function until(read) {
   throw new Error('Timed out waiting for the native reader: ' + (session ? await execute('return document.documentElement.outerHTML.slice(0,3500)') : 'no session'));
 }
 async function waitForReader(paths, selector) {
-  await until(async () => {
-    try {
-      return await execute(`
-        const [paths, selector] = arguments;
-        return paths.includes(location.pathname)
-          && document.documentElement.lang === location.pathname.split('/')[1]
-          && !!document.querySelector(selector);
-      `, [paths, selector]);
-    } catch (error) {
-      // WebKit can discard the previous document while handling a navigation.
-      if (error.code === 'no such frame' && /unload/i.test(error.message)) return false;
-      throw error;
-    }
-  });
+  try {
+    await until(async () => {
+      try {
+        return await execute(`
+          const [paths, selector] = arguments;
+          return paths.includes(location.pathname)
+            && document.documentElement.lang === location.pathname.split('/')[1]
+            && !!document.querySelector(selector);
+        `, [paths, selector]);
+      } catch (error) {
+        // WebKit can discard the previous document while handling a navigation.
+        if (error.code === 'no such frame' && /unload/i.test(error.message)) return false;
+        throw error;
+      }
+    });
+  } catch (error) {
+    throw new Error('Expected reader path ' + paths.join(' or ') + ' and selector ' + selector + ': ' + error.message, {cause:error});
+  }
 }
 async function follow(currentPath, targetPath) {
   const selector = '#main-content a[href="' + targetPath + '"]';
@@ -108,8 +112,10 @@ async function checkLiterature(origin, locale) {
   const bible = home + 'Biblia/';
   const menuSelector = 'header nav a[href="' + catalog + '"]';
   await request('/session/' + session + '/url', {url: origin + home});
-  const books = locale === 'pl' ? home : bible + 'TNP/';
-  const book = bible + (locale === 'pl' ? 'UBG' : 'TNP') + '/J/';
+  // checkReadingPanes deliberately selects UBG, which is remembered across
+  // languages. Polish defaults to UBG; English redirects from KJV to UBG.
+  const books = locale === 'pl' ? home : bible + 'UBG/';
+  const book = bible + 'UBG/J/';
   const john = book + '3/';
   await follow(books, book);
   await follow(book, john);
@@ -235,7 +241,17 @@ try {
     document.querySelector('#dock [data-edge-select]').dispatchEvent(new Event('change',{bubbles:true}));`);
   await waitForReader([last], '.pane-view[data-edge=right] #dock [data-full]');
   await execute("document.querySelector('#v16').scrollIntoView({block:'center'})");
-  await until(() => execute("return JSON.parse(localStorage.getItem('didaske-workspace-v1')).tabs.length === 2"));
+  await until(() => execute(`
+    const state = JSON.parse(localStorage.getItem('didaske-workspace-v1'));
+    const active = state?.tabs.find(tab=>tab.id===state.active);
+    const region = document.querySelector('.reading-pane-body');
+    return state?.tabs.length === 2 && active?.edge === 'right' &&
+      active.anchor?.pixels > 0 && Math.abs(region.scrollTop - active.anchor.pixels) < 3;
+  `));
+  const savedPosition = await execute(`
+    const region = document.querySelector('.reading-pane-body');
+    return document.querySelector('#v16').getBoundingClientRect().top - region.getBoundingClientRect().top;
+  `);
   // Close the installed application, then create a fresh session in the
   // same isolated WebKit profile. No history or sessionStorage is reused.
   await request('/session/' + session, undefined, 'DELETE');
@@ -246,7 +262,15 @@ try {
   await waitForReader([last], '.pane-view[data-edge=right] #dock [data-full]');
   assert.equal(await execute("return document.querySelectorAll('[role=tab]').length"),2);
   assert.equal(await execute("return document.querySelector('[data-tab=\"1\"]').getAttribute('aria-selected')"),"true");
-  assert.equal(await execute("return document.querySelector('#v16').getBoundingClientRect().bottom > document.querySelector('.reading-pane-body').getBoundingClientRect().top"),true);
+  assert.equal(await execute(`
+    const verse = document.querySelector('#v16').getBoundingClientRect();
+    const region = document.querySelector('.reading-pane-body').getBoundingClientRect();
+    return verse.bottom > region.top && verse.top < region.bottom;
+  `),true);
+  assert.ok(Math.abs((await execute(`
+    const region = document.querySelector('.reading-pane-body');
+    return document.querySelector('#v16').getBoundingClientRect().top - region.getBoundingClientRect().top;
+  `))-savedPosition) < 12, 'Restored reading position after a fresh WebKit session');
   console.log('Verified offline Bible startup, chapter and footnote, Greek word families, independent reading tabs, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
 } finally {
   if (session) await request('/session/' + session, undefined, 'DELETE').catch(() => {});
