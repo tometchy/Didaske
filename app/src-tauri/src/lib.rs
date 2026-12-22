@@ -362,6 +362,7 @@ pub fn run() {
             github::github_poll,
             github::github_logout,
             github::github_notes,
+            github::github_open_installation,
             github::github_list_notes,
             github::github_get_note,
             github::github_put_note,

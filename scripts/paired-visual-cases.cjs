@@ -7,6 +7,25 @@ const note = async page => {
   await page.locator('#dock [data-full]').waitFor({state:'visible'});
 };
 const scroll = selector => async page => page.locator(selector).scrollIntoViewIfNeeded();
+// The installed reader adapter is simulated in this isolated browser capture.
+// No account, private content or external GitHub request is used.
+const notesFixture = signedIn => page => page.addInitScript(active => {
+  const account = {id:71,login:"reader-test"};
+  const path = "kdzj/notes/12c82c6d-51c5-414a-b9f4-c40c20ac095c.md";
+  window.__TAURI__ = {core:{invoke:async (command,args) => {
+    if (command==="desktop_update_channel") return false;
+    if (command==="read_public") return [];
+    if (command==="github_status") return {configured:true,user:active?account:null};
+    if (command==="github_notes") return {id:91,ownerId:71,name:"Notes",defaultBranch:"master"};
+    if (command==="github_list_notes") return [{path,blobSha:"a".repeat(40)}];
+    if (command==="github_get_note" && args.path===path)
+      return {markdown:"# Synthetic study note\nTest text.",blobSha:"a".repeat(40)};
+    throw Error("Unexpected native command "+command);
+  }}};
+}, signedIn);
+const notesHeader = async page => {
+  await page.locator(".private-notes h2").evaluate(el=>el.scrollIntoView({block:"start"}));
+};
 module.exports = [
   ['home', '/', null],
   ['bible-catalog', '/Biblia/', null],
@@ -49,5 +68,21 @@ module.exports = [
   ['literature-passage', '/Ojcowie/Ignatius/Ef/1/', null],
   ['tags', '/Tag/', null],
   ['help', '/Help/', null],
-  ['application', '/App/', null]
+  ['application', '/App/', null],
+  ['native-notes-sign-in', '/App/', async page => {
+    await page.locator(".private-notes").getByRole("button",{name:/Sign in with GitHub|Zaloguj przez GitHub/}).waitFor();
+    await notesHeader(page);
+  }, notesFixture(false)],
+  ['native-notes-connected', '/App/', async page => {
+    const panel = page.locator(".private-notes");
+    const oldConnect = panel.getByRole("button",{name:/Connect private Notes repository|Połącz prywatne repozytorium Notes/});
+    const newNote = panel.getByRole("button",{name:/New note|Nowa notatka/});
+    await oldConnect.or(newNote).first().waitFor();
+    if (await oldConnect.count()) await oldConnect.click();
+    await newNote.waitFor();
+    const oldLoad = panel.getByRole("button",{name:/Open a repository file|Otwórz plik z repozytorium/});
+    if (await oldLoad.count()) await oldLoad.click();
+    await panel.getByRole("button",{name:/Synthetic study note|12c82c6d-51c5-414a-b9f4-c40c20ac095c/}).waitFor();
+    await notesHeader(page);
+  }, notesFixture(true)]
 ];
