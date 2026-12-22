@@ -28,11 +28,7 @@ const layers = {};
 const read = native ? nativeRead : webRead;
 const workspace = createReadingPanes(app, {
   load, onError:errorBox,
-  mountPage(root, route) {
-    mountSearch(root, route, read);
-    tagTools(root, route, false);
-    applyLayers();
-  },
+  native,
   mountDetail(root, route) {
     tagTools(root,route,false);
     applyLayers();
@@ -54,6 +50,7 @@ function errorBox(error) {
 function saveScroll() {
   if (!page) return;
   state = {tab:workspace.current().id,scroll:workspace.position(),anchor:workspace.anchor()};
+  workspace.save();
   record();
 }
 function staticModel(doc,route) {
@@ -324,7 +321,6 @@ function handleReaderClick(event) {
   const pane = anchor.closest("[data-pane]")?.dataset.pane;
   const returnDetail = anchor.closest(".magnifier") && pane === "main" ? workspace.current().detail : null;
   if (anchor.closest(".magnifier")) workspace.closeDetail(anchor);
-  if (workspace.go(pane,anchor.href)) return;
   const lang=anchor.hasAttribute("data-language");
   if (lang) setPreference("reader","locale",route.locale).catch(()=>{});
   navigate(anchor.href+(lang && !anchor.hash ? location.hash : ""), "push",
@@ -341,7 +337,6 @@ document.addEventListener("submit",event=>{
   if (event.target.hasAttribute("data-search-pending")) return;
   const url=new URL(event.target.action);
   url.search=new URLSearchParams(new FormData(event.target));
-  if (workspace.go(event.target.closest("[data-pane]")?.dataset.pane,url)) return;
   navigate(url).catch(errorBox);
 }, true);
 // The reader restores its own snapshot-backed history, including while offline.
@@ -356,6 +351,19 @@ async function start() {
   const savedLayers=await getPreference("reader","layers").catch(()=>null);
   if (savedLayers && typeof savedLayers === "object") Object.assign(layers,savedLayers);
   let route=parseRoute(location.href);
+  // A fresh installed window starts at the application root, not the last
+  // history entry. Restore that entry before loading anything. Explicit
+  // deep links and browser navigation still take precedence.
+  if (native && !route && workspace.current().url) {
+    const entry = workspace.current();
+    route = parseRoute(entry.url);
+    if (route) {
+      state = {tab:entry.id,scroll:entry.scroll,anchor:entry.anchor};
+      record("replaceState",entry.url);
+      await navigate(entry.url,"restore");
+      return;
+    }
+  }
   if (!route) {
     const saved=await getPreference("reader","locale").catch(()=>null),system=navigator.language?.split("-")[0];
     const locale=["pl","en"].includes(saved) ? saved : ["pl","en"].includes(system) ? system : "pl";
@@ -391,3 +399,4 @@ async function start() {
 start().then(() => {
   if (!native) scheduleSearchWarmup({literatureFirst: ["literature","literatureFilter","fathers","author","work","passage"].includes(page?.kind) || page?.kind?.startsWith("literary")});
 }).catch(errorBox);
+

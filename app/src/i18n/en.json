@@ -39,7 +39,7 @@
   "dismiss": "Cancel",
   "previous": "Previous",
   "next": "Next",
-  "dictionary": "Greek dictionary",
+  "dictionary": "Dictionary",
   "fathers": "Apostolic Fathers",
   "author": "Ignatius of Antioch",
   "tags": "Tags",
@@ -62,6 +62,10 @@
   "clearVerses": "Clear selection",
   "copied": "Copied",
   "copyFailed": "Copy failed. Select and copy the text below.",
+  "tabs": "Tabs",
+  "smallerDetail": "Shrink magnifier",
+  "largerDetail": "Enlarge magnifier",
+  "searchHiddenFilters": "Show hidden filters",
   "panels": "Panels",
   "mainPanel": "Main reader",
   "studyPanel": "Study detail",
@@ -75,7 +79,7 @@
   "closePanel": "Close panel",
   "panelBack": "Back",
   "panelDone": "Done",
-  "helpPanels": "Use + to open another tab. Each tab remembers its detail position and continuous reading setting. Use the panels menu to split the view into rows or columns.",
+  "helpPanels": "Use + to open another tab. Each tab remembers its reading position, magnifier placement and size, and continuous reading setting. Use − and + to resize the magnifier.",
   "application": "Application",
   "appBody": "The installed Didaske reader includes texts for offline reading. Choose a package for your operating system.",
   "downloads": {
@@ -340,3 +344,4 @@
   "searchHelp": "Enter the beginning of a word (e.g. grac or grac*) or enclose an exact word or phrase in quotes. Case and diacritics are ignored. Use the translation:, book:, in: and lang: suggestions, AND, OR, NOT and parentheses. Navigate through pages of 50 results.",
   "greekInferredCode": "Code inferred from matching form and Strong number"
 }
+

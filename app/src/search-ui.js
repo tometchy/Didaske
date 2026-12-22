@@ -3,7 +3,7 @@ import { pathFor } from "./routes.js";
 import { maxSearchLength, searchParts, initialContextFilters, mergeSearchFilters, composeSearch } from "./search-query.js";
 import { searchFormMarkup } from "./views/html.js";
 
-let headerObserver;
+let headerObserver, filterObserver;
 
 export function mountSearch(root, route, read) {
   const {locale} = route, t = catalog[locale];
@@ -21,12 +21,6 @@ export function mountSearch(root, route, read) {
     headerObserver.observe(header);
     // Compatibility with older static Pages generations still cached by a browser.
     root.querySelector("#reader > main form.search")?.remove();
-  } else if (route.kind === "search") {
-    // A deliberately opened secondary pane owns its own query and history.
-    const body = root.querySelector("[data-body]");
-    if (body && !body.querySelector("form.search")) {
-      body.insertAdjacentHTML("afterbegin",searchFormMarkup(route));
-    }
   }
   for (const form of root.querySelectorAll("form.search")) {
     if (!form.querySelector(".search-suggestions")) enhanceSearch(form, t, locale, read, route, root.querySelector("#reader > main") ?? root);
@@ -63,6 +57,51 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
   chips.setAttribute("role", "group");
   chips.setAttribute("aria-label", t.searchScope);
   row.prepend(chips);
+  const overflow = document.createElement("button");
+  overflow.type = "button";
+  overflow.className = "search-filter-overflow";
+  overflow.hidden = true;
+  overflow.addEventListener("mousedown", event => event.preventDefault());
+  overflow.addEventListener("click", () => input.focus());
+  // Avoid clipping a partial chip. Inactive forms keep complete chips that
+  // fit alongside a usable text field; the counter represents the remainder.
+  function fitChips() {
+    const buttons = [...chips.querySelectorAll(".search-filter-chip")];
+    const expanded = form.contains(document.activeElement);
+    row.classList.toggle("search-expanded", expanded);
+    overflow.hidden = true;
+    for (const button of buttons) button.hidden = false;
+    if (expanded || !buttons.length || !row.isConnected) return;
+    const css = getComputedStyle(row);
+    const gap = parseFloat(css.columnGap) || 0;
+    const widths = buttons.map(button=>button.getBoundingClientRect().width);
+    const total = widths.reduce((sum,width)=>sum+width,0) + gap*(widths.length-1);
+    // The controls flex to fill surplus space; only reserve their minimum.
+    const minControls = parseFloat(getComputedStyle(input.closest(".search-controls")).minWidth) || 112;
+    const budget = row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - minControls - gap;
+    if (total <= budget) return;
+    overflow.hidden = false;
+    let used = 0, visible = 0;
+    for (const width of widths) {
+      overflow.textContent = "… +" + (buttons.length-visible);
+      const counterWidth = overflow.getBoundingClientRect().width;
+      if (used + width + gap + counterWidth > budget) break;
+      used += width + gap;
+      visible++;
+    }
+    const hidden = buttons.length-visible;
+    overflow.textContent = "… +" + hidden;
+    overflow.setAttribute("aria-label",t.searchHiddenFilters+" ("+hidden+")");
+    for (let i=visible;i<buttons.length;i++) buttons[i].hidden = true;
+  }
+  form.addEventListener("focusin",event=>{
+    if (event.target === overflow) input.focus();
+    else fitChips();
+  });
+  form.addEventListener("focusout",()=>queueMicrotask(fitChips));
+  filterObserver?.disconnect();
+  filterObserver = new ResizeObserver(fitChips);
+  filterObserver.observe(row);
   const names = {in:t.searchScope, translation:t.translation, book:t.searchBook, lang:t.language,
     author:t.searchAuthor, work:t.searchWork, edition:t.edition};
   // Static pages already contain their reading context. Do not initialize the
@@ -104,12 +143,14 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
         if (form.hasAttribute("data-search-pending")) return;
         delete filters[key];
         renderChips();
-        if (event.detail === 0) (chips.querySelector("button") ?? input).focus();
+        input.focus();
       });
       chips.append(chip);
     }
+    chips.append(overflow);
     chips.hidden = !Object.keys(filters).length;
     input.maxLength = Math.max(0, maxSearchLength - (chips.hidden ? 0 : composeSearch(filters).length + 1));
+    fitChips();
   }
   renderChips();
 
@@ -165,12 +206,13 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     } catch { /* Stable identifiers remain visible when a catalog is unavailable. */ }
     if (!form.isConnected) return;
     // Do not replace a focused removal control or reintroduce a removed filter.
-    for (const chip of chips.querySelectorAll("button")) {
+    for (const chip of chips.querySelectorAll(".search-filter-chip")) {
       const {filter:key,value} = chip.dataset;
       const label = labelFor(key,value);
       chip.firstElementChild.textContent = label;
       chip.setAttribute("aria-label", t.searchRemoveFilter + " " + names[key] + ": " + label);
     }
+    fitChips();
   }
   // Static context labels do not depend on database warmup. Resolve missing
   // labels on the results route or after an explicit filter interaction.
@@ -334,3 +376,4 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     else show();
   }
 }
+

@@ -29,7 +29,7 @@ for (const locale of ['pl', 'en']) {
     await expect(chips.locator('[data-filter=translation]')).toHaveAttribute('data-value','UBG');
     await chips.locator('[data-filter=in]').click();
     await expect(chips.locator('[data-filter=in]')).toHaveCount(0);
-    await expect(chips.locator('button')).toHaveCount(3);
+    await expect(chips.locator('.search-filter-chip')).toHaveCount(3);
     await field.click();
     await field.press('Escape');
     await expect(suggestions).toBeHidden();
@@ -95,6 +95,7 @@ for (const locale of ['pl','en']) {
     expect(new URL(page.url()).searchParams.get('q')).toBe('λογος');
     await page.goto('/' + locale + '/Biblia/TNP/J/3/');
     await expect(chips).toHaveCount(4);
+    await header.locator('input').focus();
     await header.locator('[data-filter=book]').click();
     await expect(header.locator('[data-filter=book]')).toHaveCount(0);
     await expect(chips).toHaveCount(3);
@@ -208,3 +209,4 @@ test('Switching translations can find Greek from a Polish chapter', async ({page
   await expect(page.locator('.hits a').first()).toHaveAttribute('href',/\/Biblia\/TR\/J\//,{timeout:45000});
   await expect(page.locator('.hits p').first()).toHaveAttribute('lang','grc');
 });
+

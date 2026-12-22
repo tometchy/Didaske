@@ -146,3 +146,24 @@ test('The search input and submit button stay on the same row with contextual ch
     expect(Math.abs((inputBox.y + inputBox.height/2) - (buttonBox.y + buttonBox.height/2))).toBeLessThan(3);
   }
 });
+
+
+test('Idle filters use one row and disclose all chips when focused', async ({page}) => {
+  await page.goto('/pl/Biblia/TNP/J/3/');
+  const form = page.locator('header form.search');
+  const row = form.locator('.search-input-row');
+  const field = form.locator('input[name=q]');
+  const hidden = form.locator('.search-filter-overflow');
+  await page.setViewportSize({width:320,height:844});
+  await expect(hidden).toBeVisible();
+  await expect(hidden).toContainText(/… \+\d/);
+  const idleHeight=(await row.boundingBox()).height;
+  await hidden.click();
+  await expect(field).toBeFocused();
+  await expect(hidden).toBeHidden();
+  await expect(form.locator('.search-filter-chip:visible')).toHaveCount(4);
+  expect((await row.boundingBox()).height).toBeGreaterThan(idleHeight);
+  await field.evaluate(node=>node.blur());
+  await expect(hidden).toBeVisible();
+  await expect.poll(async ()=>(await row.boundingBox()).height).toBeCloseTo(idleHeight,0);
+});

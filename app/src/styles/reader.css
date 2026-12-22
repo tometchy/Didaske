@@ -113,21 +113,6 @@ html { scroll-padding-top:calc(var(--reader-header-height, 0px) + 2.5rem); }
 #desktop-update-notice p { margin: 0 0 .6rem; }
 #desktop-update-notice button { margin: 0 .45rem .25rem 0; }
 
-.panel-menu form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: .6rem;
-  padding-block: .8rem;
-  border-top: 1px solid var(--rule);
-}
-.panel-menu form label { display: grid; min-width: 0; gap: .25rem; }
-.panel-menu select { max-width: 100%; }
-.panel-menu button:disabled { opacity: .6; cursor: default; }
-.panel-menu button, .panel-menu select { min-height: 2.75rem; }
-.panel-menu .actions button { min-height: 2.75rem; }
-.panel-menu .actions { margin-bottom: 0; }
-
 /* Fragment links select one complete study detail even without JavaScript. */
 #study-sections, #study-sections > section { display: none; }
 body:has(#study-sections > :target) #app { display: none; }
@@ -169,7 +154,6 @@ body:has(#study-sections > :target) #app { display: none; }
   border-bottom-color:var(--paper); box-shadow:inset 0 2px var(--accent);
 }
 .reading-pane-tools [data-close-tab] { margin-left:-.25rem; color:var(--accent); background:var(--paper); }
-.reading-pane-tools [data-panel-menu] { margin-left:auto; }
 .reading-pane-tools [data-new-tab] { display:flex; background:var(--paper); border-color:#c8cfc9; align-items:center; gap:.3rem; font-size:1.15rem; line-height:1; font-weight:600; }
 [data-new-tab] span { font-size:.82rem; }
 @container (max-width:34rem) {
@@ -198,25 +182,18 @@ body:has(#study-sections > :target) #app { display: none; }
 .passage h2 { font-size:1.35rem; color:var(--primary); }
 
 .reading-pane, .reading-pane-body, .pane-view { min-width:0; min-height:0; }
-#reader:has(.split, .pane-view[data-edge]) { display:flex; flex-direction:column; height:100dvh; overflow:hidden; }
-#reader:has(.split, .pane-view[data-edge]) > header { flex:none; }
-.reading-layout:is(.split,:has([data-edge])) {
-  display:flex; flex:1; flex-direction:column;
-  min-height:0; overflow:auto;
-  background:var(--rule); gap:1px;
+/* The mounted reader scrolls only its working area, never the navigation.
+   The pre-JavaScript static document retains normal page scrolling. */
+body:has(#reader > .reading-layout) { overflow:hidden; }
+#reader:has(> .reading-layout) { display:flex; flex-direction:column; height:100dvh; }
+#reader:has(> .reading-layout) > header { flex:none; position:relative; }
+.reading-layout, .reading-row, .reading-pane {
+  display:flex; flex:1; flex-direction:column; min-height:0; min-width:0;
 }
-.reading-layout:is(.split,:has([data-edge])) .reading-row {
-  display:flex; flex:1; min-height:0; overflow:auto hidden; gap:1px;
-}
-.reading-layout.split .reading-row { flex-basis:16rem; flex-shrink:0; }
-.reading-layout:is(.split,:has([data-edge])) .reading-pane {
-  display:flex; flex-direction:column; flex:1 0 min(20rem,100%); background:var(--paper);
-}
-.reading-layout:is(.split,:has([data-edge])) .reading-pane-tools { position:relative; top:auto; flex:none; }
-.reading-layout:is(.split,:has([data-edge])) .reading-pane-body {
-  overflow:auto; overscroll-behavior-y:contain; container-type:inline-size;
-}
-:where(.reading-layout:is(.split,:has([data-edge]))) .pane-view {
+.reading-pane-tools { position:relative; top:auto; flex:none; }
+.reading-pane-body { overflow:auto; overscroll-behavior-y:contain; }
+.pane-view[data-edge] > .reading-pane-body { container-type:inline-size; }
+.pane-view {
   flex:1; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr);
 }
 /* Reserve space for word analysis in Greek reading panes. Base the height
@@ -224,12 +201,11 @@ body:has(#study-sections > :target) #app { display: none; }
 .pane-view:has(> .reading-pane-body :is(.aligned,.word-context,.family-summary,.family-forms)) {
   --detail-height:clamp(36%,17rem,50%);
 }
-.pane-view[data-edge=bottom] { grid-template-rows:minmax(0,1fr) var(--detail-height,36%); }
-.pane-view[data-edge=top] { grid-template-rows:var(--detail-height,36%) minmax(0,1fr); }
-.pane-view[data-edge=left] { grid-template-columns:38% minmax(0,1fr); }
-.pane-view[data-edge=right] { grid-template-columns:minmax(0,1fr) 38%; }
+.pane-view[data-edge=bottom] { grid-template-rows:minmax(0,1fr) var(--detail-size-height,var(--detail-height,36%)); }
+.pane-view[data-edge=top] { grid-template-rows:var(--detail-size-height,var(--detail-height,36%)) minmax(0,1fr); }
+.pane-view[data-edge=left] { grid-template-columns:var(--detail-width,38%) minmax(0,1fr); }
+.pane-view[data-edge=right] { grid-template-columns:minmax(0,1fr) var(--detail-width,38%); }
 .pane-view:is([data-edge=left],[data-edge=top]) .magnifier { order:-1; }
-.split main { min-height:0; }
 @container (max-width:48rem) {
   .page { padding:.85rem clamp(.65rem,3cqw,1.5rem) 2rem; }
   .page h1 { font-size:clamp(1.6rem,6cqw,2.4rem); margin-block:.35rem 1rem; }
@@ -243,14 +219,14 @@ body:has(#study-sections > :target) #app { display: none; }
 
 .magnifier.detail-panel { padding:0; overflow:hidden; min-height:0; container-type:inline-size; }
 .magnifier:is(aside,[open]) { display:flex; flex-direction:column; }
-dialog.magnifier { max-height:80dvh; }
+dialog.magnifier { max-height:80dvh; height:var(--floating-height,auto); width:clamp(min(15rem,calc(100% - 2rem)),var(--floating-size,40rem),calc(100% - 2rem)); }
 .detail-scroll { flex:auto; overflow:auto; overscroll-behavior:contain; padding:.65rem clamp(.65rem,3cqw,1.75rem); }
 .detail-scroll > h2 { margin:0 0 .45rem; font-size:1.3rem; }
 .panel-content > :first-child { margin-top:.4rem; }
 .panel-content .edition-line { padding-top:0; border:0; }
 .panel-content blockquote { margin:.6rem 0; }
 .detail-tools {
-  flex:none; display:flex; align-items:center; justify-content:center;
+  flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
   border-top:1px solid var(--rule); padding:2px; gap:min(.35rem,1cqw);
   background:var(--paper);
 }
@@ -267,8 +243,8 @@ dialog.magnifier { max-height:80dvh; }
   .detail-tools svg { max-width:90%; }
 }
 @media (max-width:40rem) {
-  .pane-view[data-edge=left] { grid-template-columns:46% minmax(0,1fr); }
-  .pane-view[data-edge=right] { grid-template-columns:minmax(0,1fr) 46%; }
+  .pane-view[data-edge=left] { grid-template-columns:var(--detail-width,46%) minmax(0,1fr); }
+  .pane-view[data-edge=right] { grid-template-columns:minmax(0,1fr) var(--detail-width,46%); }
 }
 
 /* The same text-free shimmer marks both asynchronous reader operations. */
@@ -383,4 +359,24 @@ body:has(#word-table tr:target) #app{display:none}
 @media (pointer:coarse) {
   .search-filter-chip, .search .search-controls > input, .search .search-controls > .search-submit { min-height:44px; }
   .search .search-controls > .search-submit { min-width:44px; }
+}
+
+
+/* Keep the idle search at one line, and expand its complete filter set
+   as soon as the user focuses any control (mouse, touch or keyboard). */
+.search .search-input-row:not(.search-expanded) { flex-wrap:nowrap; }
+.search .search-input-row:not(.search-expanded) .search-controls { min-width:7rem; }
+.search-input-row:not(.search-expanded) .search-filter-chips {
+  flex:0 1 auto; flex-wrap:nowrap; overflow:hidden;
+}
+.search-input-row:not(.search-expanded) .search-filter-chip {
+  flex:none; max-width:none; white-space:nowrap;
+}
+.search-filter-chip[hidden], .search-filter-overflow[hidden] { display:none; }
+.search-filter-overflow {
+  flex:none; white-space:nowrap; min-height:1.75rem;
+  padding:.1rem .35rem; background:var(--sand); font-size:.78rem;
+}
+@media (pointer:coarse) {
+  .search-filter-overflow { min-height:44px; }
 }

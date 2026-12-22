@@ -9,7 +9,8 @@ const paths = {
   left:"M3 4h18v16H3zM9 4v16", right:"M3 4h18v16H3zM15 4v16",
   top:"M3 4h18v16H3zM3 10h18", bottom:"M3 4h18v16H3zM3 14h18",
   back:"M10 5l-7 7 7 7M3 12h12a5 5 0 0 1 5 5v2",
-  previous:"M15 5l-7 7 7 7", next:"M9 5l7 7-7 7"
+  previous:"M15 5l-7 7 7 7", next:"M9 5l7 7-7 7",
+  smaller:"M5 12h14", larger:"M5 12h14M12 5v14"
 };
 const icon = name => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 const label = text => `title="${esc(text)}" aria-label="${esc(text)}"`;
@@ -28,6 +29,8 @@ function fill(panel, route, data, edge) {
           ${["left","right","top","bottom"].map(e=>`<option value="${e}"${e===edge ? " selected" : ""}>${esc(t[e])}</option>`).join("")}
         </select></label>
       ${floating ? "" : `<button data-undock ${label(t.undock)}>${icon("undock")}</button>`}
+      <button type="button" data-detail-size="-1" ${label(t.smallerDetail)}>${icon("smaller")}</button>
+      <button type="button" data-detail-size="1" ${label(t.largerDetail)}>${icon("larger")}</button>
       <button data-close ${label(t.close)}>${icon("close")}</button>
     </div>`;
   panel.setAttribute("aria-label",data.title);
@@ -71,6 +74,41 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     panel?.remove();
     panel = null;
     delete view.dataset.edge;
+    view.style.removeProperty("--detail-width");
+    view.style.removeProperty("--detail-size-height");
+  }
+  // Keep independent horizontal, vertical and detached sizes on each tab.
+  function sizeKey(tab) {
+    return tab.edge === "floating" ? "floating" : ["left","right"].includes(tab.edge) ? "horizontal" : "vertical";
+  }
+  function applySize(tab) {
+    const size = tab.sizes?.[sizeKey(tab)];
+    const percent = Number.isFinite(size) ? Math.min(80,Math.max(20,size)) + "%" : "";
+    view.style.setProperty("--detail-width",sizeKey(tab) === "horizontal" ? percent : "");
+    view.style.setProperty("--detail-size-height",sizeKey(tab) === "vertical" ? percent : "");
+    if (panel?.tagName === "DIALOG") {
+      const floating = tab.sizes?.floating;
+      const dimension = key=>Number.isFinite(floating?.[key]) ? Math.min(95,Math.max(20,floating[key])) + "%" : "";
+      panel.style.setProperty("--floating-size",dimension("width"));
+      panel.style.setProperty("--floating-height",dimension("height"));
+    }
+  }
+  function resize(tab, step) {
+    const key = sizeKey(tab);
+    const position = remember(trigger);
+    const bounds = view.getBoundingClientRect(), box = panel.getBoundingClientRect();
+    const actual = key === "horizontal" ? box.width/bounds.width*100 :
+      key === "vertical" ? box.height/bounds.height*100 : box.width/innerWidth*100;
+    const previous = tab.sizes?.[key] ?? actual;
+    const clamp = (value,max=80) => Math.min(max,Math.max(20,Math.round(value)));
+    const size = key === "floating" ? {
+      width:clamp(box.width/innerWidth*100 + step*8,95),
+      height:clamp(box.height/innerHeight*100 + step*8,80)
+    } : clamp(previous + step*8);
+    tab.sizes = {...tab.sizes,[key]:size};
+    applySize(tab);
+    save();
+    restore(position);
   }
   function focusReader() {
     (trigger?.isConnected ? trigger : pane.querySelector(".reading-pane-body")).focus({preventScroll:true});
@@ -117,6 +155,7 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
           else close(tab);
         } else if (event.target.closest("[data-close]")) close(tab);
         else if (event.target.closest("[data-undock]")) move("floating");
+        else if (event.target.closest("[data-detail-size]")) resize(tab,Number(event.target.closest("[data-detail-size]").dataset.detailSize));
       };
       panel.onchange = event => {
         if (event.target.matches("[data-edge-select]") && event.target.value) move(event.target.value);
@@ -129,6 +168,7 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     }
     tab.detail = pathFor(route);
     if (!floating) view.dataset.edge = edge;
+    applySize(tab);
     const body = fill(panel,route,data,edge);
     if (trail.length) {
       const back = document.createElement("a");
@@ -149,3 +189,4 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
   }
   return {show, close, remove, get panel() {return panel;}};
 }
+

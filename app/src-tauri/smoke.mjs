@@ -60,28 +60,25 @@ async function follow(currentPath, targetPath) {
 }
 
 async function checkReadingPanes(path) {
-  await waitForReader([path], '#app [data-panel-menu]');
-  await execute(`
-    document.querySelector('#app [data-panel-menu]').click();
-    const form = document.querySelector('#panel-menu [data-panel-action=add]');
-    form.elements.content.value = 'current';
-    form.requestSubmit();
-  `);
-  const second = '.reading-pane:not([data-pane=main]) .edition-switcher';
-  await waitForReader([path], second + ' a[href*="/UBG/"]');
-  await execute(`
-    const picker = document.querySelector(arguments[0]);
-    picker.open = true;
-    picker.querySelector('a[href*="/UBG/"]').click();
-  `, [second]);
-  await until(() => execute("return document.querySelector(arguments[0] + ' summary')?.textContent.includes('UBG')", [second]));
-  await execute("document.querySelector('#app #v16 sup a').click()");
+  await waitForReader([path], '#app [data-new-tab]');
+  await execute("document.querySelector('[data-new-tab]').click()");
+  await waitForReader([path], '[data-close-tab]');
+  const ubg = path.replace('/TNP/', '/UBG/');
+  await execute(`document.querySelector('.edition-switcher a[href*="/UBG/"]').click()`);
+  await waitForReader([ubg], '.edition-switcher summary');
+  await execute("document.querySelector('[data-tab=0]').click()");
+  await waitForReader([path], '#v16 sup a');
+  await execute("document.querySelector('#v16 sup a').click()");
   await waitForReader([path], '.pane-view[data-edge=bottom] #dock [data-full]');
-  assert.equal(await execute("return document.querySelectorAll('.reading-row > [data-pane]').length"), 2);
+  assert.equal(await execute("return document.querySelectorAll('.reading-pane').length"), 1);
+  await execute(`document.querySelector('#dock [data-detail-size="1"]').click()`);
+  await execute("document.querySelector('[data-tab=1]').click()");
+  await waitForReader([ubg], '[data-close-tab]');
+  await until(() => execute("return !document.querySelector('.magnifier')"));
+  await execute("document.querySelector('[data-close-tab]').click()");
+  await waitForReader([path], '#dock [data-close]');
   await execute(`
     document.querySelector('#dock [data-close]').click();
-    document.querySelector('.reading-pane:not([data-pane=main]) [data-panel-menu]').click();
-    document.querySelector('#panel-menu [data-panel-remove]').click();
     document.querySelector('#v16 .verse-number').click();
     document.querySelector('[data-continuous]').click();
   `);
@@ -227,7 +224,30 @@ try {
     await waitForReader([greek], '#dock .family-list a[href*="/Werset/Mt/1/20/#word-18"]');
     await execute("document.querySelector('#dock [data-close]').click()");
   }
-  console.log('Verified offline Bible startup, chapter and footnote, Greek word families, split reading panels, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
+  const last = '/en/Biblia/TNP/J/3/';
+  await request('/session/' + session + '/url', {url:origin + last});
+  await waitForReader([last], '#v16 sup a');
+  await execute("document.querySelector('[data-new-tab]').click()");
+  await waitForReader([last], '[data-close-tab]');
+  await execute("document.querySelector('#v16 sup a').click()");
+  await waitForReader([last], '#dock [data-full]');
+  await execute(`document.querySelector('#dock [data-edge-select]').value='right';
+    document.querySelector('#dock [data-edge-select]').dispatchEvent(new Event('change',{bubbles:true}));`);
+  await waitForReader([last], '.pane-view[data-edge=right] #dock [data-full]');
+  await execute("document.querySelector('#v16').scrollIntoView({block:'center'})");
+  await until(() => execute("return JSON.parse(localStorage.getItem('didaske-workspace-v1')).tabs.length === 2"));
+  // Close the installed application, then create a fresh session in the
+  // same isolated WebKit profile. No history or sessionStorage is reused.
+  await request('/session/' + session, undefined, 'DELETE');
+  session = undefined;
+  ({sessionId: session} = await request('/session', {capabilities:{alwaysMatch:{
+    'webkitgtk:browserOptions':{binary}
+  }}}));
+  await waitForReader([last], '.pane-view[data-edge=right] #dock [data-full]');
+  assert.equal(await execute("return document.querySelectorAll('[role=tab]').length"),2);
+  assert.equal(await execute("return document.querySelector('[data-tab=1]').getAttribute('aria-selected')"),"true");
+  assert.equal(await execute("return document.querySelector('#v16').getBoundingClientRect().bottom > document.querySelector('.reading-pane-body').getBoundingClientRect().top"),true);
+  console.log('Verified offline Bible startup, chapter and footnote, Greek word families, independent reading tabs, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
 } finally {
   if (session) await request('/session/' + session, undefined, 'DELETE').catch(() => {});
   driver.kill();
@@ -235,3 +255,4 @@ try {
   // The WebKit GPU process can finish writing Mesa's cache after the driver exits.
   await rm(profile, {recursive:true, force:true, maxRetries:5, retryDelay:200});
 }
+
