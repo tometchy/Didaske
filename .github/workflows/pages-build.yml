@@ -152,6 +152,7 @@ jobs:
         env:
           DIDASKE_GITHUB_APP_ID: '6342876'
           DIDASKE_GITHUB_CLIENT_ID: 'Iv23lifUrMufQMwA96zT'
+          DIDASKE_GITHUB_APP_SLUG: didaske
         run: |
           npm ci
           jq -n --arg version "$VERSION" '{version:$version}' > "$RUNNER_TEMP/alpha-config.json"
