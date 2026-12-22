@@ -4,6 +4,31 @@ const locales={en:require('../../app/src/i18n/en.json').tagEditor,pl:require('..
 const sample='---\nfragments:\n  - Mt1,18-25\n---\n\n# Agape\n\nἀγάπη\n';
 const fullWorkspace = require('node:path').join(__dirname,'full-workspace.css');
 
+// Expand only the capture layout, before measuring/scrolling the locator.
+// The editor can nearly fill the viewport (825px on an 840px desktop).
+// The real reader's header scroll-padding would reserve extra blank space,
+// clipping the bottom of an otherwise complete screenshot. Never accept that
+// as a new visual baseline. Restore the actual workspace before other actions.
+async function captureEditor(page,editor,name) {
+  const layout=await page.addStyleTag({path:fullWorkspace});
+  const padding=await page.addStyleTag({content:'html { scroll-padding-top:0 !important; scroll-behavior:auto !important; }'});
+  try {
+    await editor.evaluate(node=>node.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'}));
+    const geometry=await editor.evaluate(node=>{
+      const {top,bottom,height}=node.getBoundingClientRect();
+      return {top,bottom,height,viewport:innerHeight,documentBottom:bottom+scrollY,documentHeight:document.documentElement.scrollHeight};
+    });
+    expect(geometry.top).toBeGreaterThanOrEqual(-1);
+    if(geometry.height<=geometry.viewport) expect(geometry.bottom).toBeLessThanOrEqual(geometry.viewport+1);
+    expect(geometry.documentBottom).toBeLessThanOrEqual(geometry.documentHeight+1);
+    await expect.soft(editor).toHaveScreenshot(name);
+  } finally {
+    await padding.evaluate(node=>node.remove());
+    await layout.evaluate(node=>node.remove());
+    await page.evaluate(()=>window.scrollTo(0,0));
+  }
+}
+
 async function mockNative(page,protectedBranch=false) {
   await page.addInitScript(({sample,config,protectedBranch})=>{
     const proof=(markdown,mark)=>({markdown,blobSha:mark.repeat(40),commitSha:'c'.repeat(40)});
@@ -56,10 +81,7 @@ for(const [locale,t] of Object.entries(locales)) {
     await editor.getByRole('button',{name:t.stageAdd}).click();
     await expect(editor.getByRole('status')).toHaveText(t.saved);
     await expect(editor.getByLabel(t.markdown)).toHaveValue(sample.replace('  - Mt1,18-25\n','  - Mt1,18-25\n  - J3,16\n'));
-    // Use the existing full-content capture stylesheet only for screenshots:
-    // the editor is taller than the real workspace on a phone. Keep all
-    // functionality and scroll checks on the actual fixed workspace.
-    await expect.soft(editor).toHaveScreenshot('tag-editor-'+locale+'-pending.png',{stylePath:fullWorkspace});
+    await captureEditor(page,editor,'tag-editor-'+locale+'-pending.png');
     await page.evaluate(()=>{window.tagFixture.allow=false;});
     await editor.getByRole('button',{name:t.send}).click();
     await expect(editor.getByRole('status')).toHaveText(t.denied);
@@ -69,7 +91,7 @@ for(const [locale,t] of Object.entries(locales)) {
     expect(await page.evaluate(()=>window.tagFixture.puts)).toEqual([]);
     await editor.getByRole('button',{name:t.export}).scrollIntoViewIfNeeded();
     await expect(editor.getByRole('button',{name:t.export})).toBeInViewport();
-    await expect.soft(editor).toHaveScreenshot('tag-editor-'+locale+'-revoked.png',{stylePath:fullWorkspace});
+    await captureEditor(page,editor,'tag-editor-'+locale+'-revoked.png');
   });
 }
 
