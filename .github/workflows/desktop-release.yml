@@ -271,7 +271,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
           tag="v$DIDASKE_VERSION"
+          allowed=$(python3 scripts/release-order.py check "$GH_REPO" "$tag")
+          if [[ "$allowed" != true ]]; then
+            echo "Skipping $tag: a higher stable release already exists." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           draft=true
           if release=$(gh release view "$tag" --json isDraft,targetCommitish 2>/dev/null); then
             jq -e --arg sha "$RELEASE_SHA" '.targetCommitish == $sha' <<< "$release" >/dev/null
@@ -316,17 +322,4 @@ jobs:
             printf 'Verified public download %s (%s bytes, %s)\n' "$name" "$size" "$digest"
           done <<< "$assets"
 
-          if ! latest=$(gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name' 2> "$RUNNER_TEMP/latest-error"); then
-            if ! grep -Fxq 'gh: Not Found (HTTP 404)' "$RUNNER_TEMP/latest-error"; then
-              cat "$RUNNER_TEMP/latest-error" >&2
-              exit 1
-            fi
-            latest=''
-          fi
-          # Builds can finish out of order. Keep the highest verified version in the stable feed.
-          highest=$(printf '%s\n' "$tag" "$latest" | sort -V | tail -1)
-          if [[ "$highest" == "$tag" && "$tag" != "$latest" ]]; then
-            gh release edit "$tag" --prerelease=false --latest
-          elif [[ "$tag" != "$latest" ]]; then
-            gh release edit "$tag" --prerelease=false --latest=false
-          fi
+          python3 scripts/release-order.py promote-verified "$GH_REPO" "$tag"
