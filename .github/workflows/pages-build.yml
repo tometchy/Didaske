@@ -147,6 +147,11 @@ jobs:
           flatpak install --user -y --noninteractive flathub org.gnome.Platform//51 org.gnome.Sdk//51
       - name: Build versioned reader without standalone updater
         working-directory: app
+        # Public GitHub App identifiers, not credentials. The ALPHA channel is
+        # the controlled-account trial; stable release configuration is unchanged.
+        env:
+          DIDASKE_GITHUB_APP_ID: '6342876'
+          DIDASKE_GITHUB_CLIENT_ID: 'Iv23lifUrMufQMwA96zT'
         run: |
           npm ci
           jq -n --arg version "$VERSION" '{version:$version}' > "$RUNNER_TEMP/alpha-config.json"
