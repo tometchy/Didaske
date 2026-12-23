@@ -118,6 +118,39 @@ class VisualEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             report.replace_section('intro\n' + report.START, 'new')
 
+    def test_large_evidence_tree_is_batched_before_ref_publication(self):
+        calls = []
+        class Fake(report.GitHub):
+            def api(self, endpoint, method="GET", data=None, **kwargs):
+                calls.append((endpoint, method, data))
+                if endpoint == "git/commits/old":
+                    return {"tree": {"sha": "original-tree"}}
+                if endpoint == "git/trees":
+                    return {"sha": f"tree-{sum(c[0] == endpoint for c in calls)}"}
+                if endpoint == "git/commits":
+                    return {"sha": "complete-commit"}
+                if endpoint == "git/refs/heads/visual-evidence/pr-87":
+                    return {}
+                raise AssertionError(endpoint)
+
+            def put_blob(self, data, expected=None):
+                return expected or report.blob_sha(data)
+
+        gh = Fake("owner/repo")
+        records = [dict(self.record, path=f"{report.PREFIX}desktop/pl-test-{i}.png")
+                   for i in range(10)]
+        manifest = {"records": records, "paired_runs": {}}
+        result = gh.write_evidence("visual-evidence/pr-87", "old", manifest, records, {})
+        self.assertEqual(result, "complete-commit")
+        trees = [data for endpoint, _, data in calls if endpoint == "git/trees"]
+        self.assertEqual([len(tree["tree"]) for tree in trees], [12, 12, 7])
+        self.assertEqual([tree["base_tree"] for tree in trees],
+                         ["original-tree", "tree-1", "tree-2"])
+        self.assertEqual(calls[-2][0], "git/commits")
+        self.assertEqual(calls[-2][2]["tree"], "tree-3")
+        self.assertEqual(calls[-1][0], "git/refs/heads/visual-evidence/pr-87")
+        self.assertEqual(calls[-1][2], {"sha": "complete-commit", "force": False})
+
     def test_forks_not_eligible(self):
         run = {'name': 'Verify reader and corpus', 'event': 'pull_request', 'head_repository': {'full_name': 'fork/repo'}}
         self.assertFalse(report.eligible(run, 'owner/repo'))

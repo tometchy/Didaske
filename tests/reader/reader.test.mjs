@@ -216,3 +216,22 @@ test("Dictionary entries compact casing and gloss variants but retain distinct g
     assert.ok(!footer.includes(catalog[locale].literature));
   }
 });
+
+for (const locale of ["pl", "en"]) {
+  test(`Code and corpus notices remain separate in ${locale}`, async () => {
+    const t = catalog[locale];
+    const tnp = await render("/" + locale + "/Biblia/TNP/J/1/");
+    const ubg = await render("/" + locale + "/Biblia/UBG/J/1/");
+    const compared = await render("/" + locale + "/Biblia/Werset/J/3/16/");
+    const help = await render("/" + locale + "/Help/");
+    assert.ok(tnp.body.includes(t.tnpCredit));
+    assert.ok(ubg.body.includes(t.ubgCredit));
+    assert.ok(compared.body.includes(t.tnpCredit));
+    assert.ok(compared.body.includes(t.ubgCredit));
+    assert.ok(help.body.includes(t.licenseScope));
+    assert.match(help.body, /href="\/LICENSE\.txt"/);
+    assert.match(help.body, /href="\/THIRD_PARTY_LICENSES\.md"/);
+    assert.match(t.tnpCredit, /Fundacja Świadome Chrześcijaństwo/);
+    assert.match(t.tnpCredit, locale === "pl" ? /bez korzyści finansowych i bez zmian tekstu/ : /without financial benefit or changes to the text/);
+  });
+}

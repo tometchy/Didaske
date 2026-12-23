@@ -24,7 +24,8 @@
         "install -Dm644 icon-512.png /app/share/icons/hicolor/512x512/apps/com.didaske.Didaske.Dev.png",
         "install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/com.didaske.Didaske.Dev.svg",
         "install -Dm644 com.didaske.Didaske.Dev.metainfo.xml /app/share/metainfo/com.didaske.Didaske.Dev.metainfo.xml",
-        "install -Dm644 LICENSE /app/share/licenses/com.didaske.Didaske.Dev/LICENSE"
+        "install -Dm644 LICENSE /app/share/licenses/com.didaske.Didaske.Dev/LICENSE",
+        "install -Dm644 THIRD_PARTY_LICENSES.md /app/share/licenses/com.didaske.Didaske.Dev/THIRD_PARTY_LICENSES.md"
       ],
       "sources": [
         {
@@ -58,6 +59,10 @@
         {
           "type": "file",
           "path": "LICENSE"
+        },
+        {
+          "type": "file",
+          "path": "THIRD_PARTY_LICENSES.md"
         }
       ]
     }

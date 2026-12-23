@@ -366,10 +366,15 @@ class GitHub:
                                      "sha": self.put_blob(("\n".join(gallery)+"\n").encode())}
         manifest_sha = self.put_blob((json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
         entries["manifest.json"] = {"path": "manifest.json", "mode": "100644", "type": "blob", "sha": manifest_sha}
-        tree = {"tree": list(entries.values())}
-        if old:
-            tree["base_tree"] = self.api(f"git/commits/{old}")["tree"]["sha"]
-        tree_sha = self.api("git/trees", "POST", tree)["sha"]
+        # GitHub can time out on one large tree request even when all blobs exist.
+        # Chain small tree objects without publishing partial commits or refs.
+        pending = list(entries.values())
+        tree_sha = self.api(f"git/commits/{old}")["tree"]["sha"] if old else None
+        for offset in range(0, len(pending), 12):
+            tree = {"tree": pending[offset:offset + 12]}
+            if tree_sha:
+                tree["base_tree"] = tree_sha
+            tree_sha = self.api("git/trees", "POST", tree)["sha"]
         commit = self.api("git/commits", "POST", {"message": "Archive Playwright visual comparisons", "tree": tree_sha, "parents": [old] if old else []})["sha"]
         if old:
             self.api(f"git/refs/heads/{branch}", "PATCH", {"sha": commit, "force": False})
