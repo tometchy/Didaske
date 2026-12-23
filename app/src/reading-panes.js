@@ -192,6 +192,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
     active()?.rememberCurrent();
     active()?.deactivate();
     workspace.index=index;
+    if(entry.url) locale=parseRoute(entry.url)?.locale ?? locale;
     active()?.identifiers(true);
     save();
     if (notify) onActivate(entry,{});

@@ -48,12 +48,19 @@ const workspace = createReadingPanes(app, {
     record(replace ? "replaceState" : "pushState",entry.url);
     if (!replace) {
       document.title=(entry.title ?? "Didaske")+" · Didaske";
-      const header=app.querySelector("#reader > header");
-      const activeGroup=({home:"catalog",translation:"catalog",book:"catalog",chapter:"catalog",verse:"catalog",note:"catalog",word:"catalog",tag:"tags",entry:"dictionary"})[page.kind] ?? page.kind;
-      for (const link of header?.querySelectorAll("nav a[href]") ?? [])
-        link.classList.toggle("active",parseRoute(link.href)?.kind===activeGroup);
-      const language=header?.querySelector("[data-language]");
-      if (language) language.href=localized(page,page.locale==="pl"?"en":"pl");
+      const reader=app.querySelector("#reader");
+      const activeGroup=({home:"catalog",translation:"catalog",book:"catalog",chapter:"catalog",verse:"catalog",note:"catalog",word:"catalog",tag:"tags",entry:"dictionary",family:"dictionary",dictionaryLetter:"dictionary",fathers:"literature",author:"literature",work:"literature",passage:"literature",literaryAuthor:"literature",literaryWork:"literature",literaryDivision:"literature",literaryEdition:"literature"})[page.kind] ?? page.kind;
+      const doc=new DOMParser().parseFromString(chrome(page,{title:entry.title ?? "Didaske",group:activeGroup,body:""}),"text/html");
+      const header=doc.querySelector("#reader > header");
+      reader?.querySelector(":scope > header")?.replaceWith(header);
+      document.documentElement.lang=page.locale;
+      const canonical=document.querySelector('link[rel="canonical"]');
+      if(canonical) canonical.href=new URL(documentPath(page),publicOrigin).href;
+      for(const lang of ["pl","en","x-default"]) {
+        const alternate=document.querySelector('link[hreflang="'+lang+'"]');
+        if(alternate)alternate.href=new URL(documentPath({...page,locale:lang==="x-default"?"pl":lang}),publicOrigin).href;
+      }
+      mountSearch(app,page,read);
     }
   },
   mountDetail(root, route) {
