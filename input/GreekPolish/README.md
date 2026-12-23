@@ -88,8 +88,12 @@ bringing the Redis form index to 21,264 keys. Sources:
   Last-resort accent normalization retains breathing, diaeresis and iota
   subscript; ambiguous entries retain alternatives rather than choosing a lemma.
 - Definitions already supplied in `input-raw/gnt.flat.json`, matched to its
-  exact word spellings. Their original provenance and terms are unchanged by
-  this conversion; the licenses above do not relicense that source.
+  exact word spellings. These exact GNT files were traced to Honza Pokorny's [Textus Receptus
+  project](https://honza.pokorny.ca/textus-receptus/), whose author permits use
+  of the data files without limitations. All six raw exports match the
+  [pinned upstream data files](https://github.com/honza/textus-receptus/tree/2bac2dae4a0961c84d6d544a40cbef8b8d8c4e32/data)
+  byte for byte; see the [source hashes](../../THIRD_PARTY_LICENSES.md#verified-digital-provenance-2026-12-23).
+  Credit Honza Pokorny; other per-entry licenses remain distinct.
 - [Perseus Digital Library / Tufts Morpheus analyses](https://github.com/PerseusDL/morpheus)
   and [LSJ as edited for Logeion by Helma Dik](https://github.com/helmadik/LSJLogeion),
   distributed in [Peter J. Heslin's Diogenes prebuilt data](https://github.com/pjheslin/diogenes-prebuilt-data),

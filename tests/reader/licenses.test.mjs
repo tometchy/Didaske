@@ -12,6 +12,11 @@ test("Web and native builds carry the original code and third-party notices", ()
   for (const id of ["TNP", "UBG", "KJV", "TR", "F35-GRC", "F35-ENG", "Ignatius", "Philo", "Maciej Rapacz"]) assert.ok(inventory.includes(id), id);
   assert.match(inventory, /https:\/\/swch\.pl\/tnp\/tnp\.pdf/);
   assert.match(inventory, /All rights reserved/);
+  assert.match(inventory, /wrotanadziei\.org\/images\/pliki\/UBG20240604\.pdf/);
+  assert.match(inventory, /honza\.pokorny\.ca\/textus-receptus\//);
+  assert.match(inventory, /65283236a5b9d8fd85283ea2ff1522fa0a06ca7b/);
+  assert.match(inventory, /156a97f178205f9b450f2d11583de59559ab62a6/);
+  assert.match(inventory, /owner's confirmation, not evidence that private grants pass to forks/);
   assert.match(inventory, /not an additional restriction on GPL-covered code/);
 });
 

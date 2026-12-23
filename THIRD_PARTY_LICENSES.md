@@ -20,18 +20,39 @@ The publisher's general permission applies to electronic reproduction and distri
 
 | Edition | Rights and evidence |
 | --- | --- |
-| UBG — Uwspółcześniona Biblia Gdańska | © 2017 Fundacja Wrota Nadziei; electronic edition © 2017–2024 Logos Media. All rights reserved. Source: input-raw/UBG_2025.epub, OEBPS/Text/copyrights.xhtml (ebook v1.5, ISBN 978-83-63837-92-1). This acknowledgement is not proof of permission to redistribute; confirm with the rights holders for each channel. |
-| KJV — King James Version | 1769 text, input-raw/verses-1769.json. Confirm the exact digital source, edition and territorial rights; do not make a blanket worldwide public-domain claim. |
-| TR — Textus Receptus, GNT/Strong annotations | input-raw/gnt.flat.json and associated exports. Ancient scripture, the modern digital transcription, morphology, glosses and definitions have distinct provenance. Redistribution evidence for the bundled GNT data is unresolved; do not assert unrestricted reuse. |
+| UBG — Uwspółcześniona Biblia Gdańska | © 2017 Fundacja Wrota Nadziei; electronic edition © 2017–2024 Logos Media (EPUB notice: All rights reserved). Source: input-raw/UBG_2025.epub, OEBPS/Text/copyrights.xhtml (ebook v1.5, ISBN 978-83-63837-92-1). [Foundation's published copyright notice (2024 PDF, page 2)](https://www.wrotanadziei.org/images/pliki/UBG20240604.pdf#page=2) permits copying and sharing whole or part without profit or changes; commercial copying requires written Foundation consent. This public grant covers the translation text; retain the distinct electronic-edition notice and verify separately any redistribution of the EPUB's editorial/design material. |
+| KJV — King James Version | 1769 text, input-raw/verses-1769.json. Byte-identical to [farskipper/kjv, pinned JSON](https://github.com/farskipper/kjv/blob/8f06584d580a767425d7d4b4c314b967e6d45ab5/json/verses-1769.json), Git blob `65283236a5b9d8fd85283ea2ff1522fa0a06ca7b`; the digital source is [dedicated to the public domain (Unlicense)](https://github.com/farskipper/kjv/blob/8f06584d580a767425d7d4b4c314b967e6d45ab5/LICENSE). Distinguish the digital source grant from historic rights in the Authorized Version in the United Kingdom; check territory before distribution. |
+| TR — Textus Receptus, GNT/Strong annotations | Scrivener 1894; Honza Pokorny, [Textus Receptus data project](https://honza.pokorny.ca/textus-receptus/). All six bundled GNT exports match the [pinned upstream data files](https://github.com/honza/textus-receptus/tree/2bac2dae4a0961c84d6d544a40cbef8b8d8c4e32/data) byte for byte. The author expressly permits use of data files without limitations; the project software is GPLv3 or later, a separate grant. Credit Honza Pokorny and retain provenance for morphology, glosses and definitions. |
 | F35-GRC — Family 35 Greek NT, third edition | © 2020 Wilbur N. Pickering; Dwayne Green and Robert A. Boyd. [eBible source and notice](https://ebible.org/details.php?id=grcf35), [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). Noncommercial sharing of unadapted material with credit; review conversion and store terms. |
 | F35-ENG — Family 35 NT with Commentary, second edition | © 2016 Wilbur N. Pickering. [eBible source and notice](https://ebible.org/find/details.php?id=engf35), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Preserve attribution, identify adaptations and retain share-alike terms for adapted content. |
 
 Family 35 preserves the printed reference numbering; the reader separates notes, collapses formatting whitespace and uses independent lexical lookups for inferred annotations. See [source inventory](https://github.com/tometchy/Didaske/blob/master/input-raw/f35/README.md).
 
+**UBG (PL):** © Fundacja Wrota Nadziei. Ogólna zgoda obejmuje kopiowanie i rozpowszechnianie bez zysku i bez zmian tekstu; kopiowanie komercyjne wymaga pisemnej zgody Fundacji. Zachowujemy osobną informację o wydaniu elektronicznym Logos Media.
+
+### Verified digital provenance (2026-12-23)
+
+The six GNT files in input-raw/ match the pinned upstream Git blob hashes:
+
+| File | Git blob SHA-1 |
+| --- | --- |
+| gnt.flat.json | `156a97f178205f9b450f2d11583de59559ab62a6` |
+| gnt.flat.xml | `ee5cfcbb98075282fdf87a10eb7077efd8575efe` |
+| gnt.flat.yaml | `727485d70cd75aca96a9610387fb0f23dedacf0f` |
+| gnt.nested.json | `ae40dc1d372315439fc0d19603d67c7deccdf841` |
+| gnt.nested.xml | `f2c1adeacb3e1b793fc49b7ef194817180f40654` |
+| gnt.nested.yaml | `b47362eb1ec0d3e72ac2f533973dc52f378cd174` |
+
+The repository owner confirmed on 2026-12-23 that permissions for the previously included content had been checked and that existing use was authorized. This is the owner's confirmation, not evidence that private grants pass to forks, that every future distribution is covered, or that different digital editions have identical terms. Historical frozen snapshot metadata may still describe a pending rights review; the current source evidence is recorded here without changing the historical parity reference.
+
+### Legacy raw file outside the reading corpus
+
+`input-raw/JWBiblia.epub` (Git blob `ce4ae93265d7987f2563094e32d889e19789be43`) is present in the repository but is not part of the current reader/import inventory. Owner confirmation covers existing arrangements; the exact edition and public redistribution grant for this legacy EPUB have not been independently established. Do not treat it as GPL, add it to published reading data, or infer a fork permission without separate evidence. Retain the existing file pending owner review; no content is deleted by this PR.
+
 ## Dictionaries and Greek annotations
 
 - Primary Greek-Polish: Maciej Rapacz, with underlying Oblubienica and BibleHub material and NA27/NA28 provenance, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Preserve attribution, noncommercial/share-alike requirements and conversion notices.
-- Supplementary data retains per-entry terms: MACULA [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); Berean glosses (upstream public-domain declaration); Wiktionary [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); Morpheus [CC BY-SA 3.0 US](https://creativecommons.org/licenses/by-sa/3.0/us/); LSJ/Logeion [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Bundled GNT data remains unresolved; no blanket grant.
+- Supplementary data retains per-entry terms: MACULA [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); Berean glosses (upstream public-domain declaration); Wiktionary [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); Morpheus [CC BY-SA 3.0 US](https://creativecommons.org/licenses/by-sa/3.0/us/); LSJ/Logeion [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Bundled GNT exports have the separate unrestricted data permission documented above; that does not relicense other dictionary entries.
 - Strong's Greek Dictionary (1890), XML prepared by Ulrik Sandborg-Petersen (CC0), supports the word-family derivations; Didaske's grouping and TR definitions/examples do not relicense upstream GNT material.
 - See the detailed [Greek-Polish and supplement source notices](https://github.com/tometchy/Didaske/blob/master/input/GreekPolish/README.md) for individual credits, source revisions, transformations and checksums.
 
