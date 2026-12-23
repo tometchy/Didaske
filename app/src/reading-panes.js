@@ -62,7 +62,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       save();
       if (entry===tab()) onActivate(entry,{replace:true});
     });
-    let mountedUrl, pending, timer;
+    let mountedUrl, pending, timer, namespaced;
     function rememberCurrent() {
       if (!mountedUrl || !region.isConnected) return;
       entry.anchor=remember();
@@ -75,11 +75,14 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
     function identifiers(isActive) {
       pane.dataset.pane=isActive ? "main" : entry.id;
       region.id=isActive ? "reading-main" : "reading-"+entry.id;
-      for (const element of region.querySelectorAll("[id]")) {
-        const original=element.dataset.paneId ?? element.id;
-        element.dataset.paneId=original;
-        element.id=isActive ? original : entry.id+"-"+original;
+      if (namespaced || !isActive) {
+        if (namespaced !== !isActive) for (const element of region.querySelectorAll("[id]")) {
+          const original=element.dataset.paneId ?? element.id;
+          element.dataset.paneId=original;
+          element.id=isActive ? original : entry.id+"-"+original;
+        }
       }
+      namespaced=!isActive;
       if (detail.panel && detail.panel.tagName!=="DIALOG")
         detail.panel.id=isActive ? "dock" : "dock-"+entry.id;
     }
@@ -107,6 +110,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       entry.title=data.title;
       entry.url=url;
       region.replaceChildren(...content);
+      namespaced=false;
       selection.mount(region,route,url);
       if (route.kind==="chapter" && region.querySelector(".passage")) {
         const toggle=document.createElement("label");
@@ -134,7 +138,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       }
       identifiers(entry===tab());
       openSavedDetail(route);
-      mountPage(region,route);
+      mountPage(region,route,entry===tab());
       save();
     }
     async function hydrate() {
@@ -181,7 +185,9 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       p.pane.setAttribute("aria-label",p.entry.title ?? t.mainPanel);
     }
     const selected=bar.querySelector('[aria-selected="true"]');
-    selected?.scrollIntoView({block:"nearest",inline:"nearest"});
+    const tablist=selected?.parentElement;
+    if (tablist && selected.offsetLeft < tablist.scrollLeft) tablist.scrollLeft=selected.offsetLeft;
+    else if (tablist && selected.offsetLeft+selected.offsetWidth > tablist.scrollLeft+tablist.clientWidth) tablist.scrollLeft=selected.offsetLeft+selected.offsetWidth-tablist.clientWidth;
     const nav=app.querySelector("#reader > header nav");
     nav?.querySelector(".selection-tools")?.remove();
     if (nav && active()) nav.append(active().selection.tools);

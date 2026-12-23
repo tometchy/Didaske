@@ -299,6 +299,6 @@ export async function view(route, read, layers = {}, continuous = false) {
   }
   if (kind === "personalNotes") return model(t.personalNotes, `<p>${esc(t.notesRequiresJavaScript)}</p>`);
   if (kind === "application") return model(t.application,downloadsView(locale));
-  if (kind === "help") return model(t.help,`<p>${t.helpBody}</p><p>${t.helpDock}</p><p>${t.families.help}</p><p>${t.helpPanels}</p><p>${t.searchHelp}</p>`);
+  if (kind === "help") return model(t.help,`<p>${t.helpBody}</p><p>${t.helpDock}</p><p>${t.families.help}</p><p>${t.helpPanels}</p><p>${t.searchHelp}</p><p>${esc(t.licenseScope)} <a href="${basePath}LICENSE.txt">${esc(t.codeLicense)}</a> · <a href="${basePath}THIRD_PARTY_LICENSES.md">${esc(t.contentLicenses)}</a></p>`);
   return missing();
 }

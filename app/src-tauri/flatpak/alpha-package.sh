@@ -20,6 +20,7 @@ cp "$assets/../icons/256x256.png" "$stage/icon-256.png"
 cp "$assets/../icons/512x512.png" "$stage/icon-512.png"
 cp "$assets/../../public/favicon.svg" "$stage/icon.svg"
 cp "$assets/../../../LICENSE" "$stage/LICENSE"
+cp "$assets/../../../THIRD_PARTY_LICENSES.md" "$stage/THIRD_PARTY_LICENSES.md"
 sed -e "s/@VERSION@/$version/g" -e "s/@DATE@/$date/g" "$assets/alpha.metainfo.xml.in" > "$stage/$id.metainfo.xml"
 appstreamcli validate --no-net "$stage/$id.metainfo.xml"
 flatpak-builder --user --force-clean --disable-rofiles-fuse --disable-updates \

@@ -58,7 +58,7 @@ async function waitForReader(paths, selector) {
   }
 }
 async function follow(currentPath, targetPath) {
-  const selector = '#main-content a[href="' + targetPath + '"]';
+  const selector = '[data-pane=main] #main-content a[href="' + targetPath + '"]';
   await waitForReader([currentPath], selector);
   await execute('document.querySelector(arguments[0]).click()', [selector]);
 }
@@ -66,38 +66,39 @@ async function follow(currentPath, targetPath) {
 async function checkReadingPanes(path) {
   await waitForReader([path], '#app [data-new-tab]');
   await execute("document.querySelector('[data-new-tab]').click()");
-  await waitForReader([path], '[data-close-tab]');
+  await waitForReader([path], '[data-pane=main] #v16');
   const ubg = path.replace('/TNP/', '/UBG/');
-  await execute(`document.querySelector('.edition-switcher a[href*="/UBG/"]').click()`);
-  await waitForReader([ubg], '.edition-switcher summary');
+  await execute(`document.querySelector('[data-pane=main] .edition-switcher a[href*="/UBG/"]').click()`);
+  await waitForReader([ubg], '[data-pane=main] .edition-switcher summary');
   await execute("document.querySelector('[data-tab=\"0\"]').click()");
   await waitForReader([path], '#v16 sup a');
   await execute("document.querySelector('#v16 sup a').click()");
   await waitForReader([path], '.pane-view[data-edge=bottom] #dock [data-full]');
-  assert.equal(await execute("return document.querySelectorAll('.reading-pane').length"), 1);
+  assert.equal(await execute("return document.querySelectorAll('.reading-pane').length"), 2);
+  assert.equal(await execute("return [...document.querySelectorAll('.reading-pane')].every(p=>p.getBoundingClientRect().width>0)"),true);
   await execute(`document.querySelector('#dock [data-detail-size="1"]').click()`);
   await execute("document.querySelector('[data-tab=\"1\"]').click()");
-  await waitForReader([ubg], '[data-close-tab]');
-  await until(() => execute("return !document.querySelector('.magnifier')"));
+  await waitForReader([ubg], '[data-pane=main] .edition-switcher summary');
+  await until(() => execute("return !document.querySelector('[data-pane=main] .magnifier') && document.querySelectorAll('.magnifier').length === 1"));
   await execute("document.querySelector('[data-close-tab]').click()");
   await waitForReader([path], '#dock [data-close]');
   await execute(`
     document.querySelector('#dock [data-close]').click();
     document.querySelector('#v16 .verse-number').click();
-    document.querySelector('[data-continuous]').click();
+    document.querySelector('[data-pane=main] [data-continuous]').click();
   `);
   await waitForReader([path], '.passage[data-chapter="21"]');
   assert.equal(await execute("return document.querySelector('#v16 .verse-number').getAttribute('aria-pressed')"), "true");
   await execute("document.querySelector('[data-new-tab]').click()");
-  await waitForReader([path], '[data-close-tab]');
-  assert.equal(await execute("return document.querySelector('[data-continuous]').checked"),false);
+  await waitForReader([path], '[data-pane=main] #v16');
+  assert.equal(await execute("return document.querySelector('[data-pane=main] [data-continuous]').checked"),false);
   await execute("document.querySelector('[data-close-tab]').click()");
   await waitForReader([path], '.passage[data-chapter="21"]');
   await execute(`
     document.querySelector('[data-clear-verses]').click();
     // Read into the next chapter before switching back to chapter mode.
     document.querySelector('#c4-v16').scrollIntoView({block:'center'});
-    document.querySelector('[data-continuous]').click();
+    document.querySelector('[data-pane=main] [data-continuous]').click();
   `);
   await waitForReader([path.replace(/3\/$/, '4/')], 'main .pager');
   assert.equal(await execute("return document.querySelectorAll('.passage').length"), 1);
@@ -244,12 +245,12 @@ try {
   await until(() => execute(`
     const state = JSON.parse(localStorage.getItem('didaske-workspace-v1'));
     const active = state?.tabs.find(tab=>tab.id===state.active);
-    const region = document.querySelector('.reading-pane-body');
+    const region = document.querySelector('[data-pane=main] .reading-pane-body');
     return state?.tabs.length === 2 && active?.edge === 'right' &&
       active.anchor?.pixels > 0 && Math.abs(region.scrollTop - active.anchor.pixels) < 3;
   `));
   const savedPosition = await execute(`
-    const region = document.querySelector('.reading-pane-body');
+    const region = document.querySelector('[data-pane=main] .reading-pane-body');
     return document.querySelector('#v16').getBoundingClientRect().top - region.getBoundingClientRect().top;
   `);
   // Close the installed application, then create a fresh session in the
@@ -264,11 +265,11 @@ try {
   assert.equal(await execute("return document.querySelector('[data-tab=\"1\"]').getAttribute('aria-selected')"),"true");
   assert.equal(await execute(`
     const verse = document.querySelector('#v16').getBoundingClientRect();
-    const region = document.querySelector('.reading-pane-body').getBoundingClientRect();
+    const region = document.querySelector('[data-pane=main] .reading-pane-body').getBoundingClientRect();
     return verse.bottom > region.top && verse.top < region.bottom;
   `),true);
   assert.ok(Math.abs((await execute(`
-    const region = document.querySelector('.reading-pane-body');
+    const region = document.querySelector('[data-pane=main] .reading-pane-body');
     return document.querySelector('#v16').getBoundingClientRect().top - region.getBoundingClientRect().top;
   `))-savedPosition) < 12, 'Restored reading position after a fresh WebKit session');
   console.log('Verified offline Bible startup, chapter and footnote, Greek word families, independent reading tabs, Ignatius and Philo readings, and scoped Greek search in PL and EN.');
@@ -279,4 +280,3 @@ try {
   // The WebKit GPU process can finish writing Mesa's cache after the driver exits.
   await rm(profile, {recursive:true, force:true, maxRetries:5, retryDelay:200});
 }
-

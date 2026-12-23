@@ -211,8 +211,8 @@ body:has(#reader > .reading-layout) { overflow:hidden; }
 .pane-view[data-edge=right] { grid-template-columns:minmax(0,1fr) var(--detail-width,38%); }
 .pane-view:is([data-edge=left],[data-edge=top]) .magnifier { order:-1; }
 @container (max-width:48rem) {
-  .page { padding:.85rem clamp(.65rem,3cqw,1.5rem) 2rem; }
-  .page h1 { font-size:clamp(1.6rem,6cqw,2.4rem); margin-block:.35rem 1rem; }
+  .page:has(.passage), .reading-row:has(> .reading-pane:nth-child(2)) .page { padding:.85rem clamp(.65rem,3cqw,1.5rem) 2rem; }
+  :is(.page:has(.passage), .reading-row:has(> .reading-pane:nth-child(2)) .page) h1 { font-size:clamp(1.6rem,6cqw,2.4rem); margin-block:.35rem 1rem; }
 }
 @container (max-width:23rem) {
   .passage .verse { grid-template-columns:1.7rem minmax(0,1fr); }
@@ -385,19 +385,14 @@ body:has(#word-table tr:target) #app{display:none}
   .search-filter-overflow { min-height:44px; }
 }
 
-/* Each tab is a real reader column. Docked details overlay the column rather
-   than reflowing scripture. A stable scrollbar gutter also prevents wrapping. */
+/* Equal-width reader columns and a stable scrollbar gutter. The dock
+   occupies a real grid track, so it never covers reading controls. */
 .reading-row { flex-direction:row; overflow:hidden; }
-.reading-row > .reading-pane { flex:1 1 0; border-inline-end:1px solid var(--rule); }
+.reading-row > .reading-pane { flex:1 1 0; border-inline-end:1px solid var(--rule); container-type:inline-size; }
 .reading-row > .reading-pane:last-child { border-inline-end:0; }
 .reading-pane-body { container-type:inline-size; scrollbar-gutter:stable; }
-.pane-view { position:relative; display:block; overflow:hidden; }
-.pane-view > .reading-pane-body { height:100%; }
-.pane-view[data-edge] > .magnifier:not(dialog) { position:absolute; z-index:1; margin:0; box-shadow:0 0 .65rem #29323a26; }
-.pane-view[data-edge=bottom] > .magnifier { inset:auto 0 0; height:var(--detail-size-height,var(--detail-height,36%)); }
-.pane-view[data-edge=top] > .magnifier { inset:0 0 auto; height:var(--detail-size-height,var(--detail-height,36%)); }
-.pane-view[data-edge=left] > .magnifier { inset:0 auto 0 0; width:var(--detail-width,38%); }
-.pane-view[data-edge=right] > .magnifier { inset:0 0 0 auto; width:var(--detail-width,38%); }
+.pane-view { position:relative; overflow:hidden; }
+.pane-view[data-edge] > .magnifier:not(dialog) { margin:0; box-shadow:0 0 .65rem #29323a26; }
 .passage .verse { grid-template-columns:1.7rem minmax(0,1fr); }
 .verse-tools { flex-direction:column; }
 .tag-verse { grid-template-columns:3.3rem minmax(0,1fr); }
@@ -409,6 +404,21 @@ body:has(#word-table tr:target) #app{display:none}
 .share-verses button { display:block; width:100%; text-align:start; }
 .notes-warning { border:2px solid #9a422f; background:#fff0dd; padding:1rem; font-weight:700; border-radius:.35rem; }
 .private-notes { margin-block:0 2rem; }
-.pane-view[data-edge=bottom] { display:grid; grid-template-rows:minmax(0,1fr) var(--detail-size-height,var(--detail-height,36%)); }
-.pane-view[data-edge=bottom] > .reading-pane-body { height:auto; }
-.pane-view[data-edge=bottom] > .magnifier:not(dialog) { position:relative; inset:auto; height:auto; }
+
+/* On a very narrow split column, side-by-side detail content would become a
+   strip of single letters. Display the detail below the reader until the
+   column regains enough width; the user's preferred edge is retained. */
+@container (max-width:239px) {
+  .pane-view:is([data-edge=left],[data-edge=right]) {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) var(--detail-size-height,var(--detail-height,36%));
+  }
+  .pane-view[data-edge=left] > .magnifier { order:0; }
+  .reading-pane-body .page { padding-inline:.35rem; }
+  .reading-pane-body .passage .verse { grid-template-columns:1.35rem minmax(0,1fr); gap:.2rem; font-size:.96rem; line-height:1.45; }
+  .verse-tools > * { min-width:1.3rem; height:1.65rem; }
+  .reading-pane-body .pager a { padding:.35rem; }
+  .reading-pane-body .continuous { flex-wrap:wrap; }
+}
+
+@media (max-width:40rem) { nav:has(a[href$="/Search/"]) { column-gap:clamp(.4rem,2vw,.9rem); } }

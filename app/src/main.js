@@ -28,7 +28,7 @@ const read = native ? nativeRead : webRead;
 const workspace = createReadingPanes(app, {
   load, onError:errorBox,
   native,
-  mountPage(root,route) {
+  mountPage(root,route,active) {
     const main=root.querySelector("main");
     if (native) tagTools(main,route,true);
     if (route.kind==="personalNotes" || (native && route.kind==="application")) {
@@ -38,7 +38,8 @@ const workspace = createReadingPanes(app, {
     }
     if (!native && route.kind==="application") void mountDownloads(root,route.locale);
     if (native) void nativeUpdates.then(updater=>updater.mountDesktopUpdater(route.locale,route.kind==="application" && main?.isConnected ? main : null)).catch(errorBox);
-    applyLayers();
+    // Active pages are annotated after navigation/initial scroll restoration.
+    if (!active) applyLayers();
   },
   onActivate(entry,{replace=false}={}) {
     if (!entry.url) return;
