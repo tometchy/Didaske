@@ -69,6 +69,16 @@ module.exports = [
   ['tags', '/Tag/', null],
   ['help', '/Help/', null],
   ['application', '/App/', null],
+  // The base has no public Notes route; capture the same navigation intent
+  // from Application without pretending a predecessor Notes view exists.
+  ['public-notes', '/App/', async page => {
+    const link=page.locator('header nav a[href$="/Notes/"]');
+    if (await link.count()) {
+      await link.click();
+      await page.locator('.notes-warning').waitFor();
+      await page.locator('.private-notes button').first().waitFor();
+    }
+  }],
   ['native-notes-sign-in', '/App/', async page => {
     await page.locator(".private-notes").getByRole("button",{name:/Sign in with GitHub|Zaloguj przez GitHub/}).waitFor();
     await notesHeader(page);

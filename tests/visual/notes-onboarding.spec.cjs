@@ -62,3 +62,73 @@ for (const [locale,t] of Object.entries(locales)) {
     ]);
   });
 }
+
+// Exercise the complete UI-to-outbox-to-transport path, in addition to the
+// isolated outbox and repository-identity contracts. These are synthetic
+// accounts/files; actual GitHub consent remains a controlled-account trial.
+for (const existing of [false,true]) {
+  test('Anonymous notes auto-sync into '+(existing?'an existing':'a newly created')+' private Notes repository',async({page})=>{
+    await page.addInitScript(hasExisting=>{
+      const account={id:71,login:'reader-test'};
+      const formerPath='kdzj/notes/12c82c6d-51c5-414a-b9f4-c40c20ac095c.md';
+      const original={markdown:'# Existing private note',blobSha:'a'.repeat(40)};
+      const target={accountId:71,repositoryId:91,branch:'master'};
+      const fixture=window.notesFixture={user:null,exists:hasExisting,created:0,requests:[],writes:[],
+        remote:hasExisting?{[formerPath]:original}:{}};
+      const verified=args=>{
+        if(!fixture.user || args.accountId!==target.accountId || args.repositoryId!==target.repositoryId ||
+          args.branch!==target.branch)throw Error('UNSAFE_NOTES_REPOSITORY');
+      };
+      window.__TAURI__={core:{invoke:async(command,args)=>{
+        if(command==='desktop_update_channel')return false;
+        if(command==='read_public')return [];
+        if(command==='github_status')return {configured:true,user:fixture.user};
+        if(command==='github_start')return {userCode:'TEST-CODE',expiresIn:60,interval:0.01};
+        if(command==='github_poll'){fixture.user=account;return {user:account};}
+        if(command==='github_notes'){
+          fixture.requests.push(args);
+          if(args.accountId!==account.id)throw Error('ACCOUNT_CHANGED');
+          if(!fixture.exists){
+            if(!args.create)throw Error('NOT_FOUND');
+            fixture.exists=true;fixture.created++;
+          }
+          return {id:91,ownerId:71,name:'Notes',defaultBranch:'master'};
+        }
+        if(command==='github_list_notes'){
+          verified(args);return Object.entries(fixture.remote).map(([path,row])=>({path,blobSha:row.blobSha}));
+        }
+        if(command==='github_get_note'){verified(args);return fixture.remote[args.path]??null;}
+        if(command==='github_put_note'){
+          verified(args);
+          if(fixture.remote[args.path] || args.baseSha!==null)throw Error('UNEXPECTED_OVERWRITE');
+          fixture.writes.push(args.path);
+          fixture.remote[args.path]={markdown:args.markdown,blobSha:'b'.repeat(40)};
+          return fixture.remote[args.path];
+        }
+        throw Error('Unexpected command '+command);
+      }}};
+    },existing);
+    await page.goto('/en/Notes/');
+    const panel=page.locator('.private-notes');
+    await expect(panel.getByRole('alert')).toContainText('not synchronized until you sign in');
+    await panel.getByRole('button',{name:'My first note'}).click();
+    await panel.locator('textarea').fill('# Edited example');
+    await panel.getByRole('button',{name:'Save on this device'}).click();
+    await panel.getByRole('button',{name:'Edited example'}).waitFor();
+    await panel.getByRole('button',{name:'New note'}).click();
+    await panel.locator('textarea').fill('# Another offline note');
+    await panel.getByRole('button',{name:'Save on this device'}).click();
+    await panel.getByRole('button',{name:'Another offline note'}).waitFor();
+    await panel.getByRole('link',{name:'Application – download and sign-in instructions'}).click();
+    await panel.getByRole('button',{name:'Sign in with GitHub'}).click();
+    await expect(panel.getByRole('button',{name:'Edited example'})).toBeVisible();
+    await expect(panel.getByRole('button',{name:'Another offline note'})).toBeVisible();
+    await expect(panel.getByText('No pending changes.')).toBeVisible();
+    const result=await page.evaluate(()=>window.notesFixture);
+    expect(result.created).toBe(existing?0:1);
+    expect(result.writes).toHaveLength(2);
+    expect(new Set(result.writes).size).toBe(2);
+    expect(Object.values(result.remote).map(row=>row.markdown).sort()).toEqual(
+      ['# Edited example','# Another offline note',...(existing?['# Existing private note']:[])].sort());
+  });
+}

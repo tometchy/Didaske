@@ -23,7 +23,7 @@ export function mountSearch(root, route, read) {
     root.querySelector("#reader > main form.search")?.remove();
   }
   for (const form of root.querySelectorAll("form.search")) {
-    if (!form.querySelector(".search-suggestions")) enhanceSearch(form, t, locale, read, route, root.querySelector("#reader > main") ?? root);
+    if (!form.querySelector(".search-suggestions")) enhanceSearch(form, t, locale, read, route, root.querySelector("#reader > main") ?? root.querySelector('[data-pane="main"] main') ?? root);
   }
 }
 

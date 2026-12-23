@@ -28,12 +28,12 @@ test('Replace a Greek word with another word and a comparison in the same bottom
 
 test('Tabs remember continuous reading and a detached magnifier independently', async ({page}) => {
   await page.goto('/en/Biblia/TNP/J/3/');
-  const continuous = page.getByLabel('Continuous reading');
+  const continuous = page.locator('[data-pane=main]').getByLabel('Continuous reading');
   await continuous.check();
-  const chapter = n => page.locator('.passage[data-chapter="' + n + '"]');
+  const chapter = n => page.locator('[data-pane=main] .passage[data-chapter="' + n + '"]');
   await expect(chapter(21)).toBeAttached({timeout:45000});
   await expect(chapter(1)).toBeAttached();
-  await expect(page.locator('main .pager')).toHaveCount(0);
+  await expect(page.locator('[data-pane=main] main .pager')).toHaveCount(0);
   await expect(chapter(1).locator('strong').first()).toBeAttached();
   await expect(page.locator('#v16 sup a')).toHaveCount(2);
   await page.locator('#v16 sup a').last().click();
@@ -48,9 +48,9 @@ test('Tabs remember continuous reading and a detached magnifier independently', 
   await expect(continuous).not.toBeChecked();
   await expect(chapter(1)).toHaveCount(0);
   await page.locator('#v16 .verse-compare').click();
-  await expect(page.locator('.pane-view')).toHaveAttribute('data-edge','bottom');
+  await expect(page.locator('[data-pane=main] .pane-view')).toHaveAttribute('data-edge','bottom');
   await page.locator('#dock [data-edge-select]').selectOption('left');
-  await expect(page.locator('.pane-view')).toHaveAttribute('data-edge','left');
+  await expect(page.locator('[data-pane=main] .pane-view')).toHaveAttribute('data-edge','left');
   await tabs.first().click();
   await expect(continuous).toBeChecked();
   await expect(chapter(21)).toBeAttached();
@@ -68,51 +68,47 @@ test('Tabs remember continuous reading and a detached magnifier independently', 
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await tabs.last().click();
-  await expect(page.locator('.pane-view')).toHaveAttribute('data-edge','left');
+  await expect(page.locator('[data-pane=main] .pane-view')).toHaveAttribute('data-edge','left');
   await expect(page.locator('#dock [data-full]')).toHaveAttribute('href','/en/Biblia/Werset/J/3/16/');
   await page.getByRole('button',{name:'Close tab'}).click();
   await expect(tabs).toHaveCount(1);
   await expect(continuous).toBeChecked();
   await continuous.uncheck();
-  await expect(page.locator('.passage')).toHaveCount(1);
-  await expect(page.locator('main .pager')).toHaveCount(2);
-  await expect(page.locator('main .pager').first()).toBeVisible();
-  await expect(page.locator('main .pager').last()).toBeVisible();
+  await expect(page.locator('[data-pane=main] .passage')).toHaveCount(1);
+  await expect(page.locator('[data-pane=main] main .pager')).toHaveCount(2);
+  await expect(page.locator('[data-pane=main] main .pager').first()).toBeVisible();
+  await expect(page.locator('[data-pane=main] main .pager').last()).toBeVisible();
 });
 
-test('Collect nonconsecutive verses from different books as linked Markdown', async ({page,context}) => {
+test('Selected verses are shareable and do not leak to a different passage', async ({page,context}) => {
   await context.grantPermissions(['clipboard-read','clipboard-write']);
   await page.goto('/pl/Biblia/TNP/J/3/');
-  const copy = page.locator('[data-copy-verses]');
-  await expect(copy).toBeHidden();
-  const select = n => page.locator('#v'+n+' .verse-number').click();
-  await select(16);
-  await select(15);
-  await select(17);
-  await select(18);
-  await select(17);
-  await expect(page.locator('#v16 .verse-number')).toHaveAttribute('aria-pressed','true');
-  await expect(page.locator('#dock')).toHaveCount(0);
-  await expect(copy).toHaveText('Kopiuj Markdown (3)');
-  await page.getByRole('button',{name:'Nowa karta'}).click();
-  await expect(page.getByRole('tab')).toHaveCount(2);
-  await page.locator('.crumbs a[href="/pl/Biblia/TNP/"]').click();
-  await page.locator('main a[href="/pl/Biblia/TNP/Hbr/"]').click();
-  await page.locator('main a[href="/pl/Biblia/TNP/Hbr/3/"]').click();
+  const share=page.locator('.share-verses summary');
+  const select=n=>page.locator('#v'+n+' .verse-number').click();
+  await select(16);await select(15);await select(18);
+  await expect(share).toHaveText('Udostępnij (3)');
+  expect(new URL(page.url()).searchParams.get('sel')).toContain('["TNP","J",3,16]');
+  await share.click();
+  await page.locator('[data-copy-link]').click();
+  const link=await page.evaluate(()=>navigator.clipboard.readText());
+  const recipient=await context.newPage();
+  const url=new URL(link);
+  await recipient.goto(new URL(url.pathname+url.search+url.hash,page.url()).href);
+  await expect(recipient.locator('#v16 .verse-number')).toHaveAttribute('aria-pressed','true');
+  await expect(recipient.locator('#v15 .verse-number')).toHaveAttribute('aria-pressed','true');
+  await expect(recipient.locator('#v17 .verse-number')).toHaveAttribute('aria-pressed','false');
+  await recipient.close();
+  await page.locator('[data-copy-verses]').click();
+  const value=await page.evaluate(()=>navigator.clipboard.readText());
+  expect(value).toContain('### [Ewangelia Jana 3:15–16](https://didaske.com/pl/Biblia/TNP/J/3/#v15)');
+  expect(value).not.toContain('> 17.');
+  await page.locator('[data-pane=main] main .pager a').last().click();
+  await expect(share).toBeHidden();
   await select(1);
-  await expect(copy).toHaveText('Kopiuj Markdown (4)');
-  await copy.click();
-  const value = await page.evaluate(() => navigator.clipboard.readText());
-  expect(value).toContain('# [Ewangelia Jana 3:15–16](https://didaske.com/pl/Biblia/TNP/J/3/#v15)\n\n> 15. ');
-  expect(value).toContain('\n> 16. W ten właśnie sposób Bóg umiłował świat');
-  expect(value).toContain('\n\n# [Ewangelia Jana 3:18](https://didaske.com/pl/Biblia/TNP/J/3/#v18)\n\n> 18. ');
-  expect(value).toContain('\n\n# [Hebrajczyków 3:1](https://didaske.com/pl/Biblia/TNP/Hbr/3/#v1)\n\n> 1. Dlatego też');
-  expect(value).not.toMatch(/\*|> 17\./);
-  await page.getByRole('tab').first().click();
-  await expect(page.locator('#v16 .verse-number')).toHaveAttribute('aria-pressed','true');
-  await page.getByRole('button',{name:'Wyczyść zaznaczenie'}).click();
-  await expect(copy).toBeHidden();
-  await expect(page.locator('#v16 .verse-number')).toHaveAttribute('aria-pressed','false');
+  await share.click();
+  await page.locator('[data-copy-verses]').click();
+  expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain('### [Ewangelia Jana 4:1]');
+  expect(await page.evaluate(()=>navigator.clipboard.readText())).not.toContain('3:15–16');
 });
 
 for (const locale of ['pl','en']) {
@@ -158,6 +154,6 @@ for (const locale of ['pl','en']) {
     await page.locator('main [data-body] a[href="'+single+'1/"]').click();
     await expect(page).toHaveURL(single+'1/');
     await expect(page.locator('main .passage[data-chapter="1"]')).toHaveCount(1);
-    await expect(page.locator('main .pager')).toHaveCount(0);
+    await expect(page.locator('[data-pane=main] main .pager')).toHaveCount(0);
   });
 }

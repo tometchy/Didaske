@@ -2,12 +2,27 @@ import { pathFor, publicOrigin } from "./routes.js";
 import { catalog } from "./i18n/index.js";
 import { esc } from "./views/html.js";
 
-const key = "didaske-selected-verses";
+export const verseId = ({source,book,chapter,verse}) => JSON.stringify([source,book,chapter,verse]);
+export function readSelection(url) {
+  try {
+    const rows = JSON.parse(new URL(url,publicOrigin).searchParams.get("sel") ?? "[]");
+    if (!Array.isArray(rows)) return new Set();
+    return new Set(rows.filter(row => Array.isArray(row) && row.length === 4 &&
+      row.slice(0,2).every(value => typeof value === "string" && value.length > 0 && value.length <= 60) &&
+      row.slice(2).every(value => Number.isSafeInteger(value) && value > 0)).map(row=>JSON.stringify(row)));
+  } catch { return new Set(); }
+}
+export function selectionUrl(url, ids) {
+  const target = new URL(url,publicOrigin);
+  if (ids.size) target.searchParams.set("sel",JSON.stringify([...ids].map(id=>JSON.parse(id))));
+  else target.searchParams.delete("sel");
+  return target.pathname + target.search + target.hash;
+}
 
 export function markdown(verses) {
   const chapters = new Map();
   for (const verse of verses) {
-    const path = pathFor(verse);
+    const path = pathFor({...verse,kind:"chapter"});
     if (!chapters.has(path)) chapters.set(path, []);
     chapters.get(path).push(verse);
   }
@@ -23,49 +38,48 @@ export function markdown(verses) {
       const last = rows[i-1].verse;
       const range = first.verse === last ? first.verse : first.verse + "–" + last;
       const url = new URL(path + "#v" + first.verse, publicOrigin);
-      blocks.push(`# [${first.name} ${first.chapter}:${range}](${url})\n\n${lines.join("\n")}`);
+      blocks.push(`### [${first.name} ${first.chapter}:${range}](${url})\n\n${lines.join("\n")}`);
     }
   }
   return blocks.join("\n\n");
 }
 
-export function createVerseSelection() {
-  let selected = new Map();
-  try { selected = new Map(JSON.parse(sessionStorage.getItem(key))); }
-  catch { /* Selections can live in memory. */ }
+export function createVerseSelection(onChange) {
+  let selected = new Set(), rows = new Map(), region, route, url;
   const tools = document.createElement("div");
   tools.className = "selection-tools";
-  let timer;
 
   function refresh() {
-    clearTimeout(timer);
     tools.hidden = !selected.size;
-    const t = catalog[document.documentElement.lang];
-    tools.innerHTML = `<button data-copy-verses aria-live="polite">${t.copyVerses} (${selected.size})</button>
+    const t = catalog[route?.locale ?? document.documentElement.lang];
+    tools.innerHTML = `<details class="share-verses"><summary>${t.shareVerses} (${selected.size})</summary>
+      <div><button data-copy-link>${t.copyLink}</button><button data-copy-verses>${t.copyVerses}</button></div></details>
       <button data-clear-verses title="${t.clearVerses}" aria-label="${t.clearVerses}">×</button>`;
-    for (const number of document.querySelectorAll("[data-selection]")) {
+    for (const number of region?.querySelectorAll("[data-selection]") ?? [])
       number.setAttribute("aria-pressed", selected.has(number.dataset.selection));
-    }
-    try { sessionStorage.setItem(key, JSON.stringify([...selected])); }
-    catch { /* Storage may be full or disabled. */ }
   }
-
+  function change() {
+    url = selectionUrl(url,selected);
+    onChange(url);
+    refresh();
+  }
   tools.addEventListener("click", async event => {
     const button = event.target.closest("button");
     if (!button) return;
     if (button.hasAttribute("data-clear-verses")) {
       selected.clear();
-      refresh();
+      // A search result fragment is only a scroll anchor, not a second selection.
+      change();
       return;
     }
-    const t = catalog[document.documentElement.lang];
-    const value = markdown(selected.values());
+    const t = catalog[route.locale];
+    const value = button.hasAttribute("data-copy-link") ?
+      new URL(selectionUrl(url,selected),publicOrigin).href : markdown([...selected].map(id=>rows.get(id)).filter(Boolean));
+    const label = button.textContent;
     try {
       await navigator.clipboard.writeText(value);
-      const label = t.copyVerses + " (" + selected.size + ")";
       button.textContent = t.copied;
-      clearTimeout(timer);
-      timer = setTimeout(() => { button.textContent = label; }, 1800);
+      setTimeout(() => { button.textContent = label; }, 1800);
     } catch {
       const dialog = document.createElement("dialog");
       dialog.className = "detail-panel";
@@ -79,29 +93,37 @@ export function createVerseSelection() {
     }
   });
 
-  function mount(region, route) {
-    if (route.kind !== "chapter") return;
+  function mount(nextRegion, nextRoute, nextUrl) {
+    region = nextRegion; route = nextRoute; url = nextUrl;
+    selected = readSelection(url); rows = new Map();
     const name = region.querySelector(".crumbs a:last-child")?.textContent.replace(/^List do /, "");
     for (const item of region.querySelectorAll(".verse-tools")) {
-      const chapter = Number(item.closest(".passage").dataset.chapter);
-      const verse = Number(item.firstElementChild.textContent);
-      const id = JSON.stringify([route.source,route.book,chapter,verse]);
+      const info = item.dataset.reference ? JSON.parse(item.dataset.reference) :
+        {...route, name:name || route.book, chapter:Number(item.closest(".passage")?.dataset.chapter), verse:Number(item.firstElementChild.textContent)};
+      if (!info.source || !info.book || !info.chapter || !info.verse) continue;
+      const id = verseId(info);
+      const content = item.nextElementSibling.cloneNode(true);
+      content.querySelectorAll("sup,.gloss").forEach(marker => marker.remove());
+      rows.set(id,{...info,locale:route.locale,kind:"chapter",text:content.textContent.trim()});
       const number = document.createElement("button");
+      number.type = "button";
       number.className = "verse-number";
-      number.textContent = verse;
+      number.textContent = item.firstElementChild.textContent;
       number.dataset.selection = id;
-      number.setAttribute("aria-pressed", selected.has(id));
-      number.setAttribute("aria-label", `${catalog[route.locale].selectVerse} ${chapter}:${verse}`);
+      number.setAttribute("aria-label", `${catalog[route.locale].selectVerse} ${info.book} ${info.chapter}:${info.verse}`);
       number.onclick = () => {
-        if (!selected.delete(id)) {
-          const content = item.nextElementSibling.cloneNode(true);
-          content.querySelectorAll("sup,.gloss").forEach(marker => marker.remove());
-          selected.set(id, {...route, name:name || route.book, chapter, verse, text:content.textContent.trim()});
-        }
-        refresh();
+        if (!selected.delete(id)) selected.add(id);
+        change();
       };
       item.firstElementChild.replaceWith(number);
+      if (selected.has(id)) {
+        const edition = item.closest("details[name=tag-edition]");
+        if (edition) edition.open = true;
+      }
     }
+    // Never share stale clipboard text from another route or fabricated IDs.
+    selected = new Set([...selected].filter(id=>rows.has(id)));
+    refresh();
   }
   return {mount, tools, refresh};
 }

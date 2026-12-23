@@ -27,7 +27,7 @@ function receiptList(binding) {
 const channel=typeof BroadcastChannel==="function" ? new BroadcastChannel(sessionEvent) : null;
 channel?.addEventListener("message",()=>window.dispatchEvent(new Event(sessionEvent)));
 window.addEventListener(sessionEvent,()=>{grants.clear();receipts.clear();});
-let active;
+const active = new WeakMap();
 const fileName=slug=>"tags/"+slug+".md";
 const slugOf=path=>path.slice(5,-3);
 const codeOf=error=>String(error?.message ?? error);
@@ -147,17 +147,18 @@ export async function mountTagLinks(parent,route) {
   if (parent.isConnected && info?.mayDraft) contextLinks(parent,route,catalog[route.locale].tagEditor);
 }
 export function mountTags(parent,route,read) {
-  active?.abort();active=new AbortController();
-  const signal=active.signal;
   if (!parent || !["tags","tag"].includes(route.kind)) return;
+  active.get(parent)?.abort();
+  const controller=new AbortController();active.set(parent,controller);
+  const signal=controller.signal;
   const t=catalog[route.locale].tagEditor;
-  const section=el("section");section.id="tag-editor";section.className="tag-editor";
+  const section=el("section");section.id="tag-editor";section.className="tag-editor";section.hidden=true;
   parent.querySelector("h1")?.after(section);
   const queryFragment=selectionFromUrl();
   let info, selected=route.slug??"", creating=false, initial="", row=null, remote=null, snapshot=null;
   let dirty=false, version=0, accessVersion=0, busy=false, mustReview=false, newName="", drafts=[], options=[];
   let opened=!!(queryFragment || location.hash==="#tag-editor"), controls=null, viewStatus=null;
-  const live=()=>!signal.aborted && section.isConnected;
+  const live=()=>{if(!section.isConnected) controller.abort();return !signal.aborted && section.isConnected;};
   function clear() { section.replaceChildren(); controls=null;viewStatus=null; }
   function status(text) { if (live() && viewStatus) viewStatus.textContent=text; }
   function addControl(text,fn) {
@@ -340,9 +341,11 @@ export function mountTags(parent,route,read) {
       {path:creating ? newName : selected,text:markdownValue(controls.querySelector("textarea"),initial)} : null;
     dirty=false;
     info=next;clear();
-    if (!info.accountId) {
-      section.append(el("p",t.signIn),link(t.application,pathFor({kind:"application",locale:route.locale})));return;
-    }
+    // A normal reader must see only tags, not the owner's editing UI.
+    const recoveryAvailable=info.binding && ((await listTagDrafts(info.binding)).length || receiptList(info.binding).length);
+    if (!live() || accessToken!==accessVersion) return;
+    section.hidden = !info.mayDraft && !recoveryAvailable;
+    if (section.hidden) return;
     const details=el("details"), summary=el("summary",t.title);
     details.open=opened;details.append(summary,el("p",t.account+" · "+(info.login??info.accountId)));
     section.append(details);
@@ -382,5 +385,5 @@ export function mountTags(parent,route,read) {
     const a=event.target.closest("a[href]"); if (!dirty || !a || a.target || event.metaKey || event.ctrlKey || a.hasAttribute("download")) return;
     if (!changed()) {event.preventDefault();event.stopImmediatePropagation();}
   },{capture:true,signal});
-  recheck().catch(()=>{if(live()) {clear();section.append(el("p",t.unknown),addControl(t.check,recheck));}});
+  recheck().catch(()=>{if(live()) {clear();section.hidden=true;}});
 }

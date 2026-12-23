@@ -17,8 +17,7 @@ import { createReadingPanes } from "./reading-panes.js";
 
 const app = document.getElementById("app");
 const native = isNative();
-// Private notes and native updates are never needed by the public web reader.
-const nativeFeatures = native ? Promise.all([import("./notes-ui.js"),import("./desktop-updater.js")]) : null;
+const nativeUpdates = native ? import("./desktop-updater.js") : null;
 let state = history.state?.didaske ?? {};
 history.scrollRestoration = "manual";
 let page = null, generation = 0, pendingDetail = null;
@@ -29,6 +28,42 @@ const read = native ? nativeRead : webRead;
 const workspace = createReadingPanes(app, {
   load, onError:errorBox,
   native,
+  mountPage(root,route,active) {
+    const main=root.querySelector("main");
+    if (native) tagTools(main,route,true);
+    if (route.kind==="personalNotes" || (native && route.kind==="application")) {
+      void import("./notes-ui.js").then(notes=>{
+        if (main?.isConnected) notes.mountNotes(main,route.locale,{native,application:route.kind==="application"});
+      }).catch(errorBox);
+    }
+    if (!native && route.kind==="application") void mountDownloads(root,route.locale);
+    if (native) void nativeUpdates.then(updater=>updater.mountDesktopUpdater(route.locale,route.kind==="application" && main?.isConnected ? main : null)).catch(errorBox);
+    // Active pages are annotated after navigation/initial scroll restoration.
+    if (!active) applyLayers();
+  },
+  onActivate(entry,{replace=false}={}) {
+    if (!entry.url) return;
+    if (!replace) generation++;
+    page=parseRoute(entry.url);
+    state={tab:entry.id,scroll:workspace.position(),anchor:workspace.anchor()};
+    record(replace ? "replaceState" : "pushState",entry.url);
+    if (!replace) {
+      document.title=(entry.title ?? "Didaske")+" · Didaske";
+      const reader=app.querySelector("#reader");
+      const activeGroup=({home:"catalog",translation:"catalog",book:"catalog",chapter:"catalog",verse:"catalog",note:"catalog",word:"catalog",tag:"tags",entry:"dictionary",family:"dictionary",dictionaryLetter:"dictionary",fathers:"literature",author:"literature",work:"literature",passage:"literature",literaryAuthor:"literature",literaryWork:"literature",literaryDivision:"literature",literaryEdition:"literature"})[page.kind] ?? page.kind;
+      const doc=new DOMParser().parseFromString(chrome(page,{title:entry.title ?? "Didaske",group:activeGroup,body:""}),"text/html");
+      const header=doc.querySelector("#reader > header");
+      reader?.querySelector(":scope > header")?.replaceWith(header);
+      document.documentElement.lang=page.locale;
+      const canonical=document.querySelector('link[rel="canonical"]');
+      if(canonical) canonical.href=new URL(documentPath(page),publicOrigin).href;
+      for(const lang of ["pl","en","x-default"]) {
+        const alternate=document.querySelector('link[hreflang="'+lang+'"]');
+        if(alternate)alternate.href=new URL(documentPath({...page,locale:lang==="x-default"?"pl":lang}),publicOrigin).href;
+      }
+      mountSearch(app,page,read);
+    }
+  },
   mountDetail(root, route) {
     tagTools(root,route,false);
     applyLayers();
@@ -218,19 +253,6 @@ function metadata(route, data) {
     trigger.scrollIntoView({block:"nearest",inline:"nearest"});
     workspace.show(early.route,trigger).catch(errorBox);
   });
-  if (native) {
-    tagTools(app.querySelector("#main-content"),route,true);
-  }
-  if (!native && route.kind === "application") void mountDownloads(app, route.locale);
-  if (native) {
-    const application = route.kind === "application" ? app.querySelector("#main-content") : null;
-    const version=generation;
-    void nativeFeatures.then(([notes,updater])=>{
-      if (version!==generation || (application && !application.isConnected)) return;
-      if (application) notes.mountNotes(application,route.locale);
-      updater.mountDesktopUpdater(route.locale,application);
-    }).catch(errorBox);
-  }
   document.title = data.title + " · Didaske";
   function set(selector, tag, attrs) {
     const el=document.head.querySelector(selector) ?? document.createElement(tag);
@@ -248,13 +270,15 @@ async function navigate(url, mode="push", options={}) {
   const finishSearch = beginSearchActivity(app, target.kind === "search" && target.q ? catalog[target.locale].searchSearching : "",
     element => !element.closest("[data-pane]") || element.closest("[data-pane]").dataset.pane === "main");
   const root = app.querySelector('[data-pane="main"] .reading-pane-body') ?? app;
+  const explicitContinuous=new URL(url,location.href).searchParams.get("continuous")==="1";
+  if (explicitContinuous) workspace.current().continuous=true;
   const continuous = workspace.current().continuous;
   let activity = beginContinuousActivity(root,page ?? parseRoute(location.href),target,continuous,catalog[target.locale]);
   try {
   let next = await load(target,continuous,activity.bounds);
   const choice = options.editionChoice;
   if (generation!==version) return;
-  if (!choice && !options.switching && (mode==="push" || options.preferEdition) && !new URL(url, location.href).hash) {
+  if (!choice && !options.switching && (mode==="push" || options.preferEdition) && !new URL(url, location.href).hash && !new URL(url,location.href).searchParams.has("sel")) {
     const preferred = await preferredEdition(target, next);
     if (generation!==version) return;
     if (preferred) {
@@ -295,8 +319,8 @@ async function navigate(url, mode="push", options={}) {
   workspace.restore(state.scroll,options.anchor ?? state.anchor);
   saveScroll();
   applyLayers();
-  if (options.switching) app.querySelector('[data-pane="main"] [aria-selected="true"]')?.focus({preventScroll:true});
-  else if (!options.keepScroll) app.querySelector("main")?.focus({preventScroll:true});
+  if (options.switching) app.querySelector('.reading-pane-tools [aria-selected="true"]')?.focus({preventScroll:true});
+  else if (!options.keepScroll) app.querySelector('[data-pane="main"] main')?.focus({preventScroll:true});
   } catch (error) {
     if (version === generation) throw error;
   } finally { activity.finish(); finishSearch(); }
@@ -308,6 +332,7 @@ function handleReaderClick(event) {
   const anchor=event.target.closest("a[href]");
   if (!anchor || anchor.target || anchor.origin!==location.origin || anchor.hasAttribute("download") || anchor.getAttribute("href").startsWith("#")) return;
   const route=parseRoute(anchor.href); if (!route) return;
+  workspace.activateFor(anchor);
   event.preventDefault();
   if (anchor.hasAttribute("data-search-pending")) return;
   if (anchor.hasAttribute("data-detail")) {
@@ -323,7 +348,13 @@ function handleReaderClick(event) {
   if (anchor.closest(".magnifier")) workspace.closeDetail(anchor);
   const lang=anchor.hasAttribute("data-language");
   if (lang) setPreference("reader","locale",route.locale).catch(()=>{});
-  navigate(anchor.href+(lang && !anchor.hash ? location.hash : ""), "push",
+  const target=new URL(anchor.href);
+  if (lang) {
+    const current=new URL(location.href);
+    for(const key of ["sel","continuous"]) if(current.searchParams.has(key)) target.searchParams.set(key,current.searchParams.get(key));
+    if(!target.hash) target.hash=current.hash;
+  }
+  navigate(target.href, "push",
     {keepScroll:lang,returnDetail,editionChoice:editionChoice(anchor,route)}).catch(errorBox);
 }
 // Own same-chapter fragment links before Unpoly tries to follow them.
@@ -372,11 +403,12 @@ async function start() {
   const entry = workspace.current();
   if (entry.anchor && entry.url === location.pathname + location.search + location.hash &&
       performance.getEntriesByType("navigation")[0]?.type === "reload") state.anchor = entry.anchor;
+  if (new URL(location.href).searchParams.get("continuous")==="1") workspace.current().continuous=true;
   const initial=(route.kind === "search" && (route.q || route.scope !== "all")) ||
     (route.kind === "chapter" && workspace.current().continuous) ? null : staticModel(document,route);
   if (initial) {
     cache.set(localized(route,route.locale),initial);
-    const preferred = location.hash ? null : await preferredEdition(route, initial);
+    const preferred = location.hash || new URL(location.href).searchParams.has("sel") ? null : await preferredEdition(route, initial);
     if (generation) return;
     if (preferred) return navigate(pathFor(preferred),"replace");
   }

@@ -82,10 +82,9 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     return tab.edge === "floating" ? "floating" : ["left","right"].includes(tab.edge) ? "horizontal" : "vertical";
   }
   function applySize(tab) {
-    const size = tab.sizes?.[sizeKey(tab)];
-    const percent = Number.isFinite(size) ? Math.min(80,Math.max(20,size)) + "%" : "";
-    view.style.setProperty("--detail-width",sizeKey(tab) === "horizontal" ? percent : "");
-    view.style.setProperty("--detail-size-height",sizeKey(tab) === "vertical" ? percent : "");
+    const percent = key=>Number.isFinite(tab.sizes?.[key]) ? Math.min(80,Math.max(20,tab.sizes[key])) + "%" : "";
+    view.style.setProperty("--detail-width",percent("horizontal"));
+    view.style.setProperty("--detail-size-height",percent("vertical"));
     if (panel?.tagName === "DIALOG") {
       const floating = tab.sizes?.floating;
       const dimension = key=>Number.isFinite(floating?.[key]) ? Math.min(95,Math.max(20,floating[key])) + "%" : "";
@@ -94,9 +93,9 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     }
   }
   function resize(tab, step) {
-    const key = sizeKey(tab);
-    const position = remember(trigger);
     const bounds = view.getBoundingClientRect(), box = panel.getBoundingClientRect();
+    const preferred = sizeKey(tab);
+    const key = preferred === "horizontal" && bounds.width <= 239 ? "vertical" : preferred;
     const actual = key === "horizontal" ? box.width/bounds.width*100 :
       key === "vertical" ? box.height/bounds.height*100 : box.width/innerWidth*100;
     const previous = tab.sizes?.[key] ?? actual;
@@ -105,21 +104,22 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
       width:clamp(box.width/innerWidth*100 + step*8,95),
       height:clamp(box.height/innerHeight*100 + step*8,80)
     } : clamp(previous + step*8);
+    const readingAnchor = key === "horizontal" || tab.edge === "top" ? remember(trigger) : null;
     tab.sizes = {...tab.sizes,[key]:size};
     applySize(tab);
+    restore(readingAnchor);
     save();
-    restore(position);
   }
   function focusReader() {
     (trigger?.isConnected ? trigger : pane.querySelector(".reading-pane-body")).focus({preventScroll:true});
   }
   function close(tab) {
-    const position = remember(trigger);
+    const readingAnchor = view.dataset.edge && view.dataset.edge !== "bottom" ? remember(trigger) : null;
     trail.length = 0;
     delete tab.detail;
     remove();
+    restore(readingAnchor);
     save();
-    restore(position);
     focusReader();
   }
   async function show(tab, route, anchor) {
@@ -128,8 +128,10 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     const data = await load(route);
     if (ticket !== version || !pane.isConnected) return;
     const edge = tab.edge ?? "bottom", floating = edge === "floating";
-    const position = remember(trigger);
     const refocus = panel?.contains(document.activeElement);
+    const oldEdge = view.dataset.edge ?? "floating";
+    const changesTrack = oldEdge !== edge && [oldEdge,edge].some(e=>["left","right","top"].includes(e));
+    const readingAnchor = changesTrack ? remember(trigger) : null;
     let previous;
     if (anchor?.hasAttribute("data-family-back")) {
       previous = trail.pop();
@@ -185,7 +187,9 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     if (floating && !panel.open) panel.showModal();
     if (previous) body.parentElement.scrollTop = previous.scroll;
     if (floating || refocus) panel.querySelector("[data-full]").focus({preventScroll:true});
-    restore(position);
+    // The bottom dock keeps the existing line wrapping and scroll offset.
+    // For an explicitly chosen side/top dock, retain the reading anchor.
+    restore(readingAnchor);
   }
   return {show, close, remove, applySize, get panel() {return panel;}};
 }

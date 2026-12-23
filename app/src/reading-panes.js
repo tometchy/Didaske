@@ -5,192 +5,274 @@ import { createDetails } from "./details.js";
 import { createVerseSelection } from "./verse-selection.js";
 import { newTab, readWorkspace, writeWorkspace } from "./workspace-state.js";
 
-export function createReadingPanes(app, {load, mountDetail, openPrimary, onError, native=false}) {
-  // Native storage survives closing the installed WebView. Browser tabs
-  // intentionally keep separate workspaces, including direct/static links.
+export function createReadingPanes(app, {load, mountDetail, mountPage, openPrimary, onActivate, onError, native=false}) {
   let storage, legacyStorage;
   try { legacyStorage = sessionStorage; } catch {}
   try { storage = native ? localStorage : legacyStorage; } catch {}
   const workspace = readWorkspace(storage,legacyStorage);
   const tab = () => workspace.tabs[workspace.index];
-  let locale, mountedEntry;
-  const selection = createVerseSelection();
+  const save = () => writeWorkspace(storage,workspace);
+  const panes = new Map();
+  let locale;
   const layout = document.createElement("div");
   layout.className = "reading-layout";
-  layout.innerHTML = '<div class="reading-row"><section class="reading-pane" data-pane="main"><div class="reading-pane-tools"></div><div class="pane-view"><div id="reading-main" class="reading-pane-body" role="tabpanel" tabindex="0"></div></div></section></div>';
-  const pane = layout.querySelector(".reading-pane");
-  const region = pane.querySelector(".reading-pane-body");
-  const bar = pane.querySelector(".reading-pane-tools");
-  const text = () => catalog[locale];
+  layout.innerHTML = '<div class="reading-pane-tools"></div><div class="reading-row"></div>';
+  const bar = layout.firstElementChild, row = layout.lastElementChild;
+  const active = () => panes.get(tab().id);
   const localUrl = url => {
     const route = parseRoute(url);
-    const target = localized(route, locale);
-    return target.includes("#") ? target : target + new URL(url, location.href).hash;
+    const original = new URL(url,location.href);
+    const target = new URL(localized(route,route.locale),location.href);
+    if (original.searchParams.has("sel")) target.searchParams.set("sel",original.searchParams.get("sel"));
+    if (original.searchParams.has("continuous")) target.searchParams.set("continuous",original.searchParams.get("continuous"));
+    if (!target.hash) target.hash = original.hash;
+    return target.pathname+target.search+target.hash;
   };
-  const save = () => writeWorkspace(storage,workspace);
-  const position = () => region.scrollTop;
-  const viewport = () => region.getBoundingClientRect();
 
-  function remember(trigger) {
-    const rect = viewport();
-    const visible = el => el && el.getBoundingClientRect().bottom > rect.top && el.getBoundingClientRect().top < rect.bottom;
-    let verse = trigger?.closest(".verse[id]");
-    if (!region.contains(verse) || !visible(verse)) verse = [...region.querySelectorAll(".verse[id]")].find(visible);
-    return {pixels:position(), id:verse?.id, offset:verse ? verse.getBoundingClientRect().top - rect.top : undefined};
-  }
-  function restore(anchor) {
-    if (!anchor) return;
-    const verse = anchor.id && document.getElementById(anchor.id);
-    let y = anchor.pixels;
-    if (verse && region.contains(verse)) {
+  function createPane(entry) {
+    const pane = document.createElement("section");
+    pane.className = "reading-pane";
+    pane.innerHTML = '<div class="pane-view"><div class="reading-pane-body" role="tabpanel" tabindex="0"></div></div>';
+    const region = pane.querySelector(".reading-pane-body");
+    const viewport = () => region.getBoundingClientRect();
+    const position = () => region.scrollTop;
+    const find = id => [...region.querySelectorAll("[data-pane-id],[id]")].find(el=>(el.dataset.paneId ?? el.id)===id);
+    function remember(trigger) {
       const rect = viewport();
-      const offset = Math.max(1 - verse.offsetHeight, Math.min(anchor.offset,
-        Math.max(0, rect.height - Math.min(48, verse.offsetHeight))));
-      y = position() + verse.getBoundingClientRect().top - rect.top - offset;
+      const visible = el => el && el.getBoundingClientRect().bottom > rect.top && el.getBoundingClientRect().top < rect.bottom;
+      let verse = trigger?.closest(".verse[id]");
+      if (!region.contains(verse) || !visible(verse)) verse = [...region.querySelectorAll(".verse[id]")].find(visible);
+      return {pixels:position(), id:verse?.dataset.paneId ?? verse?.id, offset:verse ? verse.getBoundingClientRect().top - rect.top : undefined};
     }
-    region.scrollTo(0,y);
-  }
-  const detail = createDetails(pane,{load,save,mount:mountDetail,onError,remember,restore});
-  function rememberCurrent() {
-    if (!mountedEntry || mountedEntry !== tab() || !region.isConnected) return;
-    mountedEntry.anchor = remember();
-    mountedEntry.scroll = position();
-    save();
-  }
-  // Save while reading, not only on a possibly missed window-close event.
-  let timer;
-  region.addEventListener("scroll", () => {
-    if (!timer) timer = setTimeout(() => {timer = undefined; rememberCurrent();}, 150);
-  }, {passive:true});
-  window.addEventListener("pagehide", rememberCurrent);
-  document.addEventListener("visibilitychange", () => {if (document.hidden) rememberCurrent();});
-
-  function tools() {
-    const t = text();
-    const tabs = workspace.tabs.map((entry,i) => {
-      const route = parseRoute(entry.url);
-      const name = esc([route?.source,entry.title ?? t.mainPanel].filter(Boolean).join(" · "));
-      const close = workspace.tabs.length > 1 && i === workspace.index ?
-        '<button data-close-tab aria-label="'+esc(t.closeTab)+'" title="'+esc(t.closeTab)+'">×</button>' : "";
-      return '<button id="tab-'+esc(entry.id)+'" role="tab" aria-controls="reading-main" data-tab="'+i+'" aria-selected="'+(i===workspace.index)+'" tabindex="'+(i===workspace.index ? 0 : -1)+'" title="'+name+'">'+name+'</button>'+close;
-    }).join("");
-    pane.setAttribute("aria-label",t.mainPanel);
-    region.setAttribute("aria-labelledby","tab-"+tab().id);
-    bar.innerHTML = '<div role="tablist" aria-label="'+esc(t.tabs)+'">'+tabs+'</div><button data-new-tab title="'+esc(t.newTab)+'" aria-label="'+esc(t.newTab)+'">＋<span>'+esc(t.newTab)+'</span></button>';
-    const current = bar.querySelector('[aria-selected="true"]');
-    current.parentElement.scrollLeft = current.offsetLeft + current.offsetWidth + (bar.querySelector("[data-close-tab]")?.offsetWidth ?? 0) - current.parentElement.clientWidth;
-  }
-  function mountContent(route) {
-    const entry = tab();
-    selection.mount(region,route);
-    if (route.kind === "chapter" && region.querySelector(".passage")) {
-      const toggle = document.createElement("label");
-      toggle.className = "continuous";
-      toggle.innerHTML = '<input type="checkbox" data-continuous '+(entry.continuous ? "checked" : "")+'> '+esc(text().continuous);
-      region.querySelector(".edition-switcher,.edition-line").after(toggle);
-      toggle.onchange = event => {
-        const anchor = remember();
-        const verse = anchor.id && document.getElementById(anchor.id);
-        const chapter = Number(verse?.closest(".passage")?.dataset.chapter) || route.chapter;
-        entry.continuous = event.target.checked;
-        const url = pathFor({...route,chapter});
-        anchor.id = anchor.id?.replace(/c\d+-v(\d+)$/, "v$1");
-        entry.url = url;
-        save();
-        openPrimary(url,{anchor,replace:true});
-      };
+    function restore(anchor) {
+      if (!anchor) return;
+      const verse = anchor.id && find(anchor.id);
+      let y = anchor.pixels;
+      if (verse) y = position() + verse.getBoundingClientRect().top - viewport().top - anchor.offset;
+      region.scrollTo(0,y);
     }
-    if (entry.detail && !detail.panel) {
-      const target = parseRoute(entry.detail);
-      if (target) {
-        if (entry.edge !== "floating") region.parentElement.dataset.edge = entry.edge ?? "bottom";
-        detail.applySize(entry);
-        void detail.show(entry,{...target,locale}).catch(error=>{detail.remove();onError(error);});
+    const detail = createDetails(pane,{load,save,mount:mountDetail,onError,remember,restore});
+    const selection = createVerseSelection(url=>{
+      const target=new URL(url,location.href);
+      if (entry.continuous && parseRoute(url)?.kind==="chapter") target.searchParams.set("continuous","1");
+      // A fragment that used to mark a search hit must not remain highlighted
+      // after that selection has been explicitly cleared.
+      if (!target.searchParams.has("sel") && /^#v[0-9]+$/.test(target.hash)) target.hash="";
+      entry.url=target.pathname+target.search+target.hash;
+      save();
+      if (entry===tab()) onActivate(entry,{replace:true});
+    });
+    let mountedUrl, pending, timer, namespaced;
+    function rememberCurrent() {
+      if (!mountedUrl || !region.isConnected) return;
+      entry.anchor=remember();
+      entry.scroll=position();
+      save();
+    }
+    region.addEventListener("scroll",()=>{
+      if (!timer) timer=setTimeout(()=>{timer=undefined;rememberCurrent();},150);
+    },{passive:true});
+    function identifiers(isActive) {
+      pane.dataset.pane=isActive ? "main" : entry.id;
+      region.id=isActive ? "reading-main" : "reading-"+entry.id;
+      if (namespaced || !isActive) {
+        if (namespaced !== !isActive) for (const element of region.querySelectorAll("[id]")) {
+          const original=element.dataset.paneId ?? element.id;
+          element.dataset.paneId=original;
+          element.id=isActive ? original : entry.id+"-"+original;
+        }
+      }
+      namespaced=!isActive;
+      if (detail.panel && detail.panel.tagName!=="DIALOG")
+        detail.panel.id=isActive ? "dock" : "dock-"+entry.id;
+    }
+    function jump(url,offset) {
+      const route=parseRoute(url);
+      let anchor="";
+      try {anchor=decodeURIComponent(new URL(url,location.href).hash.slice(1));} catch {}
+      const target=anchor ? find(anchor) : entry.continuous && route.kind==="chapter" && route.chapter>1 ?
+        region.querySelector('.passage[data-chapter="'+route.chapter+'"]') : null;
+      if (anchor && target && !new URL(url,location.href).searchParams.has("sel")) target.classList.add("pane-fragment");
+      if (offset==null && target) region.scrollBy(0,target.getBoundingClientRect().top-viewport().top);
+      else region.scrollTo(0,offset ?? 0);
+    }
+    function openSavedDetail(route) {
+      if (entry.detail && !detail.panel && (entry.edge!=="floating" || entry===tab())) {
+        const target=parseRoute(entry.detail);
+        if (target) void detail.show(entry,{...target,locale:route.locale}).catch(error=>{detail.remove();onError(error);});
       }
     }
-    tools();
-    save();
+    function mount(route,data,content,url) {
+      pending=null;
+      const oldRoute=mountedUrl && parseRoute(mountedUrl);
+      if (oldRoute && oldRoute.locale!==route.locale) detail.remove();
+      mountedUrl=url;
+      entry.title=data.title;
+      entry.url=url;
+      region.replaceChildren(...content);
+      namespaced=false;
+      selection.mount(region,route,url);
+      if (route.kind==="chapter" && region.querySelector(".passage")) {
+        const toggle=document.createElement("label");
+        toggle.className="continuous";
+        toggle.innerHTML='<input type="checkbox" data-continuous '+(entry.continuous ? "checked" : "")+'> '+esc(catalog[route.locale].continuous);
+        region.querySelector(".edition-switcher,.edition-line").after(toggle);
+        toggle.onchange=event=>{
+          activate(entry);
+          const anchor=remember(), verse=anchor.id && find(anchor.id);
+          const chapter=Number(verse?.closest(".passage")?.dataset.chapter) || route.chapter;
+          entry.continuous=event.target.checked;
+          anchor.id=anchor.id?.replace(/c\d+-v(\d+)$/,"v$1");
+          const target=new URL(pathFor({...route,chapter}),location.href);
+          if (entry.continuous) target.searchParams.set("continuous","1");
+          // Preserve selections in the chosen chapter; continuous URLs also
+          // restore selections from other chapters in the same book.
+          const prior=new URL(entry.url,location.href).searchParams.get("sel");
+          if (prior) {
+            const ids=JSON.parse(prior).filter(id=>entry.continuous || id[2]===chapter);
+            if (ids.length) target.searchParams.set("sel",JSON.stringify(ids));
+          }
+          save();
+          openPrimary(target.pathname+target.search,{anchor,replace:true});
+        };
+      }
+      identifiers(entry===tab());
+      openSavedDetail(route);
+      mountPage(region,route,entry===tab());
+      save();
+    }
+    async function hydrate() {
+      if (mountedUrl || pending || !entry.url) return;
+      const url=entry.url, route=parseRoute(url);
+      if (!route) return;
+      const task=pending={};
+      try {
+        const data=await load(route,entry.continuous);
+        if (pending!==task || !panes.has(entry.id)) return;
+        const doc=new DOMParser().parseFromString(data.html,"text/html");
+        mount(route,data,[doc.querySelector("#reader > main"),doc.querySelector("#reader > footer")].filter(Boolean),url);
+        // Wait until the persistent layout is attached after navigation.
+        requestAnimationFrame(()=>{if (region.isConnected) entry.anchor ? restore(entry.anchor) : jump(url,entry.scroll);});
+        tools();
+      } catch(error) {if (pending===task) {pending=null;onError(error);}}
+    }
+    function deactivate() {
+      // A detached modal is kept in tab state, but cannot block another tab.
+      if (detail.panel?.tagName==="DIALOG") detail.remove();
+      identifiers(false);
+    }
+    return {entry,pane,region,selection,detail,position,remember,restore,jump,rememberCurrent,identifiers,openSavedDetail,mount,hydrate,deactivate};
   }
 
-  function jump(url,offset) {
-    const route = parseRoute(url);
-    let anchor = "";
-    try {anchor = decodeURIComponent(new URL(url,location.href).hash.slice(1));} catch {}
-    const target = anchor ? document.getElementById(anchor) :
-      tab().continuous && route.kind === "chapter" && route.chapter > 1 ? region.querySelector('.passage[data-chapter="'+route.chapter+'"]') : null;
-    if (anchor && target && region.contains(target)) target.classList.add("pane-fragment");
-    if (offset == null && target && region.contains(target)) region.scrollBy(0,target.getBoundingClientRect().top - viewport().top);
-    else region.scrollTo(0,offset ?? 0);
+  function ensure() {
+    for (const entry of workspace.tabs) {
+      if (!panes.has(entry.id)) panes.set(entry.id,createPane(entry));
+      const p=panes.get(entry.id);
+      if (!p.pane.isConnected && p.pane.parentElement!==row) row.append(p.pane);
+    }
   }
-  function switchTab(index, closing=false) {
-    rememberCurrent();
-    detail.remove();
-    if (closing) workspace.tabs.splice(workspace.index,1);
-    workspace.index = Math.min(index,workspace.tabs.length-1);
-    const entry = tab();
-    entry.url = localUrl(entry.url);
+  function tools() {
+    const t=catalog[locale];
+    if (!t) return;
+    bar.innerHTML='<div role="tablist" aria-label="'+esc(t.tabs)+'">'+workspace.tabs.map((entry,i)=>{
+      const route=entry.url && parseRoute(entry.url);
+      const name=esc([route?.source,entry.title ?? t.mainPanel].filter(Boolean).join(" · "));
+      const close=workspace.tabs.length>1 && i===workspace.index ? '<button data-close-tab aria-label="'+esc(t.closeTab)+'" title="'+esc(t.closeTab)+'">×</button>' : "";
+      return '<button id="tab-'+esc(entry.id)+'" role="tab" aria-controls="'+(entry===tab()?"reading-main":"reading-"+esc(entry.id))+'" data-tab="'+i+'" aria-selected="'+(entry===tab())+'" tabindex="'+(entry===tab()?0:-1)+'" title="'+name+'">'+name+'</button>'+close;
+    }).join("")+'</div><button data-new-tab title="'+esc(t.newTab)+'" aria-label="'+esc(t.newTab)+'">＋<span>'+esc(t.newTab)+'</span></button>';
+    for (const p of panes.values()) {
+      p.region.setAttribute("aria-labelledby","tab-"+p.entry.id);
+      p.pane.setAttribute("aria-label",p.entry.title ?? t.mainPanel);
+    }
+    const selected=bar.querySelector('[aria-selected="true"]');
+    const tablist=selected?.parentElement;
+    if (tablist && selected.offsetLeft < tablist.scrollLeft) tablist.scrollLeft=selected.offsetLeft;
+    else if (tablist && selected.offsetLeft+selected.offsetWidth > tablist.scrollLeft+tablist.clientWidth) tablist.scrollLeft=selected.offsetLeft+selected.offsetWidth-tablist.clientWidth;
+    const nav=app.querySelector("#reader > header nav");
+    nav?.querySelector(".selection-tools")?.remove();
+    if (nav && active()) nav.append(active().selection.tools);
+  }
+  function activate(entry,notify=true) {
+    const index=workspace.tabs.indexOf(entry);
+    if (index<0 || index===workspace.index) return false;
+    active()?.rememberCurrent();
+    active()?.deactivate();
+    workspace.index=index;
+    if(entry.url) locale=parseRoute(entry.url)?.locale ?? locale;
+    active()?.identifiers(true);
     save();
-    openPrimary(entry.url,{switching:true,offset:entry.scroll,anchor:entry.anchor,replace:closing});
+    if (notify) onActivate(entry,{});
+    tools();
+    if (entry.url && notify) active()?.openSavedDetail(parseRoute(entry.url));
+    return true;
   }
-  layout.addEventListener("keydown",event => {
+  row.addEventListener("pointerdown",event=>{
+    const pane=event.target.closest(".reading-pane");
+    const p=[...panes.values()].find(item=>item.pane===pane);
+    if (p) activate(p.entry);
+  });
+  row.addEventListener("focusin",event=>{
+    const pane=event.target.closest(".reading-pane");
+    const p=[...panes.values()].find(item=>item.pane===pane);
+    if (p) activate(p.entry);
+  });
+  layout.addEventListener("keydown",event=>{
     if (!event.target.closest("[data-tab]") || !["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
     event.preventDefault();
-    const n = workspace.tabs.length, i = workspace.index;
-    const index = {ArrowLeft:(i+n-1)%n, ArrowRight:(i+1)%n, Home:0, End:n-1}[event.key];
-    if (index !== i) switchTab(index);
+    const n=workspace.tabs.length,i=workspace.index;
+    activate(workspace.tabs[{ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[event.key]]);
+    bar.querySelector('[aria-selected=true]')?.focus({preventScroll:true});
   });
-  layout.addEventListener("click", event => {
-    const button = event.target.closest(".reading-pane-tools button");
-    if (!button || mountedEntry !== tab()) return;
+  bar.addEventListener("click",event=>{
+    const button=event.target.closest("button");
+    if (!button) return;
     if (button.hasAttribute("data-new-tab")) {
-      const current = tab();
-      const entry = newTab(current.url);
-      if (!current.continuous) entry.anchor = remember();
+      const current=tab(), target=new URL(current.url,location.href);
+      target.searchParams.delete("sel");target.searchParams.delete("continuous");
+      const entry=newTab(target.pathname+target.search+target.hash);
       workspace.tabs.push(entry);
-      switchTab(workspace.tabs.length-1);
-    }
-    if (button.hasAttribute("data-close-tab")) switchTab(workspace.index,true);
-    if (button.hasAttribute("data-tab") && workspace.index !== Number(button.dataset.tab)) switchTab(Number(button.dataset.tab));
+      ensure();
+      activate(entry,false);
+      openPrimary(entry.url,{switching:true});
+    } else if (button.hasAttribute("data-close-tab")) {
+      const current=tab(), index=workspace.index, next=workspace.tabs[index===0?1:index-1];
+      activate(next);
+      panes.get(current.id)?.detail.remove();
+      panes.get(current.id)?.pane.remove();
+      panes.delete(current.id);
+      workspace.tabs.splice(workspace.tabs.indexOf(current),1);
+      workspace.index=workspace.tabs.indexOf(next);
+      save();tools();
+    } else if (button.hasAttribute("data-tab")) activate(workspace.tabs[Number(button.dataset.tab)]);
   });
+  window.addEventListener("pagehide",()=>{for(const p of panes.values()) p.rememberCurrent();});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden) for(const p of panes.values()) p.rememberCurrent();});
 
   return {
-    position, current:tab, anchor:remember, save:rememberCurrent,
-    select(id) {
-      const index = workspace.tabs.findIndex(entry=>entry.id===id);
-      if (index < 0 || workspace.index === index) return false;
-      rememberCurrent();
-      detail.remove();
-      workspace.index = index;
-      save();
-      return true;
+    position:()=>active()?.position() ?? 0, current:tab, anchor:()=>active()?.remember(), save:()=>active()?.rememberCurrent(),
+    select(id) {const entry=workspace.tabs.find(item=>item.id===id);return entry ? activate(entry,false) : false;},
+    activateFor(element) {
+      const p=[...panes.values()].find(p=>p.pane.contains(element));
+      if (p) activate(p.entry);
     },
-    show(route,anchor) {
-      if (mountedEntry !== tab()) return Promise.resolve();
-      return detail.show(tab(),route,anchor);
-    },
-    closeDetail() {detail.close(tab());},
-    escape(event) {
-      if (detail.panel && !document.querySelector("dialog[open]")) detail.close(tab());
-    },
-    restore(offset,anchor) {
-      if (anchor) restore(anchor);
-      else jump(location.href,offset);
-    },
+    show(route,anchor) {return active()?.detail.show(tab(),route,anchor) ?? Promise.resolve();},
+    closeDetail() {active()?.detail.close(tab());},
+    escape() {if (active()?.detail.panel && !document.querySelector("dialog[open]")) active().detail.close(tab());},
+    restore(offset,anchor) {if (anchor) active().restore(anchor);else active().jump(location.href,offset);},
     mount(route,data) {
-      const oldLocale = locale;
-      locale = route.locale;
-      const reader = app.querySelector("#reader");
-      const content = [reader.querySelector(":scope > main"),reader.querySelector(":scope > footer")];
-      const entry = tab();
-      if (entry.url !== localUrl(location.href)) delete entry.anchor;
-      Object.assign(entry,{title:data.title,url:localUrl(location.href)});
+      locale=route.locale;
+      ensure();
+      const reader=app.querySelector("#reader");
+      const content=[reader.querySelector(":scope > main"),reader.querySelector(":scope > footer")].filter(Boolean);
+      const entry=tab(), url=localUrl(location.href);
+      if (entry.url!==url) delete entry.anchor;
       reader.append(layout);
-      reader.querySelector("header nav").append(selection.tools);
-      region.replaceChildren(...content);
-      if (oldLocale && locale !== oldLocale) detail.remove();
-      mountedEntry = entry;
-      mountContent(route);
-      selection.refresh();
+      active().mount(route,data,content,url);
+      for (const p of panes.values()) {
+        p.identifiers(p.entry===entry);
+        if (p.entry!==entry) void p.hydrate();
+      }
+      tools();
     }
   };
 }

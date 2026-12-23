@@ -15,7 +15,7 @@ const patterns = {
   literaryWork: "Teksty/:author/:work", literaryEdition: "Teksty/:author/:work/:edition",
   literaryDivision: "Teksty/:author/:work/:edition/:division",
   literaryNote: "Teksty/:author/:work/:edition/:division/notes/:section/:ordinal",
-  tags: "Tag", tag: "Tag/:slug", literature: "Teksty", search: "Search", help: "Help", application: "App"
+  tags: "Tag", tag: "Tag/:slug", literature: "Teksty", search: "Search", help: "Help", application: "App", personalNotes: "Notes"
 };
 const segments = Object.entries(patterns).map(([kind, pattern]) => [kind, pattern.split("/").filter(Boolean)]);
 // Group contextual details with the passage that owns their source text.

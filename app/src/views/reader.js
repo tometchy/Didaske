@@ -286,7 +286,9 @@ export async function view(route, read, layers = {}, continuous = false) {
         const r={...route,source,book:row.abbr,chapter:row.chapter,verse:row.verse}, ref=[row.book_id,row.chapter,row.verse].join("/");
         const text=source==="TR" ? trText(row.text,strong.get(ref),r)
           : verseText(row.text,notes.get(ref),r,t);
-        return `<p>${link({...r,kind:"verse"},row.abbr+" "+row.chapter+","+row.verse,{detail:true})} <span lang="${esc(row.language)}"${alignment(source,row.book_id,row.chapter,row.verse)}>${text}</span></p>`;
+        const reference = esc(JSON.stringify({source,book:row.abbr,chapter:row.chapter,verse:row.verse,name:bookName(locale,row) || row.abbr}));
+        const compare = link({...r,kind:"verse"},"⇄",{detail:true,label:t.compare,className:"verse-compare"});
+        return `<p class="verse tag-verse"><span class="verse-tools" data-reference="${reference}"><span>${esc(row.abbr)} ${row.chapter}:${row.verse}</span>${compare}</span><span lang="${esc(row.language)}"${alignment(source,row.book_id,row.chapter,row.verse)}>${text}</span></p>`;
       }).join("");
       editions+=`<details name="tag-edition"${editions ? "" : " open"}><summary>${esc(source)}</summary>${body}${sourceCredit(source,t)}</details>`;
     }
@@ -295,6 +297,7 @@ export async function view(route, read, layers = {}, continuous = false) {
     return model(tag.title,`<p>${esc(tag.description)}</p><p>${ranges.map(r=>esc(r.fragment)).join(" · ")}</p>`+
       ((tokens.length || fathers.length || texts.some(row=>row.source_id==="F35-GRC")) ? layerSelector(t,layers) : "")+section(t.references,editions+fatherRows));
   }
+  if (kind === "personalNotes") return model(t.personalNotes, `<p>${esc(t.notesRequiresJavaScript)}</p>`);
   if (kind === "application") return model(t.application,downloadsView(locale));
   if (kind === "help") return model(t.help,`<p>${t.helpBody}</p><p>${t.helpDock}</p><p>${t.families.help}</p><p>${t.helpPanels}</p><p>${t.searchHelp}</p><p>${esc(t.licenseScope)} <a href="${basePath}LICENSE.txt">${esc(t.codeLicense)}</a> · <a href="${basePath}THIRD_PARTY_LICENSES.md">${esc(t.contentLicenses)}</a></p>`);
   return missing();

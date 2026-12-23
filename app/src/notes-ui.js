@@ -1,10 +1,18 @@
-import { getPreference, setPreference, getPending, saveNote, exportPending, resolveNote } from "./outbox.js";
+import { getPreference, setPreference, getPending, saveNote, exportPending, resolveNote, localNotes, saveLocalNote, adoptLocalNotes, importLocalNotes } from "./outbox.js";
+import { pathFor } from "./routes.js";
 import { syncOne } from "./notes-sync.js";
 import { connectPrivateNotes, needsInstallation, noteTitle } from "./notes-onboarding.js";
 
 const strings = {
   pl: {
-    title:"Prywatne notatki", configuration:"Logowanie wymaga zarejestrowanej aplikacji GitHub z włączonym Device Flow.",
+    title:"Logowanie przez GitHub",
+    webWarning:"UWAGA: Notatki są zapisywane tylko w tej przeglądarce. Nie są synchronizowane ani przechowywane permanentnie. Usunięcie danych przeglądarki spowoduje ich utratę. Aby synchronizować, pobierz aplikację Didaske.",
+    localWarning:"UWAGA: Notatki nie są synchronizowane, dopóki nie zalogujesz się przez GitHub. Są zapisywane na tym urządzeniu niezależnie od aktualizacji Biblii i aplikacji.",
+    guide:"Aplikacja – pobieranie i instrukcja logowania", notesLink:"Przejdź do notatek",
+    example:"# Moja pierwsza notatka\n\nTu możesz zapisywać przemyślenia, cytaty i odnośniki do Biblii. Zmień ten tekst lub utwórz nową notatkę.",
+    steps:"Kliknij przycisk poniżej. Otworzy się GitHub w przeglądarce. Wpisz kod pokazany w Didaske, zaloguj się (lub utwórz konto) i potwierdź dostęp aplikacji. Jeśli pojawi się wybór repozytorium, wybierz wyłącznie Notes, jeśli już je masz. Jeśli go nie masz, wróć do Didaske – aplikacja spróbuje utworzyć prywatne Notes automatycznie. Po powrocie lokalne notatki zostaną przypisane do tego konta i wysłane do prywatnego Notes.",
+    exportLocal:"Eksportuj lokalne notatki",importLocal:"Importuj notatki z pliku",imported:"Zaimportowano notatki.", syncing:"Synchronizowanie lokalnych notatek…",
+    titleLocal:"Notatki lokalne", configuration:"Logowanie wymaga zarejestrowanej aplikacji GitHub z włączonym Device Flow.",
     signIn:"Zaloguj przez GitHub", cancel:"Anuluj", code:"Wpisz ten kod na github.com/login/device",
     intro:"Zaloguj się lub utwórz konto w GitHub. Didaske zapisuje notatki w prywatnym miejscu o nazwie Notes. Jeśli go nie masz, aplikacja spróbuje utworzyć je automatycznie.",
     connecting:"Przygotowywanie prywatnych notatek…", authorize:"Potwierdź dostęp w GitHub",
@@ -20,7 +28,14 @@ const strings = {
     active:"Notatkę można zapisać na tym urządzeniu także bez internetu.", exportText:"Pobierz tekst edytora", busy:"Synchronizacja trwa w innym oknie."
   },
   en: {
-    title:"Private notes", configuration:"Sign-in requires a registered GitHub App with Device Flow enabled.",
+    title:"Sign in with GitHub",
+    webWarning:"WARNING: Notes are saved only in this browser. They are not synchronized or permanent. Clearing browser data will remove them. Download the Didaske application to synchronize notes.",
+    localWarning:"WARNING: Notes are not synchronized until you sign in with GitHub. Your notes are saved on this device independently of Bible and app updates.",
+    guide:"Application – download and sign-in instructions", notesLink:"Open notes",
+    example:"# My first note\n\nSave your reflections, quotations and Bible links here. Edit this text or create a new note.",
+    steps:"Click the button below. GitHub opens in your browser. Enter the code shown in Didaske, sign in (or create an account) and authorize the app. If asked to select repositories, choose only Notes if it already exists. If it does not, return to Didaske – the app will try to create private Notes automatically. On return, local notes will be assigned to this account and uploaded to private Notes.",
+    exportLocal:"Export local notes",importLocal:"Import notes from a file",imported:"Notes imported.", syncing:"Synchronizing local notes…",
+    titleLocal:"Local notes", configuration:"Sign-in requires a registered GitHub App with Device Flow enabled.",
     signIn:"Sign in with GitHub", cancel:"Cancel", code:"Enter this code at github.com/login/device",
     intro:"Sign in or create a GitHub account. Didaske saves notes in a private place called Notes. If you do not have one, the app will try to create it automatically.",
     connecting:"Preparing private notes…", authorize:"Confirm access in GitHub",
@@ -62,15 +77,18 @@ function download(text, filename, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function mountNotes(parent, locale) {
+export function mountNotes(parent, locale, {native=true,application=false}={}) {
   if (!parent || parent.querySelector(".private-notes")) return;
   const t = strings[locale];
   const panel = node("section");
   panel.className = "private-notes";
   const content = node("div"), status = node("p");
   status.setAttribute("role","status");
-  panel.append(node("h2",t.title),content,status);
-  (parent.querySelector(".page") ?? parent).append(panel);
+  if (application) panel.append(node("h2",t.title));
+  panel.append(content,status);
+  const body=parent.querySelector("[data-body]") ?? parent;
+  if (application) body.prepend(panel);
+  else body.replaceChildren(panel);
   let session, binding, connected = false, pollGeneration = 0, editor;
   let attemptedAccount = null, connectionError = null, renderGeneration = 0, waitingConsent = false;
   let editedText, savedText, activeActions = 0;
@@ -97,7 +115,7 @@ export function mountNotes(parent, locale) {
     return b;
   }
 
-  async function openEditor(row) {
+  async function openEditor(row,anonymous=false) {
     editor?.remove();
     editor = node("section");
     content.append(editor);
@@ -119,28 +137,91 @@ export function mountNotes(parent, locale) {
         editor.append(details);
       }
     }
+    let writing=Promise.resolve();
     button(row.state === "conflict" ? t.resolve : t.save, async () => {
       text.readOnly = true;
       try {
-        if (row.state === "conflict") {
+        if (anonymous) {
+          await writing;
+          if(savedText!==text.value) row=await saveLocalNote(row,text.value);
+        } else if (row.state === "conflict") {
           const remote = Object.hasOwn(row,"remote") ? row.remote : {blobSha:row.baseSha,markdown:row.baseMarkdown};
           await resolveNote(row,text.value,remote);
         } else {
           await saveNote({...row,markdown:text.value},row.revision);
         }
         if (editedText === text) savedText = text.value;
+        if (!anonymous && connected) {
+          const pending=(await getPending(row.accountId)).find(item=>item.path===row.path && item.repositoryId===row.repositoryId && item.branch===row.branch);
+          if (pending?.state==="pending") {
+            try { await syncOne(pending,{get,put}); } catch { /* Saved locally; retry remains available. */ }
+          }
+        }
         await show(); status.textContent = t.saved;
       } finally {
         text.readOnly = false;
       }
     },editor);
     button(t.exportText, () => download(text.value,row.path.split("/").pop(),"text/markdown;charset=utf-8"),editor);
+    if (anonymous) {
+      text.addEventListener("input",()=>{
+        const value=text.value;
+        activeActions++;
+        writing=writing.catch(()=>{}).then(async()=>{
+          row=await saveLocalNote(row,value);
+          if (editedText===text) savedText=value;
+          status.textContent=t.saved;
+        }).catch(()=>{status.textContent=t.failed+" "+t.retry;}).finally(()=>{activeActions--;});
+      });
+    }
     text.focus();
+  }
+
+  function navLink(label,kind) {
+    const a=node("a",label); a.href=pathFor({kind,locale}); return a;
+  }
+  function warning() {
+    const box=node("p",native?t.localWarning:t.webWarning);
+    box.className="notes-warning"; box.setAttribute("role","alert");
+    box.append(" ",navLink(t.guide,"application"));
+    content.append(box);
+  }
+  async function showLocal(current) {
+    const notes=await localNotes(t.example);
+    if (!current()) return;
+    content.append(node("h3",t.titleLocal));
+    button(t.newNote,async()=>{
+      const row=await saveLocalNote({path:"kdzj/notes/"+crypto.randomUUID()+".md",revision:0},"");
+      await openEditor(row,true);
+    });
+    for (const row of notes) button(noteTitle(row.markdown,t.untitled),()=>openEditor(row,true));
+    button(t.exportLocal,async()=>download(JSON.stringify({formatVersion:1,notes:await localNotes(t.example)},null,2),"didaske-local-notes.json","application/json"));
+  }
+  function importControl() {
+    const label=node("label",t.importLocal+" ");
+    const input=node("input"); input.type="file";input.accept=".json,application/json";
+    input.onchange=async()=>{
+      try {
+        const file=input.files[0];if(!file)return;
+        if(file.size>5*1024*1024)throw Error("FILE_TOO_LARGE");
+        const data=JSON.parse(await file.text());
+        if(data.formatVersion!==1)throw Error("INVALID_NOTE");
+        await importLocalNotes(data.notes);
+        await show(true);
+        status.textContent=t.imported;
+      } catch {status.textContent=t.failed;}
+    };
+    label.append(input);content.append(label);
   }
 
   async function show(retry = false) {
     const generation = ++renderGeneration;
     const current = () => panel.isConnected && generation === renderGeneration;
+    if (!native) {
+      content.replaceChildren(); warning(); await showLocal(current);
+      if(current())importControl();
+      return;
+    }
     const info = await invoke("github_status");
     if (!current()) return;
     if ((session?.id ?? null) !== (info.user?.id ?? null)) {
@@ -155,10 +236,16 @@ export function mountNotes(parent, locale) {
     if (!current()) return;
     binding = previous;
     content.replaceChildren();
-    if (!info.configured) { content.append(node("p",t.configuration)); return; }
+    if (!info.configured) {
+      if(application) content.append(node("p",t.configuration));
+      else {warning();await showLocal(current);if(current())importControl();}
+      return;
+    }
     if (!session) {
-      content.append(node("p",t.intro));
-      button(t.signIn, login);
+      if (application) {
+        content.append(node("p",t.intro),node("p",t.steps),node("p",t.consent));
+        button(t.signIn,login);
+      } else warning();
     } else {
       const account = session;
       if (!connected && (retry || attemptedAccount !== Number(account.id))) {
@@ -173,7 +260,17 @@ export function mountNotes(parent, locale) {
           await setPreference("notes","offlineAccount",next.accountId);
           if (!current()) return;
           binding = next;
+          // Seed once, even when the account had no Notes before this login.
+          await localNotes(t.example);
+          const verified=await invoke("github_status");
+          if(!current() || Number(verified.user?.id)!==binding.accountId) return;
+          const adopted=await adoptLocalNotes(binding);
           connected = true;
+          if (adopted.length) status.textContent=t.syncing;
+          const queued=(await getPending(binding.accountId)).filter(row=>row.kind==="note-upsert" && row.repositoryId===binding.repositoryId && row.branch===binding.branch && row.state==="pending");
+          for (const operation of queued) {
+            try {await syncOne(operation,{get,put});} catch {status.textContent=t.retry;}
+          }
           connectionError = null;
           waitingConsent = false;
         } catch (error) {
@@ -202,9 +299,25 @@ export function mountNotes(parent, locale) {
           });
         }
         button(t.retryConnect, () => show(true));
+        if (!application) warning();
       }
     }
-    if (!binding) return;
+    if (application && !connected) return;
+    if (application && connected) {
+      content.append(navLink(t.notesLink,"personalNotes"));
+    }
+    if (connected && retry) {
+      // Retrying/importing also dispatches prior pending work without losing it.
+      for (const operation of await adoptLocalNotes(binding)) {
+        try {await syncOne(operation,{get,put});} catch {status.textContent=t.retry;}
+      }
+    }
+    if (!binding) {
+      await showLocal(current);
+      if(current())importControl();
+      return;
+    }
+    if (!application) importControl();
     content.append(node("p",t.active));
     const target = { accountId:binding.accountId, repositoryId:binding.repositoryId, branch:binding.branch };
     button(t.newNote, () => openEditor({...target,path:"kdzj/notes/"+crypto.randomUUID()+".md",markdown:"",baseSha:null,revision:0}));
@@ -273,6 +386,11 @@ export function mountNotes(parent, locale) {
     if (rows.length) button(t.export, async () => download(await exportPending(binding.accountId,"note-upsert"),"didaske-pending.json","application/json"));
   }
 
+  window.addEventListener("didaske-github-session",function accountChanged() {
+    if (!panel.isConnected) {window.removeEventListener("didaske-github-session",accountChanged);return;}
+    if (!activeActions && (!editedText?.isConnected || editedText.value===savedText))
+      void show().catch(()=>{status.textContent=t.failed;});
+  });
   window.addEventListener("focus",function resumeConsent() {
     if (!panel.isConnected) { window.removeEventListener("focus",resumeConsent); return; }
     if (waitingConsent && !activeActions) {

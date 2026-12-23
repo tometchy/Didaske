@@ -14,7 +14,7 @@ for (const locale of ['pl','en']) {
     await expect(page.locator('[data-panel-menu]')).toHaveCount(0);
     await note.first().click();
     const first = await dock.locator('[data-full]').getAttribute('href');
-    await expect(page.locator('.pane-view')).toHaveAttribute('data-edge','bottom');
+    await expect(page.locator('[data-pane=main] .pane-view')).toHaveAttribute('data-edge','bottom');
     const oldHeight = (await dock.boundingBox()).height;
     await dock.locator('[data-detail-size="1"]').click();
     await expect.poll(async ()=>(await dock.boundingBox()).height).toBeGreaterThan(oldHeight);
@@ -22,7 +22,7 @@ for (const locale of ['pl','en']) {
     await note.last().click();
     const last = await note.last().getAttribute('href');
     await expect(dock.locator('[data-full]')).toHaveAttribute('href',last);
-    await expect(page.locator('.magnifier')).toHaveCount(1);
+    await expect(page.locator('[data-pane=main] .magnifier')).toHaveCount(1);
     expect((await dock.boundingBox()).height).toBeCloseTo(largerHeight,0);
 
     await page.locator('[data-new-tab]').click();
@@ -30,10 +30,12 @@ for (const locale of ['pl','en']) {
     await expect(dock).toHaveCount(0);
     await note.first().click();
     await dock.locator('[data-edge-select]').selectOption('right');
-    await expect(page.locator('.pane-view')).toHaveAttribute('data-edge','right');
-    const oldWidth = (await dock.boundingBox()).width;
+    await expect(page.locator('[data-pane=main] .pane-view')).toHaveAttribute('data-edge','right');
+    const narrow = (await page.locator('[data-pane=main]').boundingBox()).width <= 240;
+    const dimension = narrow ? "height" : "width";
+    const oldSize = (await dock.boundingBox())[dimension];
     await dock.locator('[data-detail-size="-1"]').click();
-    await expect.poll(async ()=>(await dock.boundingBox()).width).toBeLessThan(oldWidth);
+    await expect.poll(async ()=>(await dock.boundingBox())[dimension]).toBeLessThan(oldSize);
     const width = (await dock.boundingBox()).width;
 
     await page.locator('[data-new-tab]').click();
@@ -51,14 +53,18 @@ for (const locale of ['pl','en']) {
     await expect(modal.locator('[data-full]')).toHaveAttribute('href',last);
     await page.keyboard.press('Escape');
     await tabs.nth(1).click();
-    await expect(page.locator('.pane-view')).toHaveAttribute('data-edge','right');
+    await expect(page.locator('[data-pane=main] .pane-view')).toHaveAttribute('data-edge','right');
     await expect(dock.locator('[data-full]')).toHaveAttribute('href',first);
-    expect((await dock.boundingBox()).width).toBeCloseTo(width,0);
+    const pane = await page.locator('[data-pane=main]').boundingBox();
+    if(pane.width>240 || narrow) expect((await dock.boundingBox()).width).toBeLessThan(width);
+    if(pane.width<=240) expect((await dock.boundingBox()).width).toBeCloseTo(pane.width-1,0);
     await tabs.first().click();
-    await expect(page.locator('.pane-view')).toHaveAttribute('data-edge','bottom');
+    await expect(page.locator('[data-pane=main] .pane-view')).toHaveAttribute('data-edge','bottom');
     await expect(dock.locator('[data-full]')).toHaveAttribute('href',last);
     expect((await dock.boundingBox()).height).toBeCloseTo(largerHeight,0);
-    await expect(page.locator('.reading-pane')).toHaveCount(1);
+    await expect(page.locator('.reading-pane')).toHaveCount(3);
+    const widths=await page.locator('.reading-pane').evaluateAll(panes=>panes.map(p=>p.getBoundingClientRect().width));
+    expect(Math.max(...widths)-Math.min(...widths)).toBeLessThan(2);
     await page.locator('#v16').scrollIntoViewIfNeeded();
     await expect(page).toHaveScreenshot(locale+'-reading-panels.png');
   });

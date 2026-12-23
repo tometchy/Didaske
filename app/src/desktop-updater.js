@@ -54,7 +54,7 @@ function render() {
     settings.append(element("h2", t.title), checkButton);
     if (actions) settings.append(...actions());
     if (outcome) settings.append(message(t[outcome]));
-    (application.querySelector(".page") ?? application).prepend(settings);
+    (application.querySelector("[data-body]") ?? application).append(settings);
   }
 }
 
