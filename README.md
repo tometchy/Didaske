@@ -148,5 +148,5 @@ Accepted changes become visible in the public reader when the matching snapshot 
 
 Read the [development ADRs](docs/adr/README.md) for decisions and historical verification evidence; consult current issues, PRs and applicable release gates for active work. The [roadmap](docs/migration/migration-roadmap.md) records the complete migration and cutover criteria. Public web reading is anonymous and read-only. Native GitHub sign-in requires registration of a GitHub App and a configured build.
 
-The transferred texts retain their original notices. Application code is licensed under the root [LICENSE](LICENSE). Source and channel-specific conditions are recorded in the [redistribution matrix](docs/migration/repository-audit.md).
+Didaske's own application code is licensed under GNU GPL v3 only (see [LICENSE](LICENSE)). Third-party Bible translations, literature, dictionaries, annotations, editorial materials and their derived data retain their own rights and terms; they are not relicensed under the GPL by inclusion in this repository or an application bundle. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the scope, attribution, source-specific terms and fork/redistribution guidance, and the [redistribution matrix](docs/migration/repository-audit.md) for outstanding channel-specific gates.
 

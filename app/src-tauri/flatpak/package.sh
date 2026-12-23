@@ -15,6 +15,8 @@ install -Dm644 "$assets/../icons/icon.png" "$stage/app/files/share/icons/hicolor
 install -Dm644 "$assets/../icons/256x256.png" "$stage/app/files/share/icons/hicolor/256x256/apps/$app_id.png"
 install -Dm644 "$assets/../icons/512x512.png" "$stage/app/files/share/icons/hicolor/512x512/apps/$app_id.png"
 install -Dm644 "$assets/../../public/favicon.svg" "$stage/app/files/share/icons/hicolor/scalable/apps/$app_id.svg"
+install -Dm644 "$assets/../../../LICENSE" "$stage/app/files/share/licenses/$app_id/LICENSE"
+install -Dm644 "$assets/../../../THIRD_PARTY_LICENSES.md" "$stage/app/files/share/licenses/$app_id/THIRD_PARTY_LICENSES.md"
 flatpak build-finish --command=didaske --socket=wayland --socket=fallback-x11 \
   --share=ipc --share=network --device=dri "$stage/app"
 flatpak build-export "$stage/repo" "$stage/app" dev

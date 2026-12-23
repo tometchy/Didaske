@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const root = new URL("../../", import.meta.url);
+const read = path => readFileSync(new URL(path, root), "utf8");
+
+test("Web and native builds carry the original code and third-party notices", () => {
+  assert.equal(read("app/public/LICENSE.txt"), read("LICENSE"));
+  assert.equal(read("app/public/THIRD_PARTY_LICENSES.md"), read("THIRD_PARTY_LICENSES.md"));
+  const inventory = read("THIRD_PARTY_LICENSES.md");
+  for (const id of ["TNP", "UBG", "KJV", "TR", "F35-GRC", "F35-ENG", "Ignatius", "Philo", "Maciej Rapacz"]) assert.ok(inventory.includes(id), id);
+  assert.match(inventory, /https:\/\/swch\.pl\/tnp\/tnp\.pdf/);
+  assert.match(inventory, /All rights reserved/);
+  assert.match(inventory, /not an additional restriction on GPL-covered code/);
+});
+
+test("Both Flatpak packaging paths install separate license notices", () => {
+  const prefix = "app/src-tauri/flatpak/";
+  const manifest = JSON.parse(read(prefix + "alpha-manifest.json"));
+  const module = manifest.modules.find(item => item.name === "didaske");
+  for (const file of ["LICENSE", "THIRD_PARTY_LICENSES.md"]) {
+    assert.ok(module.sources.some(source => source.path === file), file);
+    assert.ok(module["build-commands"].some(command => command.startsWith("install -Dm644 " + file + " ") && command.endsWith("/" + file)), file);
+    for (const script of ["alpha-package.sh", "package.sh"]) assert.ok(read(prefix + script).includes("../../../" + file), script + ": " + file);
+  }
+});

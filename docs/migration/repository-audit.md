@@ -84,7 +84,7 @@ Port fixtures for accents/breathings/iota subscript, repeated words, movable nu,
 
 ## Provenance and distribution gates
 
-These are evidence-based release questions, not a legal determination. A code license never relicenses source texts. Preserve separate credits and source fingerprints. Obtain owner review before redistributing a new artifact where the recorded grant does not clearly cover it.
+These are evidence-based release questions, not a legal determination. A code license never relicenses source texts. Preserve separate credits and source fingerprints. See the [current content-license inventory](../../THIRD_PARTY_LICENSES.md) for scope, newer editions and fork-specific guidance. Obtain owner review before redistributing a new artifact where the recorded grant does not clearly cover it.
 
 | Source | Evidence in checkout | Planned gate |
 | --- | --- | --- |
@@ -103,7 +103,7 @@ For the first data PR record the decision for each channel below in the source m
 
 | Source | Full verse/entry HTML on Pages | Public search index / full reference ZIP | Offline download / stores |
 | --- | --- | --- | --- |
-| TNP | Conditional on preserving the authorized text and attribution. The existing Razor notice credits permission from Świadome Chrześcijaństwo. | Confirm the noncommercial grant covers full machine-readable distribution and the proposed reference contents. | Confirm the noncommercial grant covers each channel and store terms. |
+| TNP | Conditional on the publisher's general permission for electronic, unchanged-text redistribution without financial benefit; preserve attribution. Didaske relies on the public notice, not an individual grant. | Confirm the noncommercial grant covers full machine-readable distribution and the proposed reference contents. | Confirm the noncommercial grant covers each channel and store terms. |
 | UBG, KJV, TR, GNT/Strong | Hold for source-specific proof and applicable territories. | Hold. Use reviewed per-field digests in the ZIP only where legally appropriate. | Hold until permission covers bundling and redistribution. |
 | Primary Greek-Polish and supplement | Conditional per underlying entry, provenance, attribution and license. Hold unresolved GNT records. | Same entry-level gate for the public projection and ZIP. | Check NC/SA and store terms per component, with separate notices. |
 | Ignatius TEI and derived passages | Conditional on credit, change notice and retained CC BY-SA terms. | Carry notices and provenance through the ZIP and search projection. | Preserve license text and assess the selected distribution terms. |
