@@ -247,3 +247,82 @@ export async function resolveNote(operation, markdown, remote) {
     return row;
   });
 }
+
+// Anonymous notes live with preferences, not in the replaceable corpus DB.
+// The migration into the account-scoped outbox and removal from the local list
+// are one IndexedDB transaction. No note is lost on a failed or repeated login.
+const anonymousKey = ["notes-local","v1"];
+const notePathPattern = /^kdzj\/notes\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\.md$/i;
+export async function localNotes(example) {
+  return transact("preferences","readwrite",async tx=>{
+    const store=tx.objectStore("preferences");
+    let entry=await resultOf(store.get(anonymousKey));
+    if (!entry) {
+      entry={scope:anonymousKey[0],key:anonymousKey[1],value:[{
+        path:"kdzj/notes/"+crypto.randomUUID()+".md",markdown:example,revision:1
+      }]};
+      await resultOf(store.put(entry));
+    }
+    return entry.value;
+  });
+}
+export async function saveLocalNote(row, markdown) {
+  if (!notePathPattern.test(row.path) || typeof markdown!=="string") throw new Error("INVALID_NOTE");
+  return transact("preferences","readwrite",async tx=>{
+    const store=tx.objectStore("preferences");
+    const entry=await resultOf(store.get(anonymousKey));
+    if (!entry) throw new Error("STALE_EDITOR");
+    const existing=entry.value.find(item=>item.path===row.path);
+    const stale=(existing?.revision ?? 0)!==row.revision;
+    const next={path:stale?"kdzj/notes/"+crypto.randomUUID()+".md":row.path,markdown,revision:stale?1:row.revision+1};
+    entry.value=entry.value.filter(item=>item.path!==next.path).concat(next);
+    await resultOf(store.put(entry));
+    return next;
+  });
+}
+export async function importLocalNotes(notes) {
+  if (!Array.isArray(notes) || !notes.every(row=>row && notePathPattern.test(row.path) && typeof row.markdown==="string"))
+    throw new Error("INVALID_NOTE");
+  return transact("preferences","readwrite",async tx=>{
+    const store=tx.objectStore("preferences");
+    const entry=await resultOf(store.get(anonymousKey)) ?? {scope:anonymousKey[0],key:anonymousKey[1],value:[]};
+    for (const note of notes) {
+      if (entry.value.some(row=>row.markdown===note.markdown && row.path===note.path)) continue;
+      const path=entry.value.some(row=>row.path===note.path) ? "kdzj/notes/"+crypto.randomUUID()+".md" : note.path;
+      entry.value.push({path,markdown:note.markdown,revision:1});
+    }
+    await resultOf(store.put(entry));
+  });
+}
+export async function adoptLocalNotes(binding) {
+  if (![binding.accountId,binding.repositoryId].every(id=>Number.isSafeInteger(id)&&id>0) || !binding.branch)
+    throw new Error("INVALID_NOTE");
+  // Hash before opening the transaction (IDB may auto-close while awaiting crypto).
+  const snapshot=await transact("preferences","readonly",async tx=>(await resultOf(tx.objectStore("preferences").get(anonymousKey)))?.value ?? []);
+  const prepared=await Promise.all(snapshot.map(async row=>({...row,payloadHash:await hashText(row.markdown)})));
+  return transact(["preferences",pending],"readwrite",async tx=>{
+    const preferences=tx.objectStore("preferences"), queue=tx.objectStore(pending);
+    const entry=await resultOf(preferences.get(anonymousKey));
+    if (!entry?.value.length) return [];
+    const adopted=[];
+    for (const draft of prepared) {
+      if (!entry.value.some(row=>row.path===draft.path && row.revision===draft.revision && row.markdown===draft.markdown)) continue;
+      let path=draft.path;
+      const target=[binding.accountId,binding.repositoryId,binding.branch,path];
+      const existing=await resultOf(queue.index("target").get(target));
+      if (existing?.markdown===draft.markdown && existing.state==="pending") {
+        adopted.push(existing);
+      } else {
+        if (existing) path="kdzj/notes/"+crypto.randomUUID()+".md";
+        const now=new Date().toISOString();
+        const operation={...binding,path,markdown:draft.markdown,payloadHash:draft.payloadHash,baseSha:null,baseMarkdown:null,
+          operationId:crypto.randomUUID(),revision:1,formatVersion:1,kind:"note-upsert",state:"pending",alternatives:[],createdAt:now,updatedAt:now};
+        await resultOf(queue.add(operation));
+        adopted.push(operation);
+      }
+      entry.value=entry.value.filter(row=>row.path!==draft.path);
+    }
+    await resultOf(preferences.put(entry));
+    return adopted;
+  });
+}

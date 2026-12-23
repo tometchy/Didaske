@@ -384,3 +384,31 @@ body:has(#word-table tr:target) #app{display:none}
 @media (pointer:coarse) {
   .search-filter-overflow { min-height:44px; }
 }
+
+/* Each tab is a real reader column. Docked details overlay the column rather
+   than reflowing scripture. A stable scrollbar gutter also prevents wrapping. */
+.reading-row { flex-direction:row; overflow:hidden; }
+.reading-row > .reading-pane { flex:1 1 0; border-inline-end:1px solid var(--rule); }
+.reading-row > .reading-pane:last-child { border-inline-end:0; }
+.reading-pane-body { container-type:inline-size; scrollbar-gutter:stable; }
+.pane-view { position:relative; display:block; overflow:hidden; }
+.pane-view > .reading-pane-body { height:100%; }
+.pane-view[data-edge] > .magnifier:not(dialog) { position:absolute; z-index:1; margin:0; box-shadow:0 0 .65rem #29323a26; }
+.pane-view[data-edge=bottom] > .magnifier { inset:auto 0 0; height:var(--detail-size-height,var(--detail-height,36%)); }
+.pane-view[data-edge=top] > .magnifier { inset:0 0 auto; height:var(--detail-size-height,var(--detail-height,36%)); }
+.pane-view[data-edge=left] > .magnifier { inset:0 auto 0 0; width:var(--detail-width,38%); }
+.pane-view[data-edge=right] > .magnifier { inset:0 0 0 auto; width:var(--detail-width,38%); }
+.passage .verse { grid-template-columns:1.7rem minmax(0,1fr); }
+.verse-tools { flex-direction:column; }
+.tag-verse { grid-template-columns:3.3rem minmax(0,1fr); }
+.tag-verse .verse-number { height:auto; min-height:1.9rem; white-space:normal; overflow-wrap:anywhere; }
+.reading-pane-tools { width:100%; }
+.share-verses { position:relative; }
+.share-verses > summary { cursor:pointer; padding:.28rem .7rem; border:1px solid var(--rule); border-radius:.25rem; background:var(--paper); color:var(--ink); }
+.share-verses > div { position:absolute; z-index:5; right:0; min-width:max-content; background:var(--paper); padding:.3rem; border:1px solid var(--rule); border-radius:.3rem; box-shadow:0 .25rem .6rem #0002; }
+.share-verses button { display:block; width:100%; text-align:start; }
+.notes-warning { border:2px solid #9a422f; background:#fff0dd; padding:1rem; font-weight:700; border-radius:.35rem; }
+.private-notes { margin-block:0 2rem; }
+.pane-view[data-edge=bottom] { display:grid; grid-template-rows:minmax(0,1fr) var(--detail-size-height,var(--detail-height,36%)); }
+.pane-view[data-edge=bottom] > .reading-pane-body { height:auto; }
+.pane-view[data-edge=bottom] > .magnifier:not(dialog) { position:relative; inset:auto; height:auto; }

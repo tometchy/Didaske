@@ -21,8 +21,8 @@ function normalize(entry) {
   return result;
 }
 
-// One ordered tab strip replaces the old split grid. Preserve every old
-// reading tab, with the primary pane's previously selected tab active.
+// Preserve every old reading tab as a visible column, with the primary
+// pane's previously selected tab active.
 export function readWorkspace(storage, legacyStorage = storage) {
   try {
     const saved = JSON.parse(storage.getItem(workspaceKey));

@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {markdown,readSelection,selectionUrl,verseId} from "../../app/src/verse-selection.js";
+const v=(verse,chapter=3)=>({kind:"chapter",locale:"pl",source:"TNP",book:"J",name:"Ewangelia Jana",chapter,verse,text:"Text "+verse});
+test("Share URLs encode exact verse identities, retain other parameters and round-trip nonconsecutive selections",()=>{
+  const ids=new Set([verseId(v(16)),verseId(v(18)),verseId(v(1,4))]);
+  const url=selectionUrl("/pl/Biblia/TNP/J/3/?continuous=1#v16",ids);
+  assert.deepEqual(readSelection(url),ids);
+  assert.match(url,/continuous=1/);
+  assert.match(url,/#v16$/);
+  assert.equal(selectionUrl(url,new Set()),"/pl/Biblia/TNP/J/3/?continuous=1#v16");
+  assert.equal(readSelection("/pl/Biblia/TNP/J/4/").size,0);
+  assert.equal(readSelection("/pl/Biblia/TNP/J/4/?sel=bad").size,0);
+});
+test("Markdown groups consecutive verses and uses level-three linked headings",()=>{
+  const text=markdown([v(16),v(15),v(18),v(1,4)]);
+  assert.match(text,/^### \[Ewangelia Jana 3:15–16\]\(https:\/\/didaske.com\/pl\/Biblia\/TNP\/J\/3\/#v15\)/);
+  assert.match(text,/### \[Ewangelia Jana 3:18\]/);
+  assert.match(text,/### \[Ewangelia Jana 4:1\]/);
+  assert.doesNotMatch(text,/> 17\./);
+});

@@ -36,3 +36,41 @@ test('Two windows preserve concurrent drafts and reject stale acknowledgements',
   expect(await b.evaluate(args => queue.acknowledge(...args),[clean,cleanProof,newLease])).toBe(true);
   expect((await b.evaluate(() => queue.getPending(12))).map(x=>x.operationId)).toEqual([saved.operationId]);
 });
+
+test('Anonymous notes survive reload and migrate atomically once to a validated account', async ({page,context,baseURL})=>{
+  await context.route('**/__test__/outbox.js',r=>r.fulfill({
+    path:path.resolve(__dirname,'../../app/src/outbox.js'),contentType:'text/javascript'
+  }));
+  await page.goto(baseURL+'/en/');
+  const original=await page.evaluate(async()=>{
+    const q=await import('/__test__/outbox.js');
+    const [example]=await q.localNotes('# Example');
+    return q.saveLocalNote(example,'# My edited example');
+  });
+  await page.reload();
+  const result=await page.evaluate(async()=>{
+    const q=await import('/__test__/outbox.js');
+    const before=await q.localNotes('# Do not re-seed');
+    const binding={accountId:72,repositoryId:91,branch:'main'};
+    const first=await q.adoptLocalNotes(binding);
+    const second=await q.adoptLocalNotes(binding);
+    return {before,first,second,remaining:await q.localNotes('# Do not re-seed'),other:await q.getPending(73)};
+  });
+  expect(result.before.map(row=>row.markdown)).toEqual([original.markdown]);
+  expect(result.first).toHaveLength(1);
+  expect(result.first[0]).toMatchObject({path:original.path,markdown:original.markdown,baseSha:null,accountId:72});
+  expect(result.second).toEqual([]);
+  expect(result.remaining).toEqual([]);
+  expect(result.other).toEqual([]);
+});
+
+test('Web Notes advertises local-only storage and retains edits across reloads',async({page})=>{
+  await page.goto('/en/Notes/');
+  await expect(page.getByRole('alert')).toContainText('only in this browser');
+  await page.getByRole('button',{name:'My first note'}).click();
+  await page.locator('.private-notes textarea').fill('# Local Bible study');
+  await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
+  await page.reload();
+  await page.getByRole('button',{name:'Local Bible study'}).click();
+  await expect(page.locator('.private-notes textarea')).toHaveValue('# Local Bible study');
+});

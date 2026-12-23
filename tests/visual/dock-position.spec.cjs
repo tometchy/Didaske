@@ -31,3 +31,15 @@ test('Move the selected note to every edge and continue reading in the same tab'
   await expect(dialog).toHaveCount(0);
   await expect(dock).toHaveCount(0);
 });
+
+test('Opening and closing the default magnifier never changes verse geometry',async({page})=>{
+  await page.goto('/en/Biblia/TNP/J/3/');
+  const verse=page.locator('#v16');
+  await verse.evaluate(el=>el.scrollIntoView({block:'start'}));
+  const rect=await verse.boundingBox();
+  await verse.locator('sup a').first().click();
+  await expect(page.locator('#dock')).toBeVisible();
+  expect(await verse.boundingBox()).toEqual(rect);
+  await page.locator('#dock [data-close]').click();
+  expect(await verse.boundingBox()).toEqual(rect);
+});

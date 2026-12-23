@@ -95,7 +95,6 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
   }
   function resize(tab, step) {
     const key = sizeKey(tab);
-    const position = remember(trigger);
     const bounds = view.getBoundingClientRect(), box = panel.getBoundingClientRect();
     const actual = key === "horizontal" ? box.width/bounds.width*100 :
       key === "vertical" ? box.height/bounds.height*100 : box.width/innerWidth*100;
@@ -108,18 +107,17 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     tab.sizes = {...tab.sizes,[key]:size};
     applySize(tab);
     save();
-    restore(position);
+    // Overlay placement leaves the reading scroll and line breaks unchanged.
   }
   function focusReader() {
     (trigger?.isConnected ? trigger : pane.querySelector(".reading-pane-body")).focus({preventScroll:true});
   }
   function close(tab) {
-    const position = remember(trigger);
     trail.length = 0;
     delete tab.detail;
     remove();
     save();
-    restore(position);
+    // Overlay placement leaves the reading scroll and line breaks unchanged.
     focusReader();
   }
   async function show(tab, route, anchor) {
@@ -128,7 +126,6 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     const data = await load(route);
     if (ticket !== version || !pane.isConnected) return;
     const edge = tab.edge ?? "bottom", floating = edge === "floating";
-    const position = remember(trigger);
     const refocus = panel?.contains(document.activeElement);
     let previous;
     if (anchor?.hasAttribute("data-family-back")) {
@@ -185,7 +182,7 @@ export function createDetails(pane, {load, mount, save, remember, restore, onErr
     if (floating && !panel.open) panel.showModal();
     if (previous) body.parentElement.scrollTop = previous.scroll;
     if (floating || refocus) panel.querySelector("[data-full]").focus({preventScroll:true});
-    restore(position);
+    // Overlay placement leaves the reading scroll and line breaks unchanged.
   }
   return {show, close, remove, applySize, get panel() {return panel;}};
 }

@@ -4,8 +4,8 @@ import { composeSearch, maxSearchLength, routeSearchFilters, searchParts } from 
 
 export const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export function link(route, text, options = {}) {
-  const { detail, fragment = "", label, lang, className } = options;
-  const href = pathFor(route) + (fragment ? "#" + encodeURIComponent(fragment) : "");
+  const { detail, fragment = "", label, lang, className, query = "" } = options;
+  const href = pathFor(route) + query + (fragment ? "#" + encodeURIComponent(fragment) : "");
   return `<a href="${esc(href)}"${detail ? ' data-detail' : ''}${label ? ` aria-label="${esc(label)}"` : ''}${lang ? ` lang="${esc(lang)}"` : ''}${className ? ` class="${esc(className)}"` : ''}>${esc(text)}</a>`;
 }
 export const grid = (items, className = "") => `<ul class="grid ${className}">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
@@ -33,7 +33,7 @@ export function searchFormMarkup(route, header = false) {
 export function chrome(route, model) {
   const { locale } = route, t = catalog[locale];
   const other = locale === "pl" ? "en" : "pl";
-  const nav = ["catalog","literature","dictionary","tags","search"];
+  const nav = ["catalog","literature","dictionary","tags","personalNotes","search"];
   return `<div id="reader"><a class="skip" href="#main-content">${esc(t.skip)}</a><header><div class="top"><a class="brand" href="${pathFor({kind:"home",locale})}">Didaske</a>${route.kind === "search" ? searchFormMarkup(route,true) : ""}<div class="tools"><a href="${pathFor({kind:"help",locale})}">${t.help}</a><a class="language" data-language href="${esc(localized(route,other))}" hreflang="${other}" lang="${other}" aria-label="${t.language} · ${other === "en" ? "English" : "Polski"}">${other === "en" ? "English" : "Polski"}</a></div></div><nav aria-label="${esc(t.navigation)}">${nav.map(kind => link({ kind,locale },t[kind], {className: model.group === kind ? "active" : ""})).join("")}</nav></header><main id="main-content" up-main tabindex="-1"><div class="page"><div class="crumbs">${(model.crumbs ?? []).join('<span aria-hidden="true">/</span>')}</div><h1>${esc(model.title)}</h1><div data-body>${model.body}</div></div></main><footer><span>Didaske</span><div>${["application","help"].map(kind => link({kind,locale},t[kind])).join("")}</div></footer></div>`;
 }
 export function documentHtml(route, model, assets, study = "") {

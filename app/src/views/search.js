@@ -49,7 +49,7 @@ export async function searchView(route, read) {
     const coreItems = core.map(hit => {
       const anchor = hit.kind === "entry" ? link(to("entry", {key:hit.target}), hit.target, {detail:true}) :
         link(to("chapter", {source:hit.source_id, book:hit.target, chapter:hit.chapter}),
-          `${hit.source_id} · ${hit.target} ${hit.chapter},${hit.verse}`, {fragment:"v" + hit.verse});
+          `${hit.source_id} · ${hit.target} ${hit.chapter},${hit.verse}`, {fragment:"v" + hit.verse, query:"?sel="+encodeURIComponent(JSON.stringify([[hit.source_id,hit.target,hit.chapter,hit.verse]]))});
       return result(anchor, hit.text, hit.language);
     });
     const litItems = literary.map(hit => {

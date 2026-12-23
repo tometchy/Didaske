@@ -82,7 +82,7 @@ function* literatureRoutes() {
   }
 }
 function* inventory() {
-  for (const kind of ["home","catalog","help","application","literature","fathers","author","tags","dictionary","search"]) yield {kind};
+  for (const kind of ["home","catalog","help","application","personalNotes","literature","fathers","author","tags","dictionary","search"]) yield {kind};
   yield* literatureRoutes();
   for (const {slug} of read("tags")) yield {kind:"tag",slug};
   for (const {work_id:work} of read("works")) {
