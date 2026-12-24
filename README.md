@@ -24,12 +24,12 @@ Open the successful run for the commit you want, then download its artifact from
 | Target | Build artifacts |
 | --- | --- |
 | Linux x86‑64 and ARM64, glibc | Bare executable, development AppImage and Flatpak from [Verify installed reader](https://github.com/tometchy/Didaske/actions/workflows/native.yml) |
-| Linux ARM64, musl | Bare executable from [Build postmarketOS ARM64 preview](https://github.com/tometchy/Didaske/actions/workflows/postmarketos.yml) |
+| Linux ARM64, musl | postmarketOS preview bundle with a user-local launcher from [Build postmarketOS ARM64 preview](https://github.com/tometchy/Didaske/actions/workflows/postmarketos.yml) |
 | Windows x86‑64 and ARM64 | Bare `.exe` for both architectures and a development NSIS installer for x86‑64 from [Verify installed reader](https://github.com/tometchy/Didaske/actions/workflows/native.yml) |
 | Android and iOS | Debug APK and AAB for Android ARM64, and an iPhone Simulator app, from [Verify mobile development packages](https://github.com/tometchy/Didaske/actions/workflows/mobile.yml) |
 | Web | Verified Pages artifact from [Build Didaske Pages](https://github.com/tometchy/Didaske/actions/workflows/pages.yml) |
 
-The bare files run without an installer. Linux requires GTK 3 and WebKitGTK 4.1 for the matching libc. Windows requires WebView2. Enable the Linux executable bit after extracting the Actions ZIP. The [release guide](docs/migration/releases.md#development-build-artifacts) documents the preview and publication paths.
+The bare files run without an installer. Linux requires GTK 3 and WebKitGTK 4.1 for the matching libc. Windows requires WebView2. Enable the Linux executable bit after extracting the Actions ZIP. The postmarketOS preview includes `install-user.sh`, which registers its executable, desktop entry and icons for the current user; run it with `sh ./install-user.sh` after extraction. The [release guide](docs/migration/releases.md#development-build-artifacts) documents the preview and publication paths.
 
 ## Run the Linux reader
 
