@@ -31,5 +31,4 @@ done
 export DIDASKE_TEST_URL="http://127.0.0.1:$(cat "$run_dir/port")"
 curl --fail --silent "$DIDASKE_TEST_URL/pl/Tag/" | grep -E 'rel="canonical" href="[^"]+/pl/Tag/"' >/dev/null
 cd app
-./node_modules/.bin/codeceptjs run --config "$root/tests/codecept.conf.cjs"
 ./node_modules/.bin/playwright test --config "$root/tests/visual/playwright.config.cjs" "$@"

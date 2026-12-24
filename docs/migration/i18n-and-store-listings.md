@@ -132,7 +132,7 @@ material even when a provider can fall back to another language.
 
 ## Acceptance for every future feature PR
 
-CodeceptJS exercises PL and EN menus, chapter, comparison, dictionary, interlinear,
+Playwright exercises PL and EN menus, chapter, comparison, dictionary, interlinear,
 tags, native login/notes/consent, offline/retry, update and Application downloads.
 Capture desktop and narrow mobile images in each locale, plus `UI=en; gloss=pl` and
 `UI=pl; gloss=en`, with a visible Layers panel and word details. Add German only when

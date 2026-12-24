@@ -45,7 +45,7 @@ each supported device. The existing Pixel SQLite result does not prove any of th
 | [GitHub authentication](github-auth.md) | Device login, exactly one private Notes repo, REST writes and effective rights |
 | [SEO and data integrity](seo-and-data-integrity.md) | Every verse's HTML, Pages budget and independent complete golden ZIP check |
 | [PL/EN and store listings](i18n-and-store-listings.md) | Independent interface/content languages and translation/screenshot gates |
-| [Testing and CI](testing-and-ci.md) | CodeceptJS specifications, drivers/stubs, visual review and hosted automation |
+| [Testing and CI](testing-and-ci.md) | Playwright specifications, shared browser drivers, visual review and hosted automation |
 | [Releases](releases.md) | OS/architecture matrix, installable packages, updates, signing and repo rename |
 | [Migration roadmap](migration-roadmap.md) | Small PRs, dependencies, acceptance, demonstrations and rollback |
 | [Decisions and risks](decisions.md) | Chosen constraints, evidence limits and concrete future experiments |
