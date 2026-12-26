@@ -37,7 +37,8 @@ export async function literatureNavigation(read, {locale, author, work, legacyWo
 }
 
 function credit(edition, t) {
-  const links = [[edition.source_url, t.sourceEdition], [edition.license_url, t.license]]
+  const license = edition.license_url === "https://creativecommons.org/publicdomain/mark/1.0/" ? t.publicDomain : t.license;
+  const links = [[edition.source_url, t.sourceEdition], [edition.license_url, license]]
     .filter(([url]) => /^https?:\/\//i.test(url))
     .map(([url, label]) => `<a href="${esc(url)}">${esc(label)}</a>`);
   return `<aside id="credits" class="credit">${[esc(edition.attribution), ...links].filter(Boolean).join(" · ")}</aside>`;

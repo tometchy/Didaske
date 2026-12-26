@@ -61,6 +61,15 @@ for (const locale of ['en', 'pl']) {
       await page.locator('.edition-switcher summary').click();
       await page.locator('.edition-switcher a[href="' + work + '0/"]').click();
       await expect(page.locator('#v1 .father-text')).toContainText('Θεοφόρος');
+      const polish = root + '/Teksty/ignatius/Ef/lisiecki-1924-pl/';
+      await page.locator('.edition-switcher summary').click();
+      await page.locator('.edition-switcher a[href="' + polish + '0/"]').click();
+      await expect(page.locator('#s-1 [lang=pl]')).toContainText('Ignacy, zwany również Teoforem');
+      await expect(page.locator('#credits')).toContainText('Arkadiusz Lisiecki');
+      await expect(page.locator('#credits a[href="https://creativecommons.org/publicdomain/mark/1.0/"]')).toHaveText(locale === 'pl' ? 'Domena publiczna' : 'Public domain');
+      await page.locator('.edition-switcher summary').click();
+      await page.locator('.edition-switcher a[href="' + english + '0/"]').click();
+      await expect(page.locator('#s-1 [lang=en]')).toContainText('Theophorus');
     } finally { await context.close(); }
   });
 }
