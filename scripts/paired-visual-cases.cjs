@@ -66,6 +66,19 @@ module.exports = [
   ['literature-catalog', '/Teksty/', null],
   ['literature-author', '/Teksty/ignatius/', null],
   ['literature-passage', '/Ojcowie/Ignatius/Ef/1/', null],
+  ['literature-edition-picker', '/Ojcowie/Ignatius/Ef/1/', async page => {
+    await page.locator('.edition-switcher summary').click();
+  }],
+  // The base has no Polish Ignatius edition. Record the same reading intent
+  // starting from the shared Greek chapter, then follow the new link if present.
+  ['literature-polish-edition', '/Ojcowie/Ignatius/Ef/1/', async page => {
+    await page.locator('.edition-switcher summary').click();
+    const polish = page.locator('.edition-switcher a[href$="/Teksty/ignatius/Ef/lisiecki-1924-pl/1/"]');
+    if (await polish.count()) {
+      await polish.click();
+      await page.locator('#s-1 [lang=pl]').waitFor({state:'visible'});
+    }
+  }],
   ['tags', '/Tag/', null],
   ['help', '/Help/', null],
   ['application', '/App/', null],

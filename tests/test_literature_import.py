@@ -1,6 +1,7 @@
 import copy
 import hashlib
 import json
+import runpy
 import sqlite3
 import sys
 import tempfile
@@ -110,6 +111,64 @@ class LiteratureImportTest(unittest.TestCase):
                 notes += sum('note' in p for p in parts)
             total += len(rows)
         self.assertEqual((total, notes), (207, 149))
+
+    def test_lisiecki_polish_source_is_reproducible_and_complete(self):
+        source = ROOT / 'input-raw/ignatius/lisiecki-1924.xml'
+        converter = runpy.run_path(str(ROOT / 'data/build/prepare-ignatius-lisiecki.py'))
+        self.assertEqual(converter['convert'](), source.read_bytes())
+        root = ET.parse(source)
+        self.assertEqual(root.find('.//{*}availability/{*}licence').get('target'),
+                         literature.PUBLIC_DOMAIN)
+        counts = {'Ef': (22, 47), 'Mag': (16, 26), 'Tral': (14, 30), 'Rz': (11, 28),
+                  'Filad': (12, 24), 'Smyr': (14, 27), 'Pol': (9, 21)}
+        epistles = root.findall('.//{*}div[@subtype="epistle"]')
+        self.assertEqual(len(epistles), len(counts))
+        for (work, (chapter_count, section_count)), epistle in zip(counts.items(), epistles):
+            with self.subTest(work=work):
+                edition = self.db.execute("""SELECT language, license_url, legacy FROM editions
+                    WHERE author_id='ignatius' AND work_id=? AND edition_id='lisiecki-1924-pl'""",
+                    (work,)).fetchone()
+                self.assertEqual(edition, ('pl', literature.PUBLIC_DOMAIN, 0))
+                rows = self.db.execute("""SELECT division_id, ref, text FROM passages
+                    WHERE author_id='ignatius' AND work_id=? AND edition_id='lisiecki-1924-pl'
+                    ORDER BY position""", (work,)).fetchall()
+                self.assertEqual(len(rows), section_count)
+                self.assertEqual({row[0] for row in rows}, {str(i) for i in range(chapter_count)})
+                self.assertEqual({row[0] for row in rows},
+                    {p.stem for p in (ROOT / 'input/Fathers/Ignatius' / work).glob('*.yml')})
+                expected = [('0' if chapter.get('n') == 'pref' else chapter.get('n'),
+                             '1' if section.get('n') == 'sal' else section.get('n'),
+                             ' '.join(''.join(section.itertext()).split()))
+                            for chapter in epistle.findall('{*}div[@subtype="chapter"]')
+                            for section in chapter.findall('{*}div[@subtype="section"]')]
+                self.assertEqual(rows, expected)
+                self.assertTrue(all(text for _, _, text in rows))
+                self.assertNotIn('¬', ''.join(row[2] for row in rows))
+                self.assertNotIn('^', ''.join(row[2] for row in rows))
+        def passage(work, chapter, section):
+            return self.db.execute("""SELECT text FROM passages WHERE author_id='ignatius'
+               AND edition_id='lisiecki-1924-pl' AND work_id=? AND division_id=? AND ref=?""",
+               (work, chapter, section)).fetchone()[0]
+        # Independent print anchors, including the OCR-lost Ephesians 14 opening and last page.
+        self.assertIn('W Efezie'.lower(), passage('Ef', '0', '1').lower())
+        self.assertTrue(passage('Ef', '14', '1').startswith('I niema w tem'))
+        self.assertIn('kościół katolicki', passage('Smyr', '8', '2'))
+        self.assertIn('24 sierpnia', passage('Rz', '10', '2'))
+        self.assertTrue(passage('Pol', '8', '3').endswith('Żegnajcie w Panu!'))
+        # Print marginal numbering, not the more granular references in other editions.
+        self.assertIn('Jeśli już ci', passage('Ef', '16', '1'))
+        self.assertIn('Ducha Świętego.', passage('Ef', '18', '2'))
+        self.assertTrue(passage('Tral', '8', '1').endswith('Krew Pańska.'))
+        self.assertTrue(passage('Tral', '8', '2').startswith('Nikt z Was'))
+        self.assertIn('Po swem zmartwychwstaniu', passage('Smyr', '3', '2'))
+        self.assertIn('A nazwiska ich', passage('Smyr', '5', '2'))
+        self.assertIn('włódarze', passage('Pol', '6', '1'))
+        self.assertIn('Wypadałoby', passage('Pol', '7', '1'))
+        self.assertTrue(passage('Pol', '7', '2').startswith('Chrześcijanin sam'))
+        result = self.db.execute("""SELECT p.work_id,p.division_id,p.ref FROM literature_fts
+            JOIN passages p ON p.rowid=literature_fts.rowid WHERE literature_fts MATCH ?
+            AND p.edition_id='lisiecki-1924-pl'""", ('"kosciol katolicki"',)).fetchall()
+        self.assertIn(('Smyr', '8', '2'), result)
 
     def test_add_author_with_reused_work_id_by_metadata(self):
         existing = json.loads((ROOT / 'data/build/literature-catalog.json').read_text())[0]

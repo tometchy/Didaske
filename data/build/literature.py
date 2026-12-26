@@ -14,6 +14,7 @@ from xml.etree import ElementTree as ET
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 LICENSE = 'https://creativecommons.org/licenses/by-sa/4.0/'
+PUBLIC_DOMAIN = 'https://creativecommons.org/publicdomain/mark/1.0/'
 XML_LANG = '{http://www.w3.org/XML/1998/namespace}lang'
 
 
@@ -204,7 +205,10 @@ def import_epistles(db, author_id, works, source):
     root = ET.fromstring(raw)
     licenses = [node.get('target') for node in root.findall('.//{*}availability/{*}licence')]
     edition = root.find('{*}text/{*}body/{*}div')
-    if licenses != [LICENSE] or source['license_url'] != LICENSE or edition.get('n') != source['urn']:
+    license_url = source['license_url']
+    if (license_url not in {LICENSE, PUBLIC_DOMAIN} or licenses != [license_url]
+            or edition.get('n') != source['urn']
+            or {'eng': 'en', 'pol': 'pl'}.get(edition.get(XML_LANG)) != source['language']):
         raise ValueError(f'Unreviewed source edition: {source["file"]}')
 
     epistles = {node.attrib['n']: node for node in edition.findall('{*}div[@subtype="epistle"]')}
@@ -221,7 +225,7 @@ def import_epistles(db, author_id, works, source):
 
     for work in works:
         key = (author_id, work['work_id'], source['edition_id'])
-        store_edition(db, key, source['language'], source['credit'], LICENSE,
+        store_edition(db, key, source['language'], source['credit'], license_url,
                       source['source_url'], source['name'])
         store_passages(db, key, rows(epistles[work['tei_epistle']]))
 

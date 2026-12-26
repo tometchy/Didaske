@@ -38,6 +38,16 @@ for (const locale of ["en", "pl"]) {
     assert.ok(other.body.includes(root + "philo/"));
     assert.ok(!other.body.includes(root + "ignatius/"));
     assert.ok((await render(root + "ignatius/")).body.includes("/" + locale + "/Ojcowie/Ignatius/Ef/"));
+    const polishPath = root + "ignatius/Ef/lisiecki-1924-pl/";
+    const ignatius = await render("/" + locale + "/Ojcowie/Ignatius/Ef/1/");
+    assert.ok(ignatius.body.includes(polishPath + "1/"));
+    const polish = await render(polishPath + "1/");
+    assert.match(polish.body, /<span lang="pl">Powitałem Twoje/);
+    assert.ok(polish.body.includes("Arkadiusz Lisiecki (1924)"));
+    assert.ok(polish.body.includes("https://creativecommons.org/publicdomain/mark/1.0/"));
+    assert.ok(polish.body.includes(locale === "pl" ? "Domena publiczna" : "Public domain"));
+    assert.ok(polish.body.includes("/" + locale + "/Ojcowie/Ignatius/Ef/1/"));
+    assert.ok(polish.body.includes(root + "ignatius/Ef/perseus-eng1/1/"));
     const base = root + "philo/tlg001/";
     const editions = await render(base);
     assert.ok(editions.body.includes(base + "1st1K-eng1/"));
@@ -69,6 +79,8 @@ test("Bible and literary search scopes retain their source and exact destination
   const lake = await render("/en/Search/?scope=literature&author=ignatius&work=Ef&edition=perseus-eng1&q=Theophorus");
   assert.match(lake.body, /\/en\/Teksty\/ignatius\/Ef\/perseus-eng1\/0\/#s-1/);
   assert.doesNotMatch(lake.body, /<li><a href="[^"]*Ojcowie/);
+  const polish = await render("/pl/Search/?" + new URLSearchParams({scope:"literature",author:"ignatius",work:"Smyr",edition:"lisiecki-1924-pl",q:"kościół katolicki"}));
+  assert.match(polish.body, /\/pl\/Teksty\/ignatius\/Smyr\/lisiecki-1924-pl\/8\/#s-2/);
   const qualifiers = await render("/en/Search/?" + new URLSearchParams({q:"in:literature author:philo work:tlg001 edition:1st1K-eng1 lang:en creation"}));
   assert.match(qualifiers.body, /\/en\/Teksty\/philo\/tlg001\/1st1K-eng1\/[^/]+\/#s-/);
   assert.doesNotMatch(qualifiers.body, /<li><a href="[^"]*Biblia/);

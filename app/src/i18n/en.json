@@ -319,6 +319,7 @@
   "edition": "Edition",
   "divisions": "Divisions",
   "license": "License",
+  "publicDomain": "Public domain",
   "languageNames": {
     "grc": "Ancient Greek",
     "en": "English",
