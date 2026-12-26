@@ -119,8 +119,8 @@ class LiteratureImportTest(unittest.TestCase):
         root = ET.parse(source)
         self.assertEqual(root.find('.//{*}availability/{*}licence').get('target'),
                          literature.PUBLIC_DOMAIN)
-        counts = {'Ef': (22, 48), 'Mag': (16, 26), 'Tral': (14, 31), 'Rz': (11, 29),
-                  'Filad': (12, 24), 'Smyr': (14, 29), 'Pol': (9, 22)}
+        counts = {'Ef': (22, 47), 'Mag': (16, 26), 'Tral': (14, 30), 'Rz': (11, 28),
+                  'Filad': (12, 24), 'Smyr': (14, 27), 'Pol': (9, 21)}
         epistles = root.findall('.//{*}div[@subtype="epistle"]')
         self.assertEqual(len(epistles), len(counts))
         for (work, (chapter_count, section_count)), epistle in zip(counts.items(), epistles):
@@ -144,6 +144,7 @@ class LiteratureImportTest(unittest.TestCase):
                 self.assertEqual(rows, expected)
                 self.assertTrue(all(text for _, _, text in rows))
                 self.assertNotIn('¬', ''.join(row[2] for row in rows))
+                self.assertNotIn('^', ''.join(row[2] for row in rows))
         def passage(work, chapter, section):
             return self.db.execute("""SELECT text FROM passages WHERE author_id='ignatius'
                AND edition_id='lisiecki-1924-pl' AND work_id=? AND division_id=? AND ref=?""",
@@ -152,8 +153,18 @@ class LiteratureImportTest(unittest.TestCase):
         self.assertIn('W Efezie'.lower(), passage('Ef', '0', '1').lower())
         self.assertTrue(passage('Ef', '14', '1').startswith('I niema w tem'))
         self.assertIn('kościół katolicki', passage('Smyr', '8', '2'))
-        self.assertIn('24 sierpnia', passage('Rz', '10', '3'))
+        self.assertIn('24 sierpnia', passage('Rz', '10', '2'))
         self.assertTrue(passage('Pol', '8', '3').endswith('Żegnajcie w Panu!'))
+        # Print marginal numbering, not the more granular references in other editions.
+        self.assertIn('Jeśli już ci', passage('Ef', '16', '1'))
+        self.assertIn('Ducha Świętego.', passage('Ef', '18', '2'))
+        self.assertTrue(passage('Tral', '8', '1').endswith('Krew Pańska.'))
+        self.assertTrue(passage('Tral', '8', '2').startswith('Nikt z Was'))
+        self.assertIn('Po swem zmartwychwstaniu', passage('Smyr', '3', '2'))
+        self.assertIn('A nazwiska ich', passage('Smyr', '5', '2'))
+        self.assertIn('włódarze', passage('Pol', '6', '1'))
+        self.assertIn('Wypadałoby', passage('Pol', '7', '1'))
+        self.assertTrue(passage('Pol', '7', '2').startswith('Chrześcijanin sam'))
         result = self.db.execute("""SELECT p.work_id,p.division_id,p.ref FROM literature_fts
             JOIN passages p ON p.rowid=literature_fts.rowid WHERE literature_fts MATCH ?
             AND p.edition_id='lisiecki-1924-pl'""", ('"kosciol katolicki"',)).fetchall()

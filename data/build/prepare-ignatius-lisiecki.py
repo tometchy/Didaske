@@ -44,13 +44,13 @@ def tidy(x):
     return ' '.join(x.split())
 
 corrections={
- 'Ef': {'przeblogosławionemu':'przebłogosławionemu','JezusaChrystusa,Boga naszego,Kościołowi':'Jezusa Chrystusa, Boga naszego, Kościołowi','w riezie':'w Efezie','uczniem....^':'uczniem....','skrzepi! mnie':'skrzepił mnie','bo jaźń':'bojaźń','gromadzie Na':'gromadzić Na','w;ary':'wiary','Chrystusie. ^':'Chrystusie.','Chrystusem? .':'Chrystusem?','wiecznym.’':'wiecznym.','wieku\' nic':'wieku nic','aie żyć':'ale żyć'},
+ 'Ef': {'przeblogosławionemu':'przebłogosławionemu','JezusaChrystusa,Boga naszego,Kościołowi':'Jezusa Chrystusa, Boga naszego, Kościołowi','w riezie':'w Efezie','uczniem....^':'uczniem....','skrzepi! mnie':'skrzepił mnie','bo jaźń':'bojaźń','gromadzie Na':'gromadzić Na','w;ary':'wiary','Chrystusie. ^':'Chrystusie.','Chrystusem? .':'Chrystusem?','wiecznym.’':'wiecznym.','wieku\' nic':'wieku nic','aie żyć':'ale żyć','W Chrystusie Jezusie. ^':'W Chrystusie Jezusie.','Ducha świętego.':'Ducha Świętego.'},
  'Mag': {'życiem .Jezusa':'życiem Jezusa','.Sprawiedliwy':'„Sprawiedliwy','oskarżycielem.,':'oskarżycielem.”','ciała,.':'ciała,'},
- 'Tral': {')eg°>':'jego,','To znaczy: ,':'To znaczy:'},
+ 'Tral': {')eg°>':'jego,','To znaczy: ,':'To znaczy:','ołtarza; jest czysty':'ołtarza, jest czysty','trzyma zdała':'trzyma zdala'},
  'Rz': {'Tych zas':'Tych zaś'},
  'Filad': {'wystawione Prawda':'wystawione. Prawda'},
  'Smyr': {'pr(awdy':'prawdy','ciała.“2':'ciała.”','\\frięc':'więc','istotnie się stało doskonale':'istotnie się stało doskonałe'},
- 'Pol': {'Syrjł':'Syrji'},
+ 'Pol': {'Syrjł':'Syrji','Jak włodarze':'Jak włódarze'},
 }
 
 PUBLIC_DOMAIN = 'https://creativecommons.org/publicdomain/mark/1.0/'
@@ -90,7 +90,7 @@ def convert(source_dir=SOURCE_DIR):
     enc = ET.SubElement(header, 'encodingDesc')
     ET.SubElement(enc, 'p').text = ('OCR transcription with corrected recognition errors, joined line-break '
         'hyphenation and normalized whitespace and quotation marks. Translator editorial footnotes and '
-        'running page furniture omitted; historical spelling retained. See source inventory.')
+        'running page furniture omitted; historical spelling retained. Not independently proofread; recognition errors may remain. See source inventory.')
     text = ET.SubElement(root, 'text')
     body = ET.SubElement(text, 'body')
     edition = ET.SubElement(body, 'div', {'type':'translation','n':EDITION_URN,XML_LANG:'pol'})

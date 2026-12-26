@@ -14,7 +14,7 @@ Wiem, kto jestem|Wy jesteście drogą
 Starajcie się więc|Nic lepszego nad pokój
 I niema w tem dla Was|Nigdy nie błądzi
 Lepiej nic nie mówić|Kto prawdziwie posiadł|Nic zakrytego
-Nie błądźcie, Bracia moi!|Jeśli już ci
+Nie błądźcie, Bracia moi!
 Pan pozwolił|Czemu więc
 Duch mój najniższy|Otóż Boga naszego
 Książę zaś tego wieku|W jaki tedy sposób|Tedy przepadły
@@ -44,7 +44,7 @@ Pełne Boga myśli|Ja naprawdę
 Czy nie mógłbym|Toć i ja:
 Więc zaklinam|Ci, którzy do własnych
 A więc strzeżcie|Kto przebywa
-Nie piszę dlatego|A zatem, zdobądźcie|Nikt z Was
+Nie piszę dlatego|Nikt z Was
 A więc zamykajcie|Który też prawdziwie
 Jeśli zaś Chrystus
 Unikajcie tedy|Gdyby bowiem tak było
@@ -60,7 +60,7 @@ Nic mi po świecie|Bądźcie, Bracia|Pozwólcie mi być
 Książę tego wieku|A jeślibym miał|Nie znajduję już
 Nie chcę już dłużej|Niewielu słowy|Módlcie się za mnie
 Pamiętajcie w Swej|Mnie tylko wstyd|Pozdrawia Was duch
-Piszę do Was ze Smyrny|Tych zaś|Piszę do Was dnia
+Piszę do Was ze Smyrny|Tych zaś
 [Filad]
 Ten właśnie biskup|Życie jego bowiem
 A zatem, Dzieci|Nie brak bowiem
@@ -76,9 +76,9 @@ Co się zaś tyczy|Pozdrawia Was miłość
 [Smyr]
 Wielbię Jezusa|że pod Poncjuszem
 Wszystko bowiem
-Wiem ja ponadto|Gdy przyszedł|Po swem zmartwychwstaniu
+Wiem ja ponadto|Gdy przyszedł
 Daję Wam|Toć jeśli Pan
-Istnieją ludzie|Toć oni|A nazwiska ich
+Istnieją ludzie|Toć oni
 Niech nikt nie błądzi|Poznajcie tylko
 Od Eucharystji|Rzecz zatem słuszna
 Rozdwojenia zaś|Gdziekolwiek się pokaże
@@ -94,5 +94,5 @@ Nie daj się wytrącić|Bądź jeszcze gorliwszy
 Wdów nie wolno|Zebrania niech|Niewolnikami i niewolnicami
 Od czarów|Jeśli kto może
 Stójcie przy|Podobajcie się temu
-Kościół w Antjochji|Wypadałoby|Chrześcijanin sam
+Kościół w Antjochji|Chrześcijanin sam
 Nie do wszystkich|Pozdrawiam każdego|Żegnam Was

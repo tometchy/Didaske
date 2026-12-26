@@ -40,21 +40,20 @@ The historical orthography is retained. The source is not an AI translation.
 ## Transcription and reproducibility
 
 - `lisiecki-1924-ocr.txt`: embedded OCR layer extracted from DjVu pages **216–257** (42 pages), using DjVuLibre `djvutxt -page=216-257`; SHA-256 `719bd9b12eb7ca9b5120b8ca473145a488727d22840e18f3477cafc7ad088e2e`. This raw OCR retains print furniture and editorial notes; it is not shown as reader text.
-- `lisiecki-1924-anchors.txt`: manually mapped boundaries for numbered chapters and sections, using the printed marginal references and existing Greek and English editions only to resolve OCR-displaced boundaries. SHA-256 `1277d3e269ddd785bad5eacd74d3e0e4b2f6c4335dbc446e7138faf9affe4c10`.
-- `lisiecki-1924.xml`: generated TEI transcription, SHA-256 `4d267dfb1aeccc13e9787e8979853a046dcbd689c6fc5215c9fe40c9d57ae665`, local edition URN `urn:didaske:ignatius:lisiecki-1924-pl` (not a registered CTS edition). Reproduce locally with `python3 data/build/prepare-ignatius-lisiecki.py`; the normal build consumes the pinned TEI without fetching anything. Corrections were made by comparing the embedded OCR against a second Polish Tesseract OCR of all 42 scan pages and comparing the normalized text and reference boundaries. Line wrapping, typographical quote marks and marginal numbering were normalized; translator's introduction and editorial footnotes/cross-reference markers are not part of this body-text edition. An independent editorial proofread against page images remains necessary before publication as a verified edition.
+- `lisiecki-1924-anchors.txt`: manually mapped boundaries for numbered chapters and sections, using the printed marginal references and existing Greek and English editions only to resolve OCR-displaced boundaries. SHA-256 `fb5e3add6d7e1dfe4407bf0efc8d584087c42f00a8673f9604c3f34723420702`.
+- `lisiecki-1924.xml`: generated TEI transcription, SHA-256 `1fc87d03000d90575d591ab60b0cc906f4db3a202f011e7c2a08dc99a6fdc34a`, local edition URN `urn:didaske:ignatius:lisiecki-1924-pl` (not a registered CTS edition). Reproduce locally with `python3 data/build/prepare-ignatius-lisiecki.py`; the normal build consumes the pinned TEI without fetching anything. Corrections were made by comparing the embedded OCR against a second Polish Tesseract OCR of all 42 scan pages and comparing the normalized text and reference boundaries. Line wrapping, typographical quote marks and marginal numbering were normalized; translator's introduction and editorial footnotes/cross-reference markers are not part of this body-text edition. An additional AI-assisted review compared the OCR layers and checked ambiguous glyphs and marginal section markers against page images, correcting six unnumbered boundaries (Ephesians 16, Trallians 8, Romans 10, Smyrnaeans 3 and 5, Polycarp 7). The reader credits explicitly identify this as OCR without independent proofreading; recognition errors may remain. An independent editorial proofread against page images remains necessary before publication as a verified edition.
 
 | Work | Printed pages | DjVu pages | Chapters incl. greeting | Sections |
 | --- | --- | --- | ---: | ---: |
-| Ef | 206–215 | 216–225 | 22 | 48 |
+| Ef | 206–215 | 216–225 | 22 | 47 |
 | Mag | 216–220 | 226–230 | 16 | 26 |
-| Tral | 221–225 | 231–235 | 14 | 31 |
-| Rz | 226–231 | 236–241 | 11 | 29 |
+| Tral | 221–225 | 231–235 | 14 | 30 |
+| Rz | 226–231 | 236–241 | 11 | 28 |
 | Filad | 232–236 | 242–246 | 12 | 24 |
-| Smyr | 237–242 | 247–252 | 14 | 29 |
-| Pol | 243–247 | 253–257 | 9 | 22 |
-| **Total** | **206–247** | **216–257** | **98** | **209** |
+| Smyr | 237–242 | 247–252 | 14 | 27 |
+| Pol | 243–247 | 253–257 | 9 | 21 |
+| **Total** | **206–247** | **216–257** | **98** | **203** |
 
 As for Lake's English edition, greetings use chapter 0, section 1. Section
-numbering is edition-specific (notably Trallians 8, 11, Smyrnaeans 4, 11
-and Polycarp 2); chapter-based navigation preserves the existing Greek and
+numbering is edition-specific (notably Ephesians 16, Trallians 11, Romans 10, Smyrnaeans 3–5, 11 and Polycarp 2, 7); chapter-based navigation preserves the existing Greek and
 English citations and URLs. Do not equate section offsets across editions.

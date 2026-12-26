@@ -33,12 +33,12 @@
       {
         "format": "epistle-tei",
         "file": "input-raw/ignatius/lisiecki-1924.xml",
-        "sha256": "4d267dfb1aeccc13e9787e8979853a046dcbd689c6fc5215c9fe40c9d57ae665",
+        "sha256": "1fc87d03000d90575d591ab60b0cc906f4db3a202f011e7c2a08dc99a6fdc34a",
         "urn": "urn:didaske:ignatius:lisiecki-1924-pl",
         "edition_id": "lisiecki-1924-pl",
         "language": "pl",
         "name": "Arkadiusz Lisiecki (1924)",
-        "credit": "Ignatius of Antioch. Pisma Ojców Apostolskich, translated from Greek by Arkadiusz Lisiecki (1880–1930), Poznań: Fiszer i Majewski, 1924, pp. 206–247. Polona scan via Wikimedia Commons. Didaske OCR transcription of the letters, without editorial footnotes. Public domain (Public Domain Mark 1.0).",
+        "credit": "Ignatius of Antioch. Pisma Ojców Apostolskich, translated from Greek by Arkadiusz Lisiecki (1880–1930), Poznań: Fiszer i Majewski, 1924, pp. 206–247. Polona scan via Wikimedia Commons. Didaske OCR transcription of the letters, without editorial footnotes. Not independently proofread; possible transcription errors / Bez niezależnej korekty; możliwe błędy transkrypcji. Public domain (Public Domain Mark 1.0).",
         "source_url": "https://commons.wikimedia.org/wiki/File:PL_Pisma_Ojc%C3%B3w_Apostolskich.djvu",
         "license_url": "https://creativecommons.org/publicdomain/mark/1.0/"
       }
