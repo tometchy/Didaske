@@ -1,26 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-import Locator from "../../app/node_modules/codeceptjs/lib/locator.js";
+import { readFileSync } from "node:fs";
 
-const require = createRequire(new URL("../../app/package.json", import.meta.url));
+const lock = JSON.parse(readFileSync(new URL("../../app/package-lock.json", import.meta.url), "utf8"));
 
-test("CodeceptJS still converts CSS after the secure ESM csstoxpath upgrade", () => {
-  const convert = require("csstoxpath");
-  assert.equal(typeof convert, "function");
-  const direct = convert("p.foo");
-  assert.match(direct, /foo/);
-  assert.equal(new Locator("p.foo", "css").toXPath(), direct);
-  assert.match(new Locator("p:nth-child(2)", "css").toXPath(), /preceding-sibling/);
-});
-
-test("updated test glob, minimatch, HTML selector and UUID APIs remain usable", () => {
-  const { globSync } = require("glob");
-  const { minimatch } = require("minimatch");
-  const { load } = require("cheerio");
-  const { v4, validate } = require("uuid");
-  assert.deepEqual(globSync("package.json", { cwd: new URL("../../app/", import.meta.url) }), ["package.json"]);
-  assert.equal(minimatch("example.cjs", "*.cjs"), true);
-  assert.equal(load('<p class="foo">text</p>')("p.foo").text(), "text");
-  assert.equal(validate(v4()), true);
+test("the lockfile excludes removed and vulnerable HTML parser dependencies", () => {
+  assert.equal(lock.packages["node_modules/codeceptjs"], undefined);
+  assert.equal(lock.packages["node_modules/cheerio"], undefined);
+  assert.equal(lock.packages["node_modules/domutils"], undefined);
+  assert.equal(lock.packages["vendor/csstoxpath"], undefined);
+  const parserPackages = Object.entries(lock.packages).filter(([path]) => /(?:^|\/)node_modules\/(?:domutils|parse5)$/.test(path));
+  for (const [path, packageInfo] of parserPackages) {
+    const minimum = path.endsWith("/domutils") ? [4, 1, 0] : [8, 1, 1];
+    const version = packageInfo.version.split(".").map(part => Number.parseInt(part, 10));
+    const isFixed = version[0] > minimum[0] ||
+      (version[0] === minimum[0] && (version[1] > minimum[1] ||
+        (version[1] === minimum[1] && version[2] >= minimum[2])));
+    assert.ok(isFixed, `${path}@${packageInfo.version} is below its fixed release`);
+  }
 });
