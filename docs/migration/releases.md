@@ -87,14 +87,13 @@ The mobile workflow retains the Android ARM64 development APK and AAB, and insta
 
 ### Testing the ARM64 executable on postmarketOS
 
-The experimental [postmarketOS build](../../.github/workflows/postmarketos.yml) compiles and runs the snapshot self-test on an ARM64 Alpine 3.24 runner image. Download the successful run's `didaske-linux-aarch64-musl` artifact and extract it. It requires the device's GTK 3 and WebKitGTK 4.1 runtime libraries. On a matching postmarketOS system with those libraries installed, run the file directly.
+The experimental [postmarketOS build](../../.github/workflows/postmarketos.yml) compiles and runs the snapshot self-test on an ARM64 Alpine 3.24 runner image. Download the successful run's `didaske-linux-aarch64-musl` artifact and extract it. It requires the device's GTK 3 and WebKitGTK 4.1 runtime libraries. Run its user-local installer to register the matching desktop entry and icons; launching only the bare binary does not register an application icon with Phosh.
 
 ```sh
-chmod +x ./Didaske-linux-aarch64-musl-preview
-./Didaske-linux-aarch64-musl-preview
+sh ./install-user.sh
 ```
 
-Phone launch, rendering and compatibility with other postmarketOS versions still need device checks. Download another build when you want to test a different revision.
+The installer places the preview binary under `~/.local/lib/didaske-postmarketos`, the desktop entry and icons under `$XDG_DATA_HOME` (or `~/.local/share`), and requires no root access. Open Didaske from the Phosh app launcher. Close Didaske before running the installer again to replace it with a newer preview. This is a user-local preview installation, not an Alpine package or signed updater. Phone launch, rendering and compatibility with other postmarketOS versions still need device checks. Download another build when you want to test a different revision.
 
 ### Testing the ARM64 AppImage on postmarketOS
 
