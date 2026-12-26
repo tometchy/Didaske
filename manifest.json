@@ -1,6 +1,7 @@
 {
   "attempts": {
-    "51940086928": 1
+    "51940086928": 1,
+    "51940363111": 1
   },
   "paired_runs": {
     "51940086928-1": {
@@ -11,10 +12,20 @@
       "head": "f945842610b50320f2d4eb97208c0b5efb673592",
       "integrated": "31e604e7d143756cc4c4806858d9e3d1ae801fb2",
       "run": 51940086928
+    },
+    "51940363111-1": {
+      "attempt": 1,
+      "base": "6e5cbeaf7310aa9b3c36f9a7c88b4bb8c89cd8dc",
+      "changed": 6,
+      "checked": 112,
+      "head": "991623c73b598578e63a6cd1a21b812abef8b41c",
+      "integrated": "bf8e5d76be32cfa6e53ab1fdaabb0064c14d7b5b",
+      "run": 51940363111
     }
   },
   "processed": [
-    51940086928
+    51940086928,
+    51940363111
   ],
   "records": [
     {
@@ -43,6 +54,105 @@
       "head": "f945842610b50320f2d4eb97208c0b5efb673592",
       "path": "tests/visual/baseline/phone/pl-ignatius-editions.png",
       "run": 51940086928
+    },
+    {
+      "after": "5124ff0c8c94b40c42d989e6bdbaee6efd22b2f6",
+      "attempt": 1,
+      "before": "7552171ecd5e0137100911931a0faad1c3892f4f",
+      "diff": "7af38315238f6b753eb814048868550bb12606b9",
+      "head": "991623c73b598578e63a6cd1a21b812abef8b41c",
+      "path": "tests/visual/baseline/desktop/pl-ignatius-editions.png",
+      "run": 51940363111
+    },
+    {
+      "after": "2808d3168e00b7675870989301cfa4fa38c7d83b",
+      "attempt": 1,
+      "before": "83621bc4aee921f27760f43c8372023d9ee74b9e",
+      "diff": "7702dc773a5dba0b372c979ef7ba03c93e374cfb",
+      "head": "991623c73b598578e63a6cd1a21b812abef8b41c",
+      "path": "tests/visual/baseline/phone/en-ignatius-editions.png",
+      "run": 51940363111
+    },
+    {
+      "after": "7ed3afae2849ae4c3fa24fd83500492a5c0e769a",
+      "attempt": 1,
+      "before": "3e285067b8461989db829a6dc9a0a86717561f2a",
+      "diff": "c9daf1eb53d7962c8ff0045dbfb223c148cc211a",
+      "head": "991623c73b598578e63a6cd1a21b812abef8b41c",
+      "path": "tests/visual/baseline/phone/pl-ignatius-editions.png",
+      "run": 51940363111
+    },
+    {
+      "after": "d66872cc6a9e2e6ce52158178f4a80e5820d64d3",
+      "attempt": 1,
+      "base": "6e5cbeaf7310aa9b3c36f9a7c88b4bb8c89cd8dc",
+      "before": "5de699ecacb15311fb416c35941817343865634f",
+      "diff": "3dde3ae1e12cbcd8b12681a41fdb37939effb071",
+      "head": "991623c73b598578e63a6cd1a21b812abef8b41c",
+      "integrated": "bf8e5d76be32cfa6e53ab1fdaabb0064c14d7b5b",
+      "kind": "paired",
+      "path": "paired-views/desktop/pl-literature-polish-edition.png",
+      "run": 51940363111
+    },
+    {
+      "after": "060330e46a5bd342ba5de2e00abde44e37dba472",
+      "attempt": 1,
+      "base": "6e5cbeaf7310aa9b3c36f9a7c88b4bb8c89cd8dc",
+      "before": "1ba50cc2deb3e409e6a463f0459586cb405afa55",
+      "diff": "7c4b9fbc7219ac2fbb9feb0d2edf05f4edc1cf48",
+      "head": "991623c73b598578e63a6cd1a21b812abef8b41c",
+      "integrated": "bf8e5d76be32cfa6e53ab1fdaabb0064c14d7b5b",
+      "kind": "paired",
+      "path": "paired-views/desktop/en-literature-polish-edition.png",
+      "run": 51940363111
+    },
+    {
+      "after": "1f5440886c23c045696d5967d8bacc6132a5bbf8",
+      "attempt": 1,
+      "base": "6e5cbeaf7310aa9b3c36f9a7c88b4bb8c89cd8dc",
+      "before": "658d91c41ac1f24318cb4492a34177ed3cb8b746",
+      "diff": "8174f1b08c2c022f9ec99b3975f48ede2faff3fd",
+      "head": "991623c73b598578e63a6cd1a21b812abef8b41c",
+      "integrated": "bf8e5d76be32cfa6e53ab1fdaabb0064c14d7b5b",
+      "kind": "paired",
+      "path": "paired-views/phone/pl-literature-edition-picker.png",
+      "run": 51940363111
+    },
+    {
+      "after": "7c1e6f197cef2129b968581f9addec50aa8da0d8",
+      "attempt": 1,
+      "base": "6e5cbeaf7310aa9b3c36f9a7c88b4bb8c89cd8dc",
+      "before": "658d91c41ac1f24318cb4492a34177ed3cb8b746",
+      "diff": "787353aa51a5756f4740568da51851e781540bd6",
+      "head": "991623c73b598578e63a6cd1a21b812abef8b41c",
+      "integrated": "bf8e5d76be32cfa6e53ab1fdaabb0064c14d7b5b",
+      "kind": "paired",
+      "path": "paired-views/phone/pl-literature-polish-edition.png",
+      "run": 51940363111
+    },
+    {
+      "after": "d6304aa585104e9ee759f66edbacfbec0b834f97",
+      "attempt": 1,
+      "base": "6e5cbeaf7310aa9b3c36f9a7c88b4bb8c89cd8dc",
+      "before": "091800c0a78dfd53437e570c123a8b85a7fb224a",
+      "diff": "a5f73cb07711fc5e89b1eb9cef6f9649e12510d7",
+      "head": "991623c73b598578e63a6cd1a21b812abef8b41c",
+      "integrated": "bf8e5d76be32cfa6e53ab1fdaabb0064c14d7b5b",
+      "kind": "paired",
+      "path": "paired-views/phone/en-literature-edition-picker.png",
+      "run": 51940363111
+    },
+    {
+      "after": "54243f16df793952a5a0a9d59b4e5b076d4b5812",
+      "attempt": 1,
+      "base": "6e5cbeaf7310aa9b3c36f9a7c88b4bb8c89cd8dc",
+      "before": "091800c0a78dfd53437e570c123a8b85a7fb224a",
+      "diff": "6291e13feee3669d8701a74731ccc9cdf89f5b82",
+      "head": "991623c73b598578e63a6cd1a21b812abef8b41c",
+      "integrated": "bf8e5d76be32cfa6e53ab1fdaabb0064c14d7b5b",
+      "kind": "paired",
+      "path": "paired-views/phone/en-literature-polish-edition.png",
+      "run": 51940363111
     }
   ],
   "version": 1
