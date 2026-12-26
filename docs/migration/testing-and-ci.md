@@ -6,9 +6,9 @@ The December 2026 review used CD.Training's ATDD lessons 103b and 203 (observabl
 
 | Layer | Where it runs today |
 | --- | --- |
-| Executable examples | [Printed TNP notes](../../tests/fixtures/tnp-notes.cjs) specify the markers and their explanations in source order. The [CodeceptJS scenarios](../../tests/specs/reading.cjs) run each example in both UI languages. |
+| Executable examples | [Printed TNP notes](../../tests/fixtures/tnp-notes.cjs) specify the markers and their explanations in source order. The [Playwright scenarios](../../tests/visual/printed-notes.spec.cjs) run each example in both UI languages and desktop/phone projects. |
 | Reader vocabulary | [`checkSourceNotes`](../../tests/dsl/reader.cjs) takes a passage and its expected notes. It opens the passage, verifies the markers and follows each occurrence. The caller supplies the driver. |
-| Protocol driver | The [browser driver](../../tests/drivers/browser.cjs) owns paths, selectors, localized controls and bounded assertions. [CodeceptJS](../../tests/drivers/codecept-reader.cjs) uses it for the interactive reader. The [no-JavaScript check](../../tests/visual/reader.spec.cjs) runs the same examples through static links at both viewport sizes. |
+| Protocol driver | The [browser driver](../../tests/drivers/browser.cjs) owns paths, selectors, localized controls and bounded assertions for the interactive reader. The [no-JavaScript check](../../tests/visual/reader.spec.cjs) runs the same examples through static links at both viewport sizes. |
 | System under test | [The checkout runner](../../scripts/test-screenshots.sh) builds the SQLite snapshots and frontend, then serves that build on a fresh loopback port. A wrong marker target, swapped explanation or broken full-page link fails the example. |
 
 The [three-tab test](../../tests/visual/database.spec.cjs) now waits for matching passages in two tabs and an explicit empty result in the third. The tabs share one browser storage context to exercise concurrent access, and each test run gets a fresh context. The visual suite also checks layout, docking and keyboard behavior. The [native smoke](../../app/src-tauri/smoke.mjs) exercises an installed WebView. The [tag-editor fixture](../../tests/visual/tag-editor.spec.cjs) simulates the native bridge, so proving live GitHub permissions still requires the controlled-account trial.
