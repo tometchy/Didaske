@@ -21,6 +21,24 @@ cargo test --locked --manifest-path app/src-tauri/Cargo.toml --lib
 
 On Linux with GNOME Flatpak platform 51 installed, build the development bundle with `app/src-tauri/flatpak/package.sh app/src-tauri/target/release/didaske build/Didaske.flatpak`. The hosted native workflow verifies Linux x86-64/ARM64 and Windows builds when it runs. Platform release, signing, hardware and upgrade gates are tracked in the [release plan](../../docs/migration/releases.md).
 
+## Verify the Phosh/Wayland task-switcher icon
+
+The installed launcher and running Wayland toplevel must use the same case-sensitive app ID, `com.didaske.Didaske.Dev`. GTK's application ID and its GLib program name are set separately before opening the window. An X11-only WebView smoke test cannot confirm the Wayland identity.
+
+On a Phosh device, close Didaske completely, then start the installed alpha Flatpak from a terminal:
+
+```sh
+flatpak run --user --env=WAYLAND_DEBUG=client com.didaske.Didaske.Dev//alpha 2>&1 | grep 'set_app_id'
+```
+
+For the installed native postmarketOS preview instead, run:
+
+```sh
+WAYLAND_DEBUG=client "$HOME/.local/lib/didaske-postmarketos/didaske" 2>&1 | grep 'set_app_id'
+```
+
+The Didaske toplevel must report `set_app_id("com.didaske.Didaske.Dev")`. Close it and relaunch from the regular launcher; its overview card must display the Didaske icon, not the unknown-app placeholder. These are physical-device acceptance checks for the updated package, not results from an Xvfb or package-only test.
+
 ## Optional GitHub App configuration
 
 Reading works offline. For a registered GitHub App with Device Flow enabled, set the public `DIDASKE_GITHUB_CLIENT_ID` and numeric `DIDASKE_GITHUB_APP_ID` when compiling the native binary. Device authorization opens GitHub in the system browser. Optionally set the public `DIDASKE_GITHUB_APP_SLUG` for the official installation page. The signed ALPHA build uses the owner's registered GitHub App for controlled-account trials. Readers sign in or register with GitHub in the browser, then Didaske attempts to reuse or create their private Notes repository. When GitHub requests separate consent for an existing Notes repo, select **Only select repositories** and **Notes**; never grant blanket access. Return to the app to retry. An account with no repositories still requires real-provider verification of the creation/installation sequence. Authorization and polling are explicit reader actions. Credentials live in native process memory until logout or exit. Reauthentication is required when the grant expires. The public website has no native transport.

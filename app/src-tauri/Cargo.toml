@@ -30,6 +30,10 @@ url = "2"
 regex = "1"
 unicode-normalization = "0.1"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# Already provided transitively by Tauri's GTK backend; used for the Wayland app ID.
+glib = "0.22"
+
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
 tauri-plugin-updater = { version = "=2.14.1", optional = true, default-features = false, features = ["rustls-tls"] }
 minisign-verify = { version = "0.3", optional = true }
