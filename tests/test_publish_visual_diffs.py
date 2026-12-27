@@ -199,6 +199,16 @@ class PairedEvidenceTests(unittest.TestCase):
     def test_reject_stale_head_attempt_and_missing_diff(self):
         for run,head,attempt in [(18,self.head,1),(17,'e'*40,1),(17,self.head,2)]:
             with self.assertRaises(ValueError): report.parse_paired_report(self.data(),run,head,attempt)
+        summary, records, _ = report.parse_paired_report(self.data(),17,self.head,2,allow_prior_attempt=True)
+        self.assertEqual(summary["attempt"],1)
+        self.assertTrue(all(record["attempt"]==1 for record in records))
+        for run, head in [(18,self.head),(17,'e'*40)]:
+            with self.assertRaises(ValueError):
+                report.parse_paired_report(self.data(),run,head,2,allow_prior_attempt=True)
+        self.meta["attempt"]=3
+        with self.assertRaises(ValueError):
+            report.parse_paired_report(self.data(),17,self.head,2,allow_prior_attempt=True)
+        self.meta["attempt"]=1
         self.images.pop()
         with self.assertRaises(ValueError): report.parse_paired_report(self.data(),17,self.head)
 
@@ -215,6 +225,53 @@ class PairedEvidenceTests(unittest.TestCase):
         self.assertIn("paired-gallery/17-1.md",updated)
         self.assertIn("legacy failures",updated)
         self.assertIn("human intro",updated)
+
+    def test_publisher_reuses_archived_pair_when_rerun_retains_prior_attempt_artifact(self):
+        case=self
+        stamp="2026-12-22T10:00:00Z"
+        summary,records,_=report.parse_paired_report(self.data(),17,self.head,1)
+        pr={"number":76,"state":"open","merged_at":None,"created_at":stamp,
+            "head":{"repo":{"full_name":"owner/repo"},"sha":self.head},
+            "base":{"sha":self.base},"body":"Human description"}
+        event={"id":17,"name":"Verify pull request","event":"pull_request","conclusion":"success",
+               "head_repository":{"full_name":"owner/repo"},"head_branch":"codex/test","head_sha":self.head,
+               "run_attempt":2,"created_at":stamp,"pull_requests":[{"number":76}]}
+        manifest={"version":1,"records":records,"processed":[],"attempts":{},"paired_runs":{"17-1":summary}}
+
+        class Fake:
+            repo="owner/repo"
+            updated=None
+            def api(self,endpoint,method="GET",data=None,**kwargs):
+                if endpoint=="actions/runs/17": return event
+                if endpoint==f"git/commits/{case.integrated}": return {"parents":[{"sha":case.base},{"sha":case.head}]}
+                if endpoint.startswith("compare/"): return {"merge_base_commit":{"sha":case.base}}
+                if endpoint=="pulls/76":
+                    if method=="PATCH": self.updated=data["body"]; return pr
+                    return pr
+                raise AssertionError(endpoint)
+            def pages(self,endpoint,key=None):
+                return [pr] if endpoint.startswith("pulls?") else [event]
+            def read_evidence(self,number):
+                return "visual-evidence/pr-76","evidence-sha",manifest
+            def report(self,run,name="reader-test-report"):
+                if name=="paired-visual-evidence": return case.data()
+                raise AssertionError("Passing run should not fetch failed assertions")
+            def write_evidence(self,*args):
+                raise AssertionError("The archived attempt must not be rewritten")
+            def baseline_hashes(self,commit): return {}
+
+        gh=Fake()
+        report.publish(gh,17)
+        self.assertIn("Human description",gh.updated or "")
+        self.assertIn("paired-gallery/17-1.md",gh.updated or "")
+        self.assertIn("4 views compared",gh.updated or "")
+        self.assertIn("attempt 1",gh.updated or "")
+        pr["base"]["sha"]='e'*40
+        pr["body"]=gh.updated
+        gh.updated=None
+        report.publish(gh,17)
+        self.assertIn("No complete paired capture matches the current PR revision",gh.updated or "")
+        self.assertNotIn("paired-gallery/17-1.md",gh.updated or "")
 
     def test_publisher_handles_success_already_merged(self):
         case=self

@@ -173,7 +173,7 @@ def render_section(repo, base_sha, head_sha, evidence_sha, records, base, head, 
     return "\n".join(lines + [END])
 
 
-def parse_paired_report(data, run, head, attempt=1):
+def parse_paired_report(data, run, head, attempt=1, allow_prior_attempt=False):
     """Validate a complete paired capture without extracting or executing ZIP data."""
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         entries = archive.infolist()
@@ -184,7 +184,10 @@ def parse_paired_report(data, run, head, attempt=1):
         if not meta or meta.file_size > 128 * 1024:
             raise ValueError("Missing or oversized paired manifest")
         manifest = json.loads(archive.read(meta))
-        if (manifest.get("version") != 1 or manifest.get("run") != run or manifest.get("attempt") != attempt
+        artifact_attempt = manifest.get("attempt")
+        attempt_matches = (type(artifact_attempt) is int and artifact_attempt > 0
+                           and (artifact_attempt == attempt or allow_prior_attempt and artifact_attempt < attempt))
+        if (manifest.get("version") != 1 or manifest.get("run") != run or not attempt_matches
                 or manifest.get("head") != head or manifest.get("tolerance") != 0.001
                 or not SHA.fullmatch(manifest.get("base", "")) or not SHA.fullmatch(manifest.get("integrated", ""))):
             raise ValueError("Paired manifest does not describe this verification run")
@@ -202,7 +205,7 @@ def parse_paired_report(data, run, head, attempt=1):
             names.add(name[3:])
             if not case["changed"]:
                 continue
-            record = {"kind": "paired", "path": path, "run": run, "head": head, "attempt": attempt,
+            record = {"kind": "paired", "path": path, "run": run, "head": head, "attempt": artifact_attempt,
                       "base": manifest["base"], "integrated": manifest["integrated"]}
             for kind in ("before", "after", "diff"):
                 filename = f"pairs/{project}/{name}/{kind}.png"
@@ -267,7 +270,7 @@ def render_paired_section(repo, evidence, summary, records, body, limit=None):
     gallery = f"https://github.com/{repo}/blob/{evidence}/{pair_gallery_path(summary)}"
     source = f"https://github.com/{repo}/actions/runs/{summary['run']}"
     lines = [PAIR_START, "## Base / PR visual comparison", "",
-             f"[CI run {summary['run']}]({source}): {summary['checked']} views compared; "
+             f"[CI run {summary['run']} attempt {summary['attempt']}]({source}): {summary['checked']} views compared; "
              f"{summary['changed']} changed above the standard tolerance.",
              f"Base `{summary['base'][:12]}` · integrated PR `{summary['integrated'][:12]}`.",
              "Independent of test success. Only changed views are included; the normal regression assertions remain separate.",
@@ -449,18 +452,28 @@ def publish(gh, run_id):
     paired_changed = False
     for run in sorted(runs, key=lambda r: r["id"]):
         attempt = run.get("run_attempt", 1)
-        key = f"{run['id']}-{attempt}"
-        if key in manifest["paired_runs"]:
+        current_key = f"{run['id']}-{attempt}"
+        if current_key in manifest["paired_runs"]:
             continue
         pair_data = gh.report(run["id"], "paired-visual-evidence")
         if pair_data is None:
             continue
-        summary, found, images = parse_paired_report(pair_data, run["id"], run["head_sha"], attempt)
+        summary, found, images = parse_paired_report(
+            pair_data, run["id"], run["head_sha"], attempt, allow_prior_attempt=True)
+        key = f"{run['id']}-{summary['attempt']}"
         validate_pair_summary(key, summary, found)
         # Verify the exact tested integration, not an arbitrary pair of revision strings.
         parents = gh.api(f"git/commits/{summary['integrated']}")["parents"]
         if [p["sha"] for p in parents] != [summary["base"], summary["head"]]:
             raise ValueError("Paired evidence does not match the integrated PR parents")
+        existing = manifest["paired_runs"].get(key)
+        if summary["attempt"] < attempt:
+            state = "already archived" if existing else "recorded from retained artifact"
+            print(f"Run {run['id']} attempt {attempt} uses paired artifact from attempt {summary['attempt']} ({state}).")
+        if existing:
+            if existing != summary:
+                raise ValueError("Retained paired artifact differs from archived attempt")
+            continue
         manifest["paired_runs"][key] = summary
         new_records.extend(found)
         blobs.update(images)
@@ -492,7 +505,14 @@ def publish(gh, run_id):
     if selected or missing or START in body:
         section = render_section(gh.repo, merge_base, head_sha, evidence, selected, base, head, missing, body)
         updated = replace_section(updated, section)
-    pair_summary = manifest["paired_runs"].get(f"{latest['id']}-{latest.get('run_attempt', 1)}")
+    latest_attempt = latest.get("run_attempt", 1)
+    pair_summary = manifest["paired_runs"].get(f"{latest['id']}-{latest_attempt}")
+    if pair_summary is None:
+        prior_attempts = [summary for summary in manifest["paired_runs"].values()
+                          if summary["run"] == latest["id"] and summary["attempt"] < latest_attempt
+                          and summary["head"] == head_sha
+                          and (current.get("merged_at") or summary["base"] == base_sha)]
+        pair_summary = max(prior_attempts, key=lambda summary: summary["attempt"], default=None)
     if pair_summary and ((not current.get("merged_at") and pair_summary["base"] != base_sha) or pair_summary["head"] != head_sha):
         pair_summary = None
     if pair_summary or PAIR_START in body:
