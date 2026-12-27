@@ -43,7 +43,7 @@ class SharedIconTests(unittest.TestCase):
         self.assertEqual(pixel(w//3, h//3), (53,69,88,255))
         self.assertEqual(pixel(w//10, h//2), (41,50,58,255))
         self.assertEqual(pixel(w*9//16, h//2), (255,255,255,255))
-    def test_running_window_uses_flatpak_desktop_id(self):
+    def test_packaged_gtk_application_id_matches_desktop_id(self):
         config = json.loads((APP/"src-tauri/tauri.conf.json").read_text())
         self.assertTrue(config["app"]["enableGTKAppId"])
         identifier = config["identifier"]

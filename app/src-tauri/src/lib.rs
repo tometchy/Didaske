@@ -306,9 +306,29 @@ fn is_phosh_session(current_desktop: Option<&str>, session_desktop: Option<&str>
         .any(|desktop| desktop.trim().eq_ignore_ascii_case("phosh"))
 }
 
+// GTK 3 derives xdg_toplevel.app_id from GLib's program name. The GTK
+// application ID configured by Tauri is separate and is not sufficient for
+// shells (including Phosh) that use the xdg-shell identity.
+#[cfg(target_os = "linux")]
+fn configure_wayland_window_identity(identifier: &str) {
+    glib::set_prgname(Some(identifier));
+}
+
 #[cfg(all(test, target_os = "linux"))]
 mod window_decoration_tests {
-    use super::is_phosh_session;
+    use super::{configure_wayland_window_identity, is_phosh_session};
+
+    #[test]
+    fn wayland_program_name_matches_the_packaged_desktop_id() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let identifier = config["identifier"].as_str().unwrap();
+        let previous = glib::prgname();
+        configure_wayland_window_identity(identifier);
+        let actual = glib::prgname();
+        glib::set_prgname(previous.as_ref().map(|name| name.as_str()));
+        assert_eq!(actual.as_ref().map(|name| name.as_str()), Some(identifier));
+    }
 
     #[test]
     fn phosh_sessions_use_mobile_window_chrome() {
@@ -335,7 +355,17 @@ pub fn run() {
         let mut context = context;
         let desktop = std::env::var("XDG_CURRENT_DESKTOP").ok();
         let session = std::env::var("XDG_SESSION_DESKTOP").ok();
-        if is_phosh_session(desktop.as_deref(), session.as_deref()) {
+        let phosh = is_phosh_session(desktop.as_deref(), session.as_deref());
+        // Set the name before Tauri initializes GTK or maps any window.
+        // Leave existing native X11 desktop sessions unchanged.
+        if phosh
+            || std::env::var_os("WAYLAND_DISPLAY").is_some()
+            || std::env::var_os("WAYLAND_SOCKET").is_some()
+            || std::env::var("XDG_SESSION_TYPE").ok().as_deref() == Some("wayland")
+        {
+            configure_wayland_window_identity(&context.config().identifier);
+        }
+        if phosh {
             // Configure before creating the window, without entering fullscreen.
             for window in &mut context.config_mut().app.windows {
                 if window.label == "main" {
