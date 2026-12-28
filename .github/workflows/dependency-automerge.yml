@@ -1,5 +1,7 @@
 name: Merge verified pull requests
 on:
+  push:
+    branches: [master]
   workflow_run:
     workflows: [Verify pull request, Dependency security review]
     types: [completed]
@@ -22,7 +24,7 @@ jobs:
     # Never run against a manually selected branch or PR checkout.
     if: >-
       github.ref == 'refs/heads/master' &&
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
