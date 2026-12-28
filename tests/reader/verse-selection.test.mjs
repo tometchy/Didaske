@@ -64,3 +64,28 @@ https://didaske.com/pl/Biblia/TNP/J/4/#v1`;
   assert.equal(markdown(verses),before);
   assert.deepEqual(verses,originalOrder);
 });
+
+test("WhatsApp returns an empty string for an empty selection",()=>{
+  assert.equal(whatsapp([]),"");
+});
+
+test("WhatsApp preserves Polish and Greek text in the exact single-verse output",()=>{
+  const verse={...v(16),text:"Łaska καὶ εἰρήνη"};
+  const expected=`*Ewangelia Jana 3:16 (TNP)*
+16. Łaska καὶ εἰρήνη
+https://didaske.com/pl/Biblia/TNP/J/3/#v16`;
+  assert.equal(whatsapp([verse]),expected);
+});
+
+test("WhatsApp renders separate blocks with translation codes and URLs in order of first appearance",()=>{
+  const tnp=v(16);
+  const other={...tnp,source:"TEST"};
+  const tnpBlock=`*Ewangelia Jana 3:16 (TNP)*
+16. Text 16
+https://didaske.com/pl/Biblia/TNP/J/3/#v16`;
+  const testBlock=`*Ewangelia Jana 3:16 (TEST)*
+16. Text 16
+https://didaske.com/pl/Biblia/TEST/J/3/#v16`;
+  assert.equal(whatsapp([tnp,other]),`${tnpBlock}\n\n${testBlock}`);
+  assert.equal(whatsapp([other,tnp]),`${testBlock}\n\n${tnpBlock}`);
+});
