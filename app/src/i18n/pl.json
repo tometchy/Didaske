@@ -49,7 +49,7 @@
   "searchDisabled": "Wyszukiwanie wymaga JavaScript. Przeglądaj katalogi Biblii lub literatury.",
   "noHits": "Nie znaleziono fragmentów.",
   "help": "Pomoc",
-  "helpBody": "Wybierz przekład, księgę i rozdział. Zaznaczaj numery wersetów z różnych ksiąg, a potem skopiuj wybrane fragmenty jako Markdown. Strzałki obok numeru otwierają porównanie przekładów.",
+  "helpBody": "Wybierz przekład, księgę i rozdział. Zaznaczaj numery wersetów z różnych ksiąg, a potem skopiuj wybrane fragmenty jako Markdown lub w formacie do wklejenia w WhatsApp. Strzałki obok numeru otwierają porównanie przekładów.",
   "helpDock": "Wybierz słowo, przypis lub porównanie, aby zmienić szczegóły pod tekstem. Na dolnym pasku możesz otworzyć pełną stronę, przenieść panel lub go odpiąć. Escape lub kliknięcie poza oknem zamyka je.",
   "newTab": "Nowa karta",
   "closeTab": "Zamknij kartę",
