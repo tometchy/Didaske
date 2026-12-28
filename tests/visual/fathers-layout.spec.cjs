@@ -5,7 +5,7 @@ for (const locale of ['en', 'pl']) {
     await page.goto('/' + locale + '/Ojcowie/Ignatius/Ef/1/');
     const passage = page.locator('#v1 .father-text');
     const original = await passage.innerHTML();
-    await page.locator('.layer-selector summary').click();
+    await page.locator('[data-context-tools]').click();
     const polish = page.locator('[data-layer="polish"]');
     await polish.check();
     await expect(passage.locator('.unit a').first()).toBeVisible();

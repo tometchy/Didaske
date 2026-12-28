@@ -1,4 +1,11 @@
 {
+  "knowledge": "Knowledge",
+  "settings": "Settings",
+  "historyBack": "Back in history",
+  "historyForward": "Forward in history",
+  "contextTools": "Reading tools",
+  "choosePlace": "Choose place",
+  "allResults": "Show all results",
   "updates": {
     "title": "Desktop updates",
     "check": "Check for updates",

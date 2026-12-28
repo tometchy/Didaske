@@ -58,7 +58,7 @@ async function waitForReader(paths, selector) {
   }
 }
 async function follow(currentPath, targetPath) {
-  const selector = '[data-pane=main] #main-content a[href="' + targetPath + '"]';
+  const selector = '[data-pane=main] a[href="' + targetPath + '"]';
   await waitForReader([currentPath], selector);
   await execute('document.querySelector(arguments[0]).click()', [selector]);
 }
@@ -69,6 +69,10 @@ async function checkReadingPanes(path) {
   await waitForReader([path], '[data-pane=main] #v16');
   const ubg = path.replace('/TNP/', '/UBG/');
   await execute(`document.querySelector('[data-pane=main] .edition-switcher a[href*="/UBG/"]').click()`);
+  await waitForReader([ubg], '[data-pane=main] .edition-switcher summary');
+  await execute("document.querySelector('[data-history=\"-1\"]').click()");
+  await waitForReader([path], '#v16');
+  await execute("document.querySelector('[data-history=\"1\"]').click()");
   await waitForReader([ubg], '[data-pane=main] .edition-switcher summary');
   await execute("document.querySelector('[data-tab=\"0\"]').click()");
   await waitForReader([path], '#v16 sup a');
@@ -85,7 +89,8 @@ async function checkReadingPanes(path) {
   await execute(`
     document.querySelector('#dock [data-close]').click();
     document.querySelector('#v16 .verse-number').click();
-    document.querySelector('[data-pane=main] [data-continuous]').click();
+    document.querySelector('[data-pane=main] [data-context-tools]').click();
+    document.querySelector('dialog [data-continuous]').click();
   `);
   await waitForReader([path], '.passage[data-chapter="21"]');
   assert.equal(await execute("return document.querySelector('#v16 .verse-number').getAttribute('aria-pressed')"), "true");
@@ -98,7 +103,8 @@ async function checkReadingPanes(path) {
     document.querySelector('[data-clear-verses]').click();
     // Read into the next chapter before switching back to chapter mode.
     document.querySelector('#c4-v16').scrollIntoView({block:'center'});
-    document.querySelector('[data-pane=main] [data-continuous]').click();
+    document.querySelector('[data-pane=main] [data-context-tools]').click();
+    document.querySelector('dialog [data-continuous]').click();
   `);
   await waitForReader([path.replace(/3\/$/, '4/')], 'main .pager');
   assert.equal(await execute("return document.querySelectorAll('.passage').length"), 1);
@@ -111,7 +117,8 @@ async function checkLiterature(origin, locale) {
   const ephesians = '/' + locale + '/Ojcowie/Ignatius/Ef/';
   const home = '/' + locale + '/';
   const bible = home + 'Biblia/';
-  const menuSelector = 'header nav a[href="' + catalog + '"]';
+  const knowledge = home + 'Knowledge/';
+  const menuSelector = 'header nav a[href="' + knowledge + '"]';
   await request('/session/' + session + '/url', {url: origin + home});
   // checkReadingPanes deliberately selects UBG, which is remembered across
   // languages. Polish defaults to UBG; English redirects from KJV to UBG.
@@ -130,8 +137,9 @@ async function checkLiterature(origin, locale) {
   await request('/session/' + session + '/url', {url: origin + home});
   await waitForReader([bible + 'TNP/'], menuSelector);
   const menuLabel = await execute('return document.querySelector(arguments[0]).textContent.trim()', [menuSelector]);
-  assert.equal(menuLabel, locale === 'pl' ? 'Literatura' : 'Literature');
+  assert.equal(menuLabel, locale === 'pl' ? 'Wiedza' : 'Knowledge');
   await execute('document.querySelector(arguments[0]).click()', [menuSelector]);
+  await follow(knowledge, catalog);
   await waitForReader([catalog], '#main-content a[href="' + ignatius + '"]');
   assert.equal(await execute('return !!document.querySelector(arguments[0])', ['#main-content a[href="' + catalog + 'philo/"]']), true);
   const catalogImage = await request('/session/' + session + '/screenshot', undefined, 'GET');
@@ -210,13 +218,13 @@ try {
     await checkReadingPanes(path);
     await checkLiterature(origin, locale);
     const showSuggestions = await execute(`
-      const input = document.querySelector('header input[name=q]');
-      input.focus();
-      return !input.closest('.search-input-row').querySelector('.search-suggestions').hidden;
+      document.querySelector('[data-open-search]').click();
+      const input = document.querySelector('dialog input[name=q]');
+      return document.activeElement===input && !input.closest('.search-input-row').querySelector('.search-suggestions').hidden;
     `);
     assert.equal(showSuggestions, true);
     await execute(`
-      const form = document.querySelector('header form.search');
+      const form = document.querySelector('dialog form.search');
       form.elements.q.value = 'translation:TR book:J lang:grc λόγος AND θεός';
       form.requestSubmit();
     `);

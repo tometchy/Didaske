@@ -66,7 +66,7 @@ for (const locale of ['pl','en']) {
     const widths=await page.locator('.reading-pane').evaluateAll(panes=>panes.map(p=>p.getBoundingClientRect().width));
     expect(Math.max(...widths)-Math.min(...widths)).toBeLessThan(2);
     await page.locator('#v16').scrollIntoViewIfNeeded();
-    await expect(page).toHaveScreenshot(locale+'-reading-panels.png');
+    await expect.soft(page).toHaveScreenshot(locale+'-reading-panels.png');
   });
 }
 

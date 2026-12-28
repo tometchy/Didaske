@@ -3,9 +3,11 @@ import { localized, parseRoute, pathFor } from "./routes.js";
 import { esc } from "./views/html.js";
 import { createDetails } from "./details.js";
 import { createVerseSelection } from "./verse-selection.js";
+import { mountContentNavigation } from "./content-navigation.js";
+import { currentHistory, visitHistory, historyTarget, restoreHistory } from "./tab-history.js";
 import { newTab, readWorkspace, writeWorkspace } from "./workspace-state.js";
 
-export function createReadingPanes(app, {load, mountDetail, mountPage, openPrimary, onActivate, onError, native=false}) {
+export function createReadingPanes(app, {load, mountDetail, mountPage, openPrimary, onActivate, onError, read, native=false}) {
   let storage, legacyStorage;
   try { legacyStorage = sessionStorage; } catch {}
   try { storage = native ? localStorage : legacyStorage; } catch {}
@@ -32,7 +34,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
   function createPane(entry) {
     const pane = document.createElement("section");
     pane.className = "reading-pane";
-    pane.innerHTML = '<div class="pane-view"><div class="reading-pane-body" role="tabpanel" tabindex="0"></div></div>';
+    pane.innerHTML = '<div class="content-navigation" hidden></div><div class="pane-view"><div class="reading-pane-body" role="tabpanel" tabindex="0"></div></div>';
     const region = pane.querySelector(".reading-pane-body");
     const viewport = () => region.getBoundingClientRect();
     const position = () => region.scrollTop;
@@ -67,6 +69,8 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       if (!mountedUrl || !region.isConnected) return;
       entry.anchor=remember();
       entry.scroll=position();
+      const history=currentHistory(entry);
+      if(history?.url===entry.url)Object.assign(history,{scroll:entry.scroll,anchor:entry.anchor});
       save();
     }
     region.addEventListener("scroll",()=>{
@@ -116,7 +120,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
         const toggle=document.createElement("label");
         toggle.className="continuous";
         toggle.innerHTML='<input type="checkbox" data-continuous '+(entry.continuous ? "checked" : "")+'> '+esc(catalog[route.locale].continuous);
-        region.querySelector(".edition-switcher,.edition-line").after(toggle);
+        region.querySelector(".edition-switcher,.edition-line")?.after(toggle);
         toggle.onchange=event=>{
           activate(entry);
           const anchor=remember(), verse=anchor.id && find(anchor.id);
@@ -136,6 +140,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
           openPrimary(target.pathname+target.search,{anchor,replace:true});
         };
       }
+      mountContentNavigation(pane.querySelector(".content-navigation"),region,route,entry,{read,load,openPrimary});
       identifiers(entry===tab());
       openSavedDetail(route);
       mountPage(region,route,entry===tab());
@@ -174,7 +179,8 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
   function tools() {
     const t=catalog[locale];
     if (!t) return;
-    bar.innerHTML='<div role="tablist" aria-label="'+esc(t.tabs)+'">'+workspace.tabs.map((entry,i)=>{
+    const back=historyTarget(tab(),-1),forward=historyTarget(tab(),1);
+    bar.innerHTML='<button data-history="-1" aria-label="'+esc(t.historyBack)+'" title="'+esc(t.historyBack)+'" '+(back?'':'disabled')+'>←</button><button data-history="1" aria-label="'+esc(t.historyForward)+'" title="'+esc(t.historyForward)+'" '+(forward?'':'disabled')+'>→</button><div role="tablist" aria-label="'+esc(t.tabs)+'">'+workspace.tabs.map((entry,i)=>{
       const route=entry.url && parseRoute(entry.url);
       const name=esc([route?.source,entry.title ?? t.mainPanel].filter(Boolean).join(" · "));
       const close=workspace.tabs.length>1 && i===workspace.index ? '<button data-close-tab aria-label="'+esc(t.closeTab)+'" title="'+esc(t.closeTab)+'">×</button>' : "";
@@ -188,7 +194,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
     const tablist=selected?.parentElement;
     if (tablist && selected.offsetLeft < tablist.scrollLeft) tablist.scrollLeft=selected.offsetLeft;
     else if (tablist && selected.offsetLeft+selected.offsetWidth > tablist.scrollLeft+tablist.clientWidth) tablist.scrollLeft=selected.offsetLeft+selected.offsetWidth-tablist.clientWidth;
-    const nav=app.querySelector("#reader > header nav");
+    const nav=bar;
     nav?.querySelector(".selection-tools")?.remove();
     if (nav && active()) nav.append(active().selection.tools);
   }
@@ -226,7 +232,12 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
   bar.addEventListener("click",event=>{
     const button=event.target.closest("button");
     if (!button) return;
-    if (button.hasAttribute("data-new-tab")) {
+    if (button.hasAttribute("data-history")) {
+      const current=tab(), delta=Number(button.dataset.history), target=historyTarget(current,delta);
+      if(!target)return;
+      active()?.rememberCurrent();
+      openPrimary(target.url,{historyIndex:current.historyIndex+delta,anchor:target.anchor,offset:target.scroll,replace:true});
+    } else if (button.hasAttribute("data-new-tab")) {
       const current=tab(), target=new URL(current.url,location.href);
       target.searchParams.delete("sel");target.searchParams.delete("continuous");
       const entry=newTab(target.pathname+target.search+target.hash);
@@ -249,7 +260,15 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
   document.addEventListener("visibilitychange",()=>{if(document.hidden) for(const p of panes.values()) p.rememberCurrent();});
 
   return {
-    position:()=>active()?.position() ?? 0, current:tab, anchor:()=>active()?.remember(), save:()=>active()?.rememberCurrent(),
+    position:()=>active()?.position() ?? 0, current:tab,
+    visit(url,mode,index) {
+      const entry=tab();
+      if(index!==undefined)restoreHistory(entry,index);
+      visitHistory(entry,{url:localUrl(url)},mode);
+      save();tools();
+    },
+    historyIndex:()=>tab().historyIndex,
+    refresh:tools, anchor:()=>active()?.remember(), save:()=>active()?.rememberCurrent(),
     select(id) {const entry=workspace.tabs.find(item=>item.id===id);return entry ? activate(entry,false) : false;},
     activateFor(element) {
       const p=[...panes.values()].find(p=>p.pane.contains(element));
@@ -265,6 +284,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       const reader=app.querySelector("#reader");
       const content=[reader.querySelector(":scope > main"),reader.querySelector(":scope > footer")].filter(Boolean);
       const entry=tab(), url=localUrl(location.href);
+      if (!currentHistory(entry)) visitHistory(entry,{url});
       if (entry.url!==url) delete entry.anchor;
       reader.append(layout);
       active().mount(route,data,content,url);

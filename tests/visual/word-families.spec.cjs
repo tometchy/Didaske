@@ -18,12 +18,12 @@ for (const locale of ['pl','en']) {
     await expect(base).toBeVisible();
     await expect(panel.locator('.word-parts')).toBeInViewport({ratio:1});
     await expect(panel.locator('dd').first()).toBeInViewport({ratio:0.5});
-    await expect(panel).toHaveScreenshot(locale+'-greek-word.png');
+    await expect.soft(panel).toHaveScreenshot(locale+'-greek-word.png');
     await panel.getByRole('link',{name:'λαβ-',exact:true}).press('Enter');
     await expect(full).toHaveAttribute('href',rootURL);
     const example = panel.getByRole('link',{name:'παραλαμβάνω',exact:true});
     await expect(example).toHaveAttribute('href',exampleURL);
-    await expect(panel).toHaveScreenshot(locale+'-greek-family.png');
+    await expect.soft(panel).toHaveScreenshot(locale+'-greek-family.png');
     await example.click();
     await expect(full).toHaveAttribute('href',exampleURL);
     await expect(panel).toContainText('G3880');

@@ -7,8 +7,9 @@ test('Three independent search tabs query the verified SQLite snapshot', async (
   for (const page of pages) await page.goto(baseURL+'/en/Search/');
   await Promise.all(pages.map(async (page,i) => {
     const term = phrases[i];
-    await page.locator('header input[name=q]').fill(term);
-    await page.locator('header input[name=q]').press('Enter');
+    await page.locator('[data-open-search]').click();
+    await page.locator('dialog input[name=q]').fill(term);
+    await page.locator('dialog input[name=q]').press('Enter');
     await expect(page).toHaveURL(new RegExp('q=' + term), {timeout:55000});
     if (term === missingTerm) {
       await expect(page.locator('main').getByRole('status')).toHaveText(['No passages found. · Total results: 0']);
