@@ -157,3 +157,57 @@ for (const locale of ['pl','en']) {
     await expect(page.locator('[data-pane=main] main .pager')).toHaveCount(0);
   });
 }
+
+test('WhatsApp preserves Markdown verse text and clears the selection on chapter change', async ({page,context}) => {
+  await context.grantPermissions(['clipboard-read','clipboard-write']);
+  await page.goto('/pl/Biblia/TNP/J/3/');
+  const share = page.locator('.share-verses summary');
+  const select = n => page.locator('#v'+n+' .verse-number').click();
+  const readClipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const markdown = page.locator('[data-copy-verses]');
+  const whatsapp = page.locator('[data-copy-whatsapp]');
+  await select(16);
+  await select(15);
+  await select(18);
+  await share.click();
+  await markdown.click();
+  const firstMarkdown = await readClipboard();
+  await whatsapp.click();
+  await expect(whatsapp).toHaveText('Skopiowano');
+  const message = await readClipboard();
+  const verses = firstMarkdown.split(/\r?\n/).filter(line => /^> \d+\. /.test(line)).map(line => line.slice(2));
+  expect(verses).toEqual([
+    expect.stringMatching(/^15\. \S/),
+    expect.stringMatching(/^16\. \S/),
+    expect.stringMatching(/^18\. \S/)
+  ]);
+  expect(message.split(/\r?\n/)).toEqual([
+    '*Ewangelia Jana 3:15–16 (TNP)*',
+    verses[0],
+    verses[1],
+    'https://didaske.com/pl/Biblia/TNP/J/3/#v15',
+    '',
+    '*Ewangelia Jana 3:18 (TNP)*',
+    verses[2],
+    'https://didaske.com/pl/Biblia/TNP/J/3/#v18'
+  ]);
+  await markdown.click();
+  await expect.poll(readClipboard).toBe(firstMarkdown);
+  await page.locator('[data-pane=main] main .pager a').last().click();
+  await expect(page).toHaveURL('/pl/Biblia/TNP/J/4/');
+  await expect(share).toBeHidden();
+  await select(1);
+  await expect(share).toHaveText('Udostępnij (1)');
+  await share.click();
+  await whatsapp.click();
+  await expect(whatsapp).toHaveText('Skopiowano');
+  const nextMessage = await readClipboard();
+  expect(nextMessage.split(/\r?\n/)).toEqual([
+    '*Ewangelia Jana 4:1 (TNP)*',
+    expect.stringMatching(/^1\. \S/),
+    'https://didaske.com/pl/Biblia/TNP/J/4/#v1'
+  ]);
+  for (const verse of verses) {
+    expect(nextMessage).not.toContain(verse.slice(4));
+  }
+});
