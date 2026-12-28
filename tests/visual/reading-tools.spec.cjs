@@ -211,3 +211,43 @@ test('WhatsApp preserves Markdown verse text and clears the selection on chapter
     expect(nextMessage).not.toContain(verse.slice(4));
   }
 });
+
+for (const locale of ['pl','en']) {
+  test(`Share verse 16 using the keyboard in ${locale}`, async ({page,context}) => {
+    const path = '/' + locale + '/Biblia/TNP/J/3/';
+    const names = locale === 'pl'
+      ? ['Kopiuj link','Kopiuj Markdown','Kopiuj do WhatsApp']
+      : ['Copy link','Copy Markdown','Copy for WhatsApp'];
+    await page.goto(path);
+    await page.locator('#v16 .verse-number').click();
+    const share = page.locator('.share-verses');
+    const summary = share.locator('summary');
+    await summary.focus();
+    await page.keyboard.press('Enter');
+
+    const buttons = share.getByRole('button');
+    await expect(buttons).toHaveCount(3);
+    const viewport = page.viewportSize();
+    for (const [i,name] of names.entries()) {
+      const button = buttons.nth(i);
+      await expect(button).toBeVisible();
+      await expect(button).toHaveAccessibleName(name);
+      const box = await button.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    }
+
+    for (const button of await buttons.all()) {
+      await page.keyboard.press('Tab');
+      await expect(button).toBeFocused();
+    }
+    await context.grantPermissions(['clipboard-read','clipboard-write']);
+    await page.keyboard.press('Enter');
+    await expect(share.locator('[data-copy-whatsapp]')).toHaveText(locale === 'pl' ? 'Skopiowano' : 'Copied');
+    const message = await page.evaluate(() => navigator.clipboard.readText());
+    expect(message.trimEnd().split(/\r?\n/).pop()).toBe('https://didaske.com' + path + '#v16');
+  });
+}
