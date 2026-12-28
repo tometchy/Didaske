@@ -49,7 +49,7 @@
   "searchDisabled": "Searching requires JavaScript. Browse the Bible or Literature catalogs.",
   "noHits": "No passages found.",
   "help": "Help",
-  "helpBody": "Choose a translation, book and chapter. Select verse numbers to collect passages from different books, then copy them as Markdown. The arrows beside each number compare translations.",
+  "helpBody": "Choose a translation, book and chapter. Select verse numbers to collect passages from different books, then copy them as Markdown or in a format you can paste into WhatsApp. The arrows beside each number compare translations.",
   "helpDock": "Select a word, note or comparison to replace the detail below the text. Use the bottom toolbar to open its full page, move it or undock it. Escape or a click outside closes the dialog.",
   "newTab": "New tab",
   "closeTab": "Close tab",
