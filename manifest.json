@@ -1,0 +1,70 @@
+{
+  "attempts": {
+    "52283640520": 1
+  },
+  "paired_runs": {
+    "52283640520-1": {
+      "attempt": 1,
+      "base": "9bcf3cc6301c1b80c097449ab548e02d4b9ef329",
+      "changed": 4,
+      "checked": 112,
+      "head": "4aac147c39ebd0cd7cc8307baf99ca27ce375341",
+      "integrated": "d742ab0ae17941c5614199d68e30001359da7415",
+      "run": 52283640520
+    }
+  },
+  "processed": [
+    52283640520
+  ],
+  "records": [
+    {
+      "after": "3a20b0c2d4d55a1082c4db0da12db85e62054f78",
+      "attempt": 1,
+      "base": "9bcf3cc6301c1b80c097449ab548e02d4b9ef329",
+      "before": "d99353c6433f76c00294f6858cfdb02e8f3811d7",
+      "diff": "55db300c140e776f2a99526c49e67b048727c8bd",
+      "head": "4aac147c39ebd0cd7cc8307baf99ca27ce375341",
+      "integrated": "d742ab0ae17941c5614199d68e30001359da7415",
+      "kind": "paired",
+      "path": "paired-views/desktop/pl-help.png",
+      "run": 52283640520
+    },
+    {
+      "after": "17d713003b74a5693e3e07e970233ce94e171d7c",
+      "attempt": 1,
+      "base": "9bcf3cc6301c1b80c097449ab548e02d4b9ef329",
+      "before": "1f3297aff7096249d7944c92f24deb1bed6c738d",
+      "diff": "96f49aa90c6968139df29c8c33d7fadc04f6c7d7",
+      "head": "4aac147c39ebd0cd7cc8307baf99ca27ce375341",
+      "integrated": "d742ab0ae17941c5614199d68e30001359da7415",
+      "kind": "paired",
+      "path": "paired-views/desktop/en-help.png",
+      "run": 52283640520
+    },
+    {
+      "after": "671d163c77206503f57cc50f602dd39cb82ad174",
+      "attempt": 1,
+      "base": "9bcf3cc6301c1b80c097449ab548e02d4b9ef329",
+      "before": "319cfc26921a470331909f0a7a568e99d5d53804",
+      "diff": "bd7bbf8dd56e98f2cac01814ea60897b128d276a",
+      "head": "4aac147c39ebd0cd7cc8307baf99ca27ce375341",
+      "integrated": "d742ab0ae17941c5614199d68e30001359da7415",
+      "kind": "paired",
+      "path": "paired-views/phone/pl-help.png",
+      "run": 52283640520
+    },
+    {
+      "after": "0ff80cb872bd31af4c94ff674f083f690a322860",
+      "attempt": 1,
+      "base": "9bcf3cc6301c1b80c097449ab548e02d4b9ef329",
+      "before": "88a14cd8f8f78dbb069332139614a9fd1e70242e",
+      "diff": "3a8253df07348675149f4d12d764b360aa242361",
+      "head": "4aac147c39ebd0cd7cc8307baf99ca27ce375341",
+      "integrated": "d742ab0ae17941c5614199d68e30001359da7415",
+      "kind": "paired",
+      "path": "paired-views/phone/en-help.png",
+      "run": 52283640520
+    }
+  ],
+  "version": 1
+}
