@@ -18,6 +18,19 @@ function normalize(entry) {
   if (!edges.includes(result.edge)) delete result.edge;
   if (result.anchor && (!Number.isFinite(result.anchor.pixels) || !Number.isFinite(result.anchor.offset) && result.anchor.id)) delete result.anchor;
   if (!Number.isFinite(result.scroll)) delete result.scroll;
+  if(Array.isArray(entry.history)) {
+    const valid=entry.history.filter(item=>item && validUrl(item.url)).slice(-100);
+    if(valid.length) {
+      result.history=valid.map(item=>({
+        url:item.url,
+        ...(Number.isFinite(item.scroll)?{scroll:item.scroll}:{}),
+        ...(item.anchor && Number.isFinite(item.anchor.pixels) && (!item.anchor.id || Number.isFinite(item.anchor.offset))?{anchor:item.anchor}:{})
+      }));
+      const original=entry.history[entry.historyIndex];
+      result.historyIndex=Math.max(0,valid.lastIndexOf(original));
+    } else {delete result.history;delete result.historyIndex;}
+  } else {delete result.history;delete result.historyIndex;}
+
   return result;
 }
 

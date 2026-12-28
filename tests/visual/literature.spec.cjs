@@ -7,12 +7,13 @@ for (const locale of ['en', 'pl']) {
   const english = work + '1st1K-eng1/1-25/';
   test('Literature catalog and navigation in ' + locale, async ({page}) => {
     await page.goto('/' + locale + '/');
-    await page.locator('header nav a[href="' + catalog + '"]').click();
+    await page.locator('header nav a[href$="/Knowledge/"]').click();
+    await page.locator('main a[href="' + catalog + '"]').click();
     await expect(page.getByRole('heading', {name:locale === 'en' ? 'Literature' : 'Literatura', exact:true})).toBeVisible();
     await expect(page.locator('[data-pdf]')).toHaveCount(0);
     await expect(page.locator('main a[href="' + catalog + 'ignatius/"]')).toBeVisible();
     await expect(page.locator('main a[href="' + catalog + 'philo/"]')).toBeVisible();
-    await expect(page).toHaveScreenshot(locale + '-literature.png', {fullPage:true, stylePath:require("node:path").join(__dirname,"full-workspace.css")});
+    await expect.soft(page).toHaveScreenshot(locale + '-literature.png', {fullPage:true, stylePath:require("node:path").join(__dirname,"full-workspace.css")});
     await page.locator('main a[href="' + catalog + 'filters/non-christian/"]').click();
     await expect(page.locator('main a[href="' + catalog + 'ignatius/"]')).toHaveCount(0);
     await page.locator('main a[href="' + catalog + 'philo/"]').click();

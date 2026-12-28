@@ -8,7 +8,6 @@ import { annotationDisplay, greekChapter, patristicReadings } from "./greek.js";
 import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
 import { readWordStudy } from "./word-study.js";
-import { view } from "./views/reader.js";
 import { mountSearch } from "./search-ui.js";
 import { beginSearchActivity } from "./search-activity.js";
 import { beginContinuousActivity, observeChapterBounds, setAnnotationPlaceholders, clearAnnotations, renderAnnotations } from "./reader-loading.js";
@@ -21,12 +20,13 @@ const nativeUpdates = native ? import("./desktop-updater.js") : null;
 let state = history.state?.didaske ?? {};
 history.scrollRestoration = "manual";
 let page = null, generation = 0, pendingDetail = null;
+let pendingNavigation = 0, pendingChromeAction = null;
 const cache = new Map();
 const layers = {};
 
 const read = native ? nativeRead : webRead;
 const workspace = createReadingPanes(app, {
-  load, onError:errorBox,
+  load, read, onError:errorBox,
   native,
   mountPage(root,route,active) {
     const main=root.querySelector("main");
@@ -45,12 +45,13 @@ const workspace = createReadingPanes(app, {
     if (!entry.url) return;
     if (!replace) generation++;
     page=parseRoute(entry.url);
-    state={tab:entry.id,scroll:workspace.position(),anchor:workspace.anchor()};
+    if (replace) workspace.visit(entry.url,"replace");
+    state={tab:entry.id,historyIndex:workspace.historyIndex(),scroll:workspace.position(),anchor:workspace.anchor()};
     record(replace ? "replaceState" : "pushState",entry.url);
     if (!replace) {
       document.title=(entry.title ?? "Didaske")+" · Didaske";
       const reader=app.querySelector("#reader");
-      const activeGroup=({home:"catalog",translation:"catalog",book:"catalog",chapter:"catalog",verse:"catalog",note:"catalog",word:"catalog",tag:"tags",entry:"dictionary",family:"dictionary",dictionaryLetter:"dictionary",fathers:"literature",author:"literature",work:"literature",passage:"literature",literaryAuthor:"literature",literaryWork:"literature",literaryDivision:"literature",literaryEdition:"literature"})[page.kind] ?? page.kind;
+      const activeGroup=({home:"catalog",translation:"catalog",book:"catalog",chapter:"catalog",verse:"catalog",note:"catalog",word:"catalog",tag:"tags",entry:"dictionary",family:"dictionary",dictionaryLetter:"dictionary",fathers:"literature",author:"literature",work:"literature",passage:"literature",literatureFilter:"literature",literaryNote:"literature",literaryAuthor:"literature",literaryWork:"literature",literaryDivision:"literature",literaryEdition:"literature"})[page.kind] ?? page.kind;
       const doc=new DOMParser().parseFromString(chrome(page,{title:entry.title ?? "Didaske",group:activeGroup,body:""}),"text/html");
       const header=doc.querySelector("#reader > header");
       reader?.querySelector(":scope > header")?.replaceWith(header);
@@ -84,7 +85,7 @@ function errorBox(error) {
 }
 function saveScroll() {
   if (!page) return;
-  state = {tab:workspace.current().id,scroll:workspace.position(),anchor:workspace.anchor()};
+  state = {tab:workspace.current().id,historyIndex:workspace.historyIndex(),scroll:workspace.position(),anchor:workspace.anchor()};
   workspace.save();
   record();
 }
@@ -105,6 +106,7 @@ function staticModel(doc,route) {
 }
 async function load(route,continuous=false,onBounds=()=>{}) {
   if (continuous && route.kind === "chapter") {
+    const {view} = await import("./views/reader.js");
     const vm = await view(route,observeChapterBounds(read,route,onBounds),layers,true);
     return {html:chrome(route,vm),...vm};
   }
@@ -121,6 +123,7 @@ async function load(route,continuous=false,onBounds=()=>{}) {
     } catch { /* Use the local SQLite snapshot when a page cannot be fetched. */ }
   }
   if (!data) {
+    const {view} = await import("./views/reader.js");
     const vm = await view(route,read,layers);
     data = {html:chrome(route,vm),...vm};
   }
@@ -266,7 +269,10 @@ function metadata(route, data) {
 }
 async function navigate(url, mode="push", options={}) {
   let target=parseRoute(url); if (!target) return;
+  for(const dialog of document.querySelectorAll("dialog.compact-dialog[open]")) if(!dialog.classList.contains("search-dialog") || target.kind!=="search")dialog.close();
   const version=++generation;
+  pendingNavigation=version;
+  pendingChromeAction=null;
   const finishSearch = beginSearchActivity(app, target.kind === "search" && target.q ? catalog[target.locale].searchSearching : "",
     element => !element.closest("[data-pane]") || element.closest("[data-pane]").dataset.pane === "main");
   const root = app.querySelector('[data-pane="main"] .reading-pane-body') ?? app;
@@ -278,7 +284,7 @@ async function navigate(url, mode="push", options={}) {
   let next = await load(target,continuous,activity.bounds);
   const choice = options.editionChoice;
   if (generation!==version) return;
-  if (!choice && !options.switching && (mode==="push" || options.preferEdition) && !new URL(url, location.href).hash && !new URL(url,location.href).searchParams.has("sel")) {
+  if (!choice && options.historyIndex===undefined && !options.switching && (mode==="push" || options.preferEdition) && !new URL(url, location.href).hash && !new URL(url,location.href).searchParams.has("sel")) {
     const preferred = await preferredEdition(target, next);
     if (generation!==version) return;
     if (preferred) {
@@ -298,19 +304,22 @@ async function navigate(url, mode="push", options={}) {
     await setPreference("reader-edition", choice.key, choice.value).catch(()=>{});
     if (generation!==version) return;
   }
-  if (mode==="push" && !options.switching) {
+  if ((mode==="push" || options.historyIndex!==undefined) && !options.switching) {
     saveScroll();
     if (options.returnDetail) {
       state.returnDetail = options.returnDetail;
       record();
     }
   }
+  if (mode!== "restore") workspace.visit(url,mode,options.historyIndex);
+  else workspace.visit(url,"replace",state.historyIndex);
   if (mode!=="restore") {
-    state={tab:workspace.current().id,scroll:options.keepScroll ? state.scroll : options.offset};
+    state={tab:workspace.current().id,historyIndex:workspace.historyIndex(),scroll:options.keepScroll ? state.scroll : options.offset};
     record(mode==="push" ? "pushState" : "replaceState",url);
   }
   if (mode === "restore" && state.returnDetail) workspace.current().detail = state.returnDetail;
   page=target;
+  for(const dialog of document.querySelectorAll("dialog.search-dialog[open]"))dialog.close();
   if (document.querySelector("#reader") && window.up) {
     await window.up.render("#reader",{fragment:next.html,history:false,focus:false,scroll:false,animation:false});
   } else app.innerHTML=next.html;
@@ -323,13 +332,32 @@ async function navigate(url, mode="push", options={}) {
   else if (!options.keepScroll) app.querySelector('[data-pane="main"] main')?.focus({preventScroll:true});
   } catch (error) {
     if (version === generation) throw error;
-  } finally { activity.finish(); finishSearch(); }
+  } finally {
+    activity.finish(); finishSearch();
+    if (pendingNavigation===version) {
+      pendingNavigation=0;
+      const action=pendingChromeAction;
+      pendingChromeAction=null;
+      if (version===generation && action?.version===version)
+        app.querySelector("#reader > header "+action.selector)?.click();
+    }
+  }
 }
 function handleReaderClick(event) {
   if (event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const button=event.target.closest("button");
   if (button?.hasAttribute("data-retry")) { location.reload();return; }
   const anchor=event.target.closest("a[href]");
+  if (anchor?.hasAttribute("data-open-search") || anchor?.hasAttribute("data-open-settings")) {
+    // A Back/Forward restore may still be rendering. Open the dialog against
+    // the restored route rather than the header that is about to be replaced.
+    if (pendingNavigation && pendingNavigation===generation) {
+      event.preventDefault();event.stopImmediatePropagation();
+      pendingChromeAction={version:generation,selector:anchor.hasAttribute("data-open-search")?"[data-open-search]":"[data-open-settings]"};
+    }
+    return;
+  }
+  if (anchor?.hasAttribute("data-picker-step")) return;
   if (!anchor || anchor.target || anchor.origin!==location.origin || anchor.hasAttribute("download") || anchor.getAttribute("href").startsWith("#")) return;
   const route=parseRoute(anchor.href); if (!route) return;
   workspace.activateFor(anchor);
@@ -416,6 +444,7 @@ async function start() {
   if (initial && (studyId(route) || app.querySelector(":scope > main"))) app.innerHTML=initial.html;
   if (initial) {
     page=route;
+    workspace.visit(location.href,"replace",state.historyIndex);
     metadata(route,initial);
     workspace.restore(state.scroll,state.anchor);
     applyLayers();
@@ -428,6 +457,9 @@ async function start() {
     await navigate(location.href,"restore",{preferEdition:true});
   }
 }
+// Static chrome is already interactive before asynchronous preference restoration.
+const initialRoute=parseRoute(location.href);
+if(initialRoute)mountSearch(app,initialRoute,read);
 start().then(() => {
   if (!native) scheduleSearchWarmup({literatureFirst: ["literature","literatureFilter","fathers","author","work","passage"].includes(page?.kind) || page?.kind?.startsWith("literary")});
 }).catch(errorBox);
