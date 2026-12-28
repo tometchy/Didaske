@@ -39,3 +39,28 @@ test("Markdown renders the exact headings, links, verse order and spacing across
 test("Markdown returns an empty string for an empty selection",()=>{
   assert.equal(markdown([]),"");
 });
+
+import { whatsapp } from "../../app/src/verse-selection.js";
+
+test("WhatsApp renders exact verse blocks and preserves Markdown output and input order",()=>{
+  const verses=[v(16),v(15),v(18),v(1,4)];
+  const originalOrder=[...verses];
+  const before=markdown(verses);
+  assert.deepEqual(verses,originalOrder);
+  const expected=`*Ewangelia Jana 3:15–16 (TNP)*
+15. Text 15
+16. Text 16
+https://didaske.com/pl/Biblia/TNP/J/3/#v15
+
+*Ewangelia Jana 3:18 (TNP)*
+18. Text 18
+https://didaske.com/pl/Biblia/TNP/J/3/#v18
+
+*Ewangelia Jana 4:1 (TNP)*
+1. Text 1
+https://didaske.com/pl/Biblia/TNP/J/4/#v1`;
+  assert.equal(whatsapp(verses),expected);
+  assert.deepEqual(verses,originalOrder);
+  assert.equal(markdown(verses),before);
+  assert.deepEqual(verses,originalOrder);
+});
