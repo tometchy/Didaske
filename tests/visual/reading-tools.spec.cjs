@@ -251,3 +251,29 @@ for (const locale of ['pl','en']) {
     expect(message.trimEnd().split(/\r?\n/).pop()).toBe('https://didaske.com' + path + '#v16');
   });
 }
+
+test('WhatsApp offers the entire message for manual copying when clipboard access is denied', async ({page,context}) => {
+  await context.grantPermissions(['clipboard-read','clipboard-write']);
+  await page.goto('/pl/Biblia/TNP/J/3/');
+  await page.locator('#v16 .verse-number').click();
+  await page.locator('.share-verses summary').click();
+  const whatsapp = page.locator('[data-copy-whatsapp]');
+  await whatsapp.click();
+  await expect(whatsapp).toHaveText('Skopiowano');
+  const message = await page.evaluate(() => navigator.clipboard.readText());
+  expect(message).toContain('Ewangelia Jana 3:16');
+
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException('Clipboard access denied','NotAllowedError'));
+  });
+  await whatsapp.click();
+  const dialog = page.locator('dialog.detail-panel');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(/(?:nie udało się|nie można|nie można było) skopiować|(?:odmówiono|brak|zablokowano) dostępu do schowka|kopiowanie (?:nie powiodło się|zostało zablokowane)/i);
+  const textarea = dialog.locator('textarea');
+  await expect(textarea).toHaveAttribute('readonly',/.*/);
+  await expect(textarea).toHaveValue(message);
+  await expect.poll(() => textarea.evaluate(field => [field.selectionStart,field.selectionEnd])).toEqual([0,message.length]);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
