@@ -51,9 +51,18 @@ export function mountSearch(root, route, read) {
     const close=()=>{version++;queued=null;clearTimeout(timer);cleanup();};
     dialog.addEventListener("close",close,{once:true});
     const viewport=window.visualViewport;
-    const resize=()=>{if(viewport)dialog.style.setProperty("--search-height",Math.floor(viewport.height)+"px");};
-    viewport?.addEventListener("resize",resize);resize();
-    dialog.addEventListener("close",()=>viewport?.removeEventListener("resize",resize),{once:true});
+    const resize=()=>{
+      if(!viewport)return;
+      dialog.style.setProperty("--search-height",Math.floor(viewport.height)+"px");
+      dialog.style.setProperty("--search-center",Math.round(viewport.offsetTop+viewport.height/2)+"px");
+    };
+    viewport?.addEventListener("resize",resize);
+    viewport?.addEventListener("scroll",resize);
+    resize();
+    dialog.addEventListener("close",()=>{
+      viewport?.removeEventListener("resize",resize);
+      viewport?.removeEventListener("scroll",resize);
+    },{once:true});
     form.elements.q.focus();
   });
   const settings=header.querySelector("[data-open-settings]");

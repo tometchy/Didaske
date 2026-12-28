@@ -58,3 +58,81 @@ test('Live preview uses current query and leads to full results or direct conten
   await expect(page).toHaveURL(new URL(href,page.url()).href);
   await expect(page.locator('.search-dialog')).toHaveCount(0);
 });
+test('Notes select and move between real local notes without changing the route',async ({page})=>{
+  await page.goto('/en/Notes/');
+  const panel=page.locator('.private-notes');
+  const newNote=panel.getByRole('button',{name:'New note'});
+  await newNote.waitFor();
+  // The freshly seeded example is the first local note; add a second.
+  await newNote.click();
+  const text=panel.locator('textarea');
+  await text.fill('# Second note\nTest');
+  await panel.getByRole('button',{name:'Save on this device',exact:true}).click();
+  await panel.getByRole('button',{name:'Second note',exact:true}).click();
+  const toolbar=page.locator('[data-pane=main] .content-navigation');
+  await expect(toolbar).toBeVisible();
+  await toolbar.locator('[data-choose-place]').click();
+  await expect(page.locator('dialog .location-options button')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  const earlier=toolbar.locator('[data-content-previous]');
+  const later=toolbar.locator('[data-content-next]');
+  const adjacent=await earlier.isEnabled()?earlier:later;
+  await adjacent.click();
+  await expect(text).not.toHaveValue('# Second note\nTest');
+  await expect(page).toHaveURL('/en/Notes/');
+});
+test('A delayed preview cannot overwrite the latest query',async ({page})=>{
+  await page.addInitScript(()=>{
+    const post=Worker.prototype.postMessage;
+    let pending;
+    window.__previewGate={requests:0,release(){if(pending){post.call(pending.worker,pending.msg,...pending.rest);pending=null;}}};
+    Worker.prototype.postMessage=function(msg,...rest){
+      if(msg?.name==="searchPage" && window.__previewGate.requests++===0){pending={worker:this,msg,rest};return;}
+      return post.call(this,msg,...rest);
+    };
+  });
+  await page.goto('/en/Knowledge/');
+  await page.locator('[data-open-search]').click();
+  const field=page.locator('dialog input[name=q]');
+  await field.fill('agape');
+  await expect.poll(()=>page.evaluate(()=>window.__previewGate.requests)).toBeGreaterThan(0);
+  await field.fill('zzzzzzzzzzzzzzzz');
+  await page.evaluate(()=>window.__previewGate.release());
+  await expect(page.locator('.search-preview')).toContainText('No passages found',{timeout:45000});
+  await expect(page.locator('.search-preview .hits a')).toHaveCount(0);
+  await expect(field).toHaveValue('zzzzzzzzzzzzzzzz');
+});
+test('Place and edition pickers navigate independently',async ({page})=>{
+  await page.goto('/en/Biblia/TR/J/1/');
+  const toolbar=page.locator('[data-pane=main] .content-navigation');
+  await toolbar.locator('[data-choose-place]').click();
+  await page.locator('dialog .location-options a[href="/en/Biblia/TR/J/"]').click();
+  await page.locator('dialog .location-options a[href="/en/Biblia/TR/J/3/"]').click();
+  await expect(page).toHaveURL('/en/Biblia/TR/J/3/');
+  await toolbar.locator('.edition-switcher summary').click();
+  await toolbar.locator('.edition-switcher a[href="/en/Biblia/TNP/J/3/"]').click();
+  await expect(page).toHaveURL('/en/Biblia/TNP/J/3/');
+});
+test('Contextual tools and adjacent literature and dictionary content',async ({page})=>{
+  await page.goto('/en/Biblia/TR/J/1/');
+  const toolbar=page.locator('[data-pane=main] .content-navigation');
+  await expect(page.locator('main [data-layer]').first()).toBeHidden();
+  await toolbar.locator('[data-context-tools]').click();
+  await expect(page.locator('dialog [data-continuous]')).toBeVisible();
+  await expect(page.locator('dialog [data-layer]').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('main [data-layer]').first()).toBeHidden();
+  await page.goto('/en/Ojcowie/Ignatius/Ef/1/');
+  await toolbar.locator('[data-content-next]').click();
+  await expect(page).toHaveURL('/en/Ojcowie/Ignatius/Ef/2/');
+  await page.goto('/en/Dictionary/');
+  await page.locator('main .grid a').first().click();
+  await toolbar.locator('[data-choose-place]').click();
+  await page.locator('dialog .location-options a').first().click();
+  await page.locator('dialog .location-options a').first().click();
+  await expect(toolbar.locator('[data-content-next]')).toBeEnabled();
+  const initial=page.url();
+  await toolbar.locator('[data-content-next]').click();
+  await expect.poll(()=>page.url()).not.toBe(initial);
+  await expect(page).toHaveURL(/\/Dictionary\//);
+});

@@ -435,6 +435,9 @@ async function start() {
     await navigate(location.href,"restore",{preferEdition:true});
   }
 }
+// Static chrome is already interactive before asynchronous preference restoration.
+const initialRoute=parseRoute(location.href);
+if(initialRoute)mountSearch(app,initialRoute,read);
 start().then(() => {
   if (!native) scheduleSearchWarmup({literatureFirst: ["literature","literatureFilter","fathers","author","work","passage"].includes(page?.kind) || page?.kind?.startsWith("literary")});
 }).catch(errorBox);

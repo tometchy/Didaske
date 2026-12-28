@@ -474,7 +474,7 @@ body:has(#word-table tr:target) #app{display:none}
   .compact-nav .nav-action { width:40px; }
   .compact-nav .nav-icon { padding-inline:.1rem; }
 }
-.search-dialog { width:min(42rem,calc(100% - .8rem)); max-height:calc(var(--search-height,100dvh) - .8rem); padding:.5rem; overflow:hidden; }
+.search-dialog { width:min(42rem,calc(100% - .8rem)); max-height:calc(var(--search-height,100dvh) - .8rem); padding:.5rem; overflow:auto; top:var(--search-center,50%); bottom:auto; margin-block:0; transform:translateY(-50%); }
 .search-dialog[open] { display:flex; flex-direction:column; }
 .search-dialog .dialog-heading { margin:0 0 .25rem; flex:none; }
 .search-dialog .dialog-content { display:flex; flex-direction:column; min-height:0; gap:.35rem; }

@@ -72,7 +72,7 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
     } else if(kind==="tag") {
       const rows=await read("tags"),i=rows.findIndex(r=>r.slug===route.slug);
       if(i>=0)for(const [button,row] of [[prev,rows[i-1]],[next,rows[i+1]]])setNeighbor(button,row&&pathFor({...route,slug:row.slug}));
-    } else if(kind==="chapter" && !neighbors) {
+    } else if(kind==="chapter" && !neighbors && entry.continuous) {
       const [book]=await read("lookupBook",[route.book]);
       if(!book)return;
       const rows=await read("chapters",[route.source,book.book_id]),i=rows.findIndex(r=>r.chapter===route.chapter);
@@ -136,7 +136,7 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
     toolbar.append(edition);
   }
   toolbar.append(next,tools);
-  if(kind==="personalNotes") { toolbar.hidden=true; return; }
+  if(kind==="personalNotes") { tools.disabled=true; toolbar.hidden=true; return; }
   tools.disabled=!continuous&&!layers;
   tools.onclick=()=>{
     const dialog=popup(t.contextTools,tools),content=dialog.querySelector(".dialog-content");

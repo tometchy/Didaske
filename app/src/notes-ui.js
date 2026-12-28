@@ -111,7 +111,8 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
     const index=noteChoices.findIndex(item=>item.path===currentNote);
     const open=async item=>{
       if(!item||activeActions)return;
-      try{await item.action();}catch{status.textContent=t.failed;}
+      activeActions++;
+      try{await item.action();}catch{status.textContent=t.failed;}finally{activeActions--;}
     };
     for(const [button,item] of [[prev,noteChoices[index-1]],[next,index>=0&&noteChoices[index+1]]]){
       button.disabled=!item;button.onclick=()=>open(item);
@@ -149,7 +150,9 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
   async function openEditor(row,anonymous=false) {
     if(editedText?.isConnected && editedText.value!==savedText && !window.confirm(locale==="pl"?"Porzucić niezapisane zmiany?":"Discard unsaved changes?"))return;
     currentNote=row.path;
-    if(!noteChoices.some(item=>item.path===row.path))registerNote(row.path,noteTitle(row.markdown,t.untitled),()=>openEditor(row,anonymous));
+    const known=noteChoices.find(item=>item.path===row.path);
+    if(known)known.label=noteTitle(row.markdown,t.untitled);
+    else registerNote(row.path,noteTitle(row.markdown,t.untitled),()=>openEditor(row,anonymous));
     refreshNoteNavigation();
     editor?.remove();
     editor = node("section");
@@ -376,23 +379,26 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
             .filter(path => !localRows.some(row => row.path === path));
           list.replaceChildren(node("h3",t.remoteNotes));
           if (!files.length) list.append(node("p",t.noNotes));
+          const openRemote=path=>async ()=>{
+            const existing = (await getPending(target.accountId)).find(r => r.kind === "note-upsert" && r.path === path && r.repositoryId === target.repositoryId && r.branch === target.branch);
+            if (!current()) return;
+            if (existing) return openEditor(existing);
+            const note = await get({...target,path});
+            if (!current()) return;
+            if (!note) throw new Error("NOT_FOUND");
+            return openEditor({...target,path,markdown:note.markdown,baseMarkdown:note.markdown,baseSha:note.blobSha,revision:0});
+          };
+          // Register the whole authorized list without downloading private content.
+          // Titles for non-visible entries are resolved only when opened.
+          for(const [index,path] of remote.entries())registerNote(path,t.untitled+" "+(index+1),openRemote(path));
           let offset = 0;
           async function page() {
             const end = Math.min(offset+8,remote.length);
             for (;offset<end && current();offset++) {
               const path = remote[offset];
               const fallback = t.untitled + " " + (offset+1);
-              const open = async () => {
-                const existing = (await getPending(target.accountId)).find(r => r.kind === "note-upsert" && r.path === path && r.repositoryId === target.repositoryId && r.branch === target.branch);
-                if (!current()) return;
-                if (existing) return openEditor(existing);
-                const note = await get({...target,path});
-                if (!current()) return;
-                if (!note) throw new Error("NOT_FOUND");
-                return openEditor({...target,path,markdown:note.markdown,baseMarkdown:note.markdown,baseSha:note.blobSha,revision:0});
-              };
+              const open=openRemote(path);
               const b=button(fallback,open,list);
-              registerNote(path,fallback,open);
               // Retrieve only the visible page's titles; never persist synchronized text.
               try {
                 const note = await get({...target,path});

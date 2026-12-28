@@ -21,8 +21,7 @@ export function editionSwitcher(label, selected, links, workKey, searchContext, 
     ? `<details class="edition-switcher"${work}${context}><summary>${caption}</summary><div>${links.join("")}</div></details>`
     : `<p class="edition-line"${context}>${caption}</p>`;
 }
-// Render the search route's only primary form directly in its header. Other
-// static reader pages keep their compact HTML and mount the same form at runtime.
+// Shared search form, mounted only when the reader opens the search modal.
 export function searchFormMarkup(route, header = false) {
   const {locale} = route, t = catalog[locale];
   const query = route.kind === "search" ? composeSearch(routeSearchFilters(route), searchParts(route.q ?? "").text) : "";
@@ -32,11 +31,10 @@ export function searchFormMarkup(route, header = false) {
 
 export function chrome(route, model) {
   const { locale } = route, t = catalog[locale];
-  const other = locale === "pl" ? "en" : "pl";
   const group = ["literature","dictionary","tags","knowledge"].includes(model.group) ? "knowledge" : model.group;
   const nav = [["catalog","bible"],["knowledge","library"],["personalNotes","notes"]];
   const items = nav.map(([kind,icon])=>`<a class="nav-icon ${group===kind ? "active" : ""}" href="${pathFor({kind,locale})}"${group===kind?' aria-current="page"':''}><i class="ui-icon ${icon}" aria-hidden="true"></i>${esc(t[kind])}</a>`).join("");
-  return `<div id="reader"><a class="skip" href="#main-content">${esc(t.skip)}</a><header><nav class="compact-nav" aria-label="${esc(t.navigation)}"><a class="brand" href="${pathFor({kind:"home",locale})}">Didaske</a>${items}<a class="nav-action" data-open-search href="${pathFor({kind:"search",locale})}" aria-label="${esc(t.search)}"><i class="ui-icon search-icon" aria-hidden="true"></i></a><a class="nav-action" data-open-settings href="${pathFor({kind:"application",locale})}" aria-label="${esc(t.settings)}"><i class="ui-icon settings-icon" aria-hidden="true"></i></a></nav></header><main id="main-content" up-main tabindex="-1"><div class="page"><h1>${esc(model.title)}</h1><div data-body>${model.body}</div></div></main><footer><span>Didaske</span><div>${["application","help"].map(kind => link({kind,locale},t[kind])).join("")}</div></footer></div>`;
+  return `<div id="reader"><a class="skip" href="#main-content">${esc(t.skip)}</a><header><nav class="compact-nav" up-nav="false" aria-label="${esc(t.navigation)}"><a class="brand" href="${pathFor({kind:"home",locale})}">Didaske</a>${items}<a class="nav-action" data-open-search href="${pathFor({kind:"search",locale})}" aria-label="${esc(t.search)}"><i class="ui-icon search-icon" aria-hidden="true"></i></a><a class="nav-action" data-open-settings href="${pathFor({kind:"application",locale})}" aria-label="${esc(t.settings)}"><i class="ui-icon settings-icon" aria-hidden="true"></i></a></nav></header><main id="main-content" up-main tabindex="-1"><div class="page"><h1>${esc(model.title)}</h1><div data-body>${model.body}</div></div></main><footer><span>Didaske</span><div>${["application","help"].map(kind => link({kind,locale},t[kind])).join("")}</div></footer></div>`;
 
 }
 export function documentHtml(route, model, assets, study = "") {
