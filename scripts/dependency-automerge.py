@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Reconcile trusted Dependabot and owner-agent PRs without bypassing merge gates."""
+from datetime import datetime
 import json
 import os
 import re
@@ -13,6 +14,8 @@ BOT = "dependabot[bot]"
 BOT_ID = 49699333
 ACTIONS_APP = 15368
 AGENT_PREFIXES = ("codex/", "chatgpt/")
+REBASE_RETRY_SECONDS = 2 * 60 * 60
+MAX_REBASE_REQUESTS = 2
 GATES = {
     "pr-verification.yml": "PR verification complete",
     "dependency-security-pr.yml": "Check newly introduced vulnerable dependencies / osv-scan",
@@ -117,7 +120,7 @@ def strict_protection(protection):
     )
 
 
-def run_status(runs, number, head, base, repo_id):
+def latest_pr_run(runs, number, head, repo_id):
     """Only the newest run for this exact PR/head may establish a pass."""
     candidates = [
         r for r in runs
@@ -127,9 +130,12 @@ def run_status(runs, number, head, base, repo_id):
                 and p["base"]["repo"]["id"] == repo_id
                 and p["base"]["ref"] == "master" for p in r.get("pull_requests", []))
     ]
-    if not candidates:
+    return max(candidates, key=lambda r: (r["created_at"], r["id"]), default=None)
+
+
+def run_status(latest, number, base):
+    if latest is None:
         return "missing"
-    latest = max(candidates, key=lambda r: (r["created_at"], r["id"]))
     if latest["status"] != "completed":
         return "pending"
     if not any(p["number"] == number and p["base"]["sha"] == base
@@ -147,6 +153,30 @@ def checks_pass(checks):
             for c in checks)
         for name in GATES.values()
     )
+
+
+def workflows_succeeded(runs):
+    """Old-base successes rank rebase candidates, never authorize a merge."""
+    return all(r is not None and r.get("status") == "completed"
+               and r.get("conclusion") == "success" for r in runs)
+
+
+def rebase_request_state(comments, base_time, head_time):
+    """Bound retries for an unchanged base/head; a new commit resets the budget."""
+    commands = [
+        c["created_at"] for c in comments
+        if c.get("body", "").strip() == "@dependabot rebase"
+        and c.get("created_at", "") >= max(base_time, head_time)
+        and c.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR")
+    ]
+    if not commands:
+        return "request"
+    elapsed = time.time() - datetime.fromisoformat(max(commands)).timestamp()
+    if elapsed < REBASE_RETRY_SECONDS:
+        return "waiting"
+    if len(commands) >= MAX_REBASE_REQUESTS:
+        return "exhausted"
+    return "request"
 
 
 def master(api):
@@ -196,13 +226,14 @@ def run(api):
         if pr.get("mergeable") is None:
             print(f"#{n}: mergeability not yet known")
             continue
-        statuses = [
-            run_status(
+        latest_runs = [
+            latest_pr_run(
                 api.list(f"/actions/workflows/{workflow}/runs?event=pull_request&head_sha={head}", "workflow_runs"),
-                n, head, base, repo_id,
+                n, head, repo_id,
             )
             for workflow in GATES
         ]
+        statuses = [run_status(latest, n, base) for latest in latest_runs]
         if "pending" in statuses:
             waiting = True
             print(f"#{n}: verification running")
@@ -211,7 +242,12 @@ def run(api):
         behind = comparison["merge_base_commit"]["sha"] != base
         if behind or "stale" in statuses:
             if kind == "dependency" or (behind and pr.get("mergeable") is True):
-                stale.append((n, head, kind, head_time))
+                # Older successful checks are only a priority signal. Both
+                # workflows must still pass against the actual master to merge.
+                old_green = (workflows_succeeded(latest_runs)
+                             and checks_pass(api.list(
+                                 f"/commits/{head}/check-runs?filter=latest", "check_runs")))
+                stale.append((old_green, n, head, kind, head_time))
             print(f"#{n}: outdated verification or branch")
             continue
         if pr.get("mergeable") is not True:
@@ -246,7 +282,8 @@ def run(api):
     # Update ready agent branches; let Dependabot update its own branches.
     # Avoid an update storm while another candidate is still verifying.
     if not waiting and master(api) == base:
-        for n, head, kind, head_time in stale:
+        # Stable sort keeps creation order within each priority class.
+        for _, n, head, kind, head_time in sorted(stale, key=lambda item: not item[0]):
             path = f"/pulls/{n}"
             fresh = get_pr(api, path)
             if (pr_kind(fresh, repo_id, owner) != kind or fresh["head"]["sha"] != head
@@ -268,12 +305,14 @@ def run(api):
                 print(f"#{n}: requested branch update; wait for fresh CI")
                 return
             comments = api.list(f"/issues/{n}/comments")
-            # Send the documented command verbatim. Existing commands newer than
-            # both commits are sufficient; avoid repeated requests for this pair.
-            if any(c.get("body", "").strip() == "@dependabot rebase"
-                   and c.get("created_at", "") >= max(base_time, head_time)
-                   and c.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR")
-                   for c in comments):
+            # Send the documented command verbatim. Wait for the bot, then
+            # permit one bounded retry if it has not changed either commit.
+            request_state = rebase_request_state(comments, base_time, head_time)
+            if request_state == "waiting":
+                print(f"#{n}: awaiting Dependabot rebase response")
+                continue
+            if request_state == "exhausted":
+                print(f"#{n}: Dependabot rebase requests exhausted; manual review")
                 continue
             api.request(f"/issues/{n}/comments", "POST", {"body": "@dependabot rebase"})
             print(f"#{n}: requested Dependabot rebase; wait for fresh CI")

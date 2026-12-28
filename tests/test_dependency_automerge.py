@@ -2,6 +2,7 @@ import importlib.util
 import pathlib
 import unittest
 from copy import deepcopy
+from datetime import datetime
 from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location(
@@ -165,7 +166,9 @@ class DependencyAutomergeTests(unittest.TestCase):
         self.api.comments = [{"body": body, "author_association": "OWNER",
                               "created_at": "2026-12-18T05:00:00Z"}]
         self.api.writes.clear()
-        m.run(self.api)
+        with patch.object(m.time, "time", return_value=datetime.fromisoformat(
+                "2026-12-18T05:10:00Z").timestamp()):
+            m.run(self.api)
         self.assertFalse(self.api.writes)
 
     def test_same_base_but_not_ancestor_requests_rebase(self):
@@ -383,6 +386,154 @@ class DependencyAutomergeTests(unittest.TestCase):
         m.run(api)
         self.assertEqual(api.writes, [
             ("/pulls/61/update-branch", "PUT", {"expected_head_sha": HEAD})])
+
+
+class RebaseQueueAPI:
+    """Two independent PR histories against a single advanced master."""
+    def __init__(self):
+        self.candidates = {}
+        for number, head in ((61, HEAD), (62, "e" * 40)):
+            api = FakeAPI()
+            api.base = "d" * 40
+            api.pr["number"] = number
+            api.pr["head"]["sha"] = head
+            api.commits[0]["sha"] = head
+            for runs in api.runs.values():
+                runs[0]["head_sha"] = head
+                runs[0]["pull_requests"][0] = {
+                    "number": number, "head": deepcopy(api.pr["head"]),
+                    "base": deepcopy(api.pr["base"]),
+                }
+            self.candidates[number] = api
+        self.writes = []
+
+    def request(self, path, method="GET", data=None):
+        if method != "GET":
+            self.writes.append((path, method, data))
+            return {"merged": True, "sha": "c" * 40}
+        if path.startswith("/pulls/"):
+            return self.candidates[int(path.split("/")[2])].pr
+        if path.startswith("/compare/"):
+            head = path.split("...")[1].split("?")[0]
+            return self.by_head(head).request(path)
+        return self.candidates[61].request(path)
+
+    def by_head(self, head):
+        return next(api for api in self.candidates.values() if api.pr["head"]["sha"] == head)
+
+    def list(self, path, key=None):
+        if path.startswith("/pulls?"):
+            return [api.pr for api in self.candidates.values()]
+        if path.startswith("/actions/workflows/"):
+            return self.by_head(path.split("head_sha=")[1]).list(path, key)
+        if path.startswith("/commits/"):
+            return self.by_head(path.split("/")[2]).list(path, key)
+        number = int(path.split("/")[2])
+        if path.endswith("/comments"):
+            return self.candidates[number].comments
+        # FakeAPI does not depend on the PR number for file/commit lists.
+        return self.candidates[number].list(path, key)
+
+
+class RebaseQueueTests(unittest.TestCase):
+    def setUp(self):
+        self.api = RebaseQueueAPI()
+        self.older = self.api.candidates[61]
+        self.newer = self.api.candidates[62]
+
+    def test_previously_green_stale_pr_jumps_older_failed_pr(self):
+        self.older.runs["pr-verification.yml"][0]["conclusion"] = "failure"
+        m.run(self.api)
+        self.assertEqual(self.api.writes, [
+            ("/issues/62/comments", "POST", {"body": "@dependabot rebase"})])
+
+    def test_latest_red_run_and_missing_workflow_do_not_have_priority(self):
+        for state in ("red", "missing", "extra_failed"):
+            with self.subTest(state=state):
+                api = RebaseQueueAPI()
+                candidate = api.candidates[61]
+                if state == "red":
+                    latest = deepcopy(candidate.runs["pr-verification.yml"][0])
+                    latest.update(id=2, conclusion="failure")
+                    candidate.runs["pr-verification.yml"].append(latest)
+                elif state == "missing":
+                    candidate.runs["dependency-security-pr.yml"] = []
+                else:
+                    candidate.checks.append({"name": "other", "status": "completed", "conclusion": "failure"})
+                m.run(api)
+                self.assertEqual(api.writes[0][0], "/issues/62/comments")
+
+    def test_original_order_within_priority_class(self):
+        m.run(self.api)
+        self.assertEqual(self.api.writes[0][0], "/issues/61/comments")
+        self.assertEqual(len(self.api.writes), 1)
+
+    def test_current_verified_merge_precedes_old_green_rebase(self):
+        self.newer.merge_base = self.newer.base
+        for runs in self.newer.runs.values():
+            runs[0]["pull_requests"][0]["base"]["sha"] = self.newer.base
+        m.run(self.api)
+        self.assertEqual(self.api.writes, [
+            ("/pulls/62/merge", "PUT", {"sha": "e" * 40, "merge_method": "squash"})])
+
+    def test_pending_candidate_defers_rebases(self):
+        self.older.runs["pr-verification.yml"][0]["status"] = "in_progress"
+        m.run(self.api)
+        self.assertFalse(self.api.writes)
+
+    def test_exhausted_green_candidate_does_not_block_next_pr(self):
+        self.older.comments = [
+            {"body": "@dependabot rebase", "author_association": "OWNER", "created_at": stamp}
+            for stamp in ("2026-12-18T05:00:00Z", "2026-12-18T07:00:00Z")
+        ]
+        with patch.object(m.time, "time", return_value=datetime.fromisoformat(
+                "2026-12-18T10:00:00Z").timestamp()):
+            m.run(self.api)
+        self.assertEqual(self.api.writes[0][0], "/issues/62/comments")
+
+
+class RebaseRequestTests(unittest.TestCase):
+    BASE_TIME = "2026-12-18T04:22:00Z"
+    HEAD_TIME = "2026-12-18T04:22:24Z"
+
+    def state(self, stamps, now, association="OWNER", head_time=None):
+        comments = [{"body": "@dependabot rebase", "author_association": association,
+                     "created_at": stamp} for stamp in stamps]
+        with patch.object(m.time, "time", return_value=datetime.fromisoformat(now).timestamp()):
+            return m.rebase_request_state(comments, self.BASE_TIME, head_time or self.HEAD_TIME)
+
+    def test_no_command_or_untrusted_comment_requests_rebase(self):
+        self.assertEqual(self.state([], "2026-12-18T06:00:00Z"), "request")
+        self.assertEqual(self.state(["2026-12-18T05:00:00Z"], "2026-12-18T06:00:00Z",
+                                    association="NONE"), "request")
+
+    def test_cooldown_then_single_retry_then_exhaustion(self):
+        first = ["2026-12-18T05:00:00Z"]
+        two = first + ["2026-12-18T07:00:00Z"]
+        self.assertEqual(self.state(first, "2026-12-18T06:59:59Z"), "waiting")
+        self.assertEqual(self.state(first, "2026-12-18T07:00:00Z"), "request")
+        self.assertEqual(self.state(two, "2026-12-18T08:59:59Z"), "waiting")
+        self.assertEqual(self.state(two, "2026-12-18T09:00:00Z"), "exhausted")
+
+    def test_new_head_resets_request_budget(self):
+        self.assertEqual(self.state(["2026-12-18T05:00:00Z", "2026-12-18T07:00:00Z"],
+                                    "2026-12-18T09:00:00Z",
+                                    head_time="2026-12-18T07:01:00Z"), "request")
+
+    def test_new_base_resets_request_budget(self):
+        self.BASE_TIME = "2026-12-18T07:01:00Z"
+        self.assertEqual(self.state(["2026-12-18T05:00:00Z", "2026-12-18T07:00:00Z"],
+                                    "2026-12-18T09:00:00Z"), "request")
+
+    def test_unchanged_head_is_retried_with_exact_bot_command(self):
+        api = FakeAPI()
+        api.base = "d" * 40
+        api.comments = [{"body": "@dependabot rebase", "author_association": "OWNER",
+                         "created_at": "2026-12-18T05:00:00Z"}]
+        with patch.object(m.time, "time", return_value=datetime.fromisoformat(
+                "2026-12-18T07:00:00Z").timestamp()):
+            m.run(api)
+        self.assertEqual(api.writes, [("/issues/61/comments", "POST", {"body": "@dependabot rebase"})])
 
 
 if __name__ == "__main__":
