@@ -43,7 +43,8 @@ test('Live preview uses current query and leads to full results or direct conten
   await field.fill('zzzzzzzzzz');
   await field.fill('agape');
   await expect(page.locator('.search-preview .hits li').first()).toBeVisible({timeout:45000});
-  await expect(page.locator('.search-preview .hits li').first()).toContainText(/agape|ἀγάπ|love|miłość|αγαπ/i);
+  await expect(page.locator('.search-preview .hits a[href*="/Dictionary/"]').first()).toBeAttached();
+  await expect(page.locator('.search-preview .hits a[href*="/Biblia/"]').first()).toBeAttached();
   await page.locator('.all-search-results').click();
   await expect(page.locator('main .hits li').first()).toBeVisible({timeout:45000});
   await expect(page).toHaveURL(/q=agape/);

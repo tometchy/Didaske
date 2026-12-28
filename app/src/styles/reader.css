@@ -478,15 +478,21 @@ body:has(#word-table tr:target) #app{display:none}
 .search-dialog[open] { display:flex; flex-direction:column; }
 .search-dialog .dialog-heading { margin:0 0 .25rem; flex:none; }
 .search-dialog .dialog-content { display:flex; flex-direction:column; min-height:0; gap:.35rem; }
-.search-dialog .header-search { flex:none; width:100%; margin:0; }
+.search-dialog .header-search { order:0; flex:none; width:100%; margin:0; }
 .search-dialog .search .search-input-row { display:flex; flex-wrap:nowrap; }
-.search-dialog .search-popover { position:relative; inset:auto; order:-1; width:100%; max-height:min(28dvh,calc(var(--search-height,100dvh)*.32)); box-shadow:none; }
+.search-dialog .search-popover { position:relative; inset:auto; order:-1; width:100%; max-height:min(23dvh,calc(var(--search-height,100dvh)*.28)); box-shadow:none; }
 .search-dialog .search-input-row:has(.search-popover:not([hidden])) { display:grid; grid-template-columns:minmax(0,1fr); }
 .search-dialog .search-input-row:has(.search-popover:not([hidden])) .search-controls { min-width:0; }
-.search-preview { min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain; height:min(16rem,30dvh); }
+.search-preview { min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain; height:min(19rem,36dvh); }
 .search-preview .hits { margin:.25rem 0; padding:0; list-style:none; }
 .search-preview .hits li { margin:0; padding:.45rem .3rem; border-bottom:1px solid var(--rule); }
 .search-preview .hits p { font-size:.88rem; margin:.1rem 0; overflow-wrap:anywhere; }
 .all-search-results { flex:none; min-height:42px; color:#fffaf0; background:var(--primary); }
 .all-search-results:hover { color:var(--ink); }
 .content-navigation .edition-switcher summary::after { content:""; width:.85rem;height:.85rem; flex:none; background:currentColor; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat; }
+@container (max-width:239px) {
+  .content-navigation { gap:1px; padding-inline:1px; }
+  .content-navigation > button:not(.content-place) { width:27px; padding:0; }
+  .content-navigation .ui-icon { width:17px;height:17px; }
+  .content-navigation .edition-switcher summary { padding-inline:.15rem; font-size:.75rem; }
+}

@@ -32,7 +32,7 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
   const continuous=body.querySelector(":scope > .continuous");
   const layers=body.querySelector(":scope > .layer-selector");
   const rootKind=roots[kind];
-  if (!rootKind && !edition && !continuous && !layers && kind!=="personalNotes") return;
+  if (!rootKind && !continuous && !layers && kind!=="personalNotes") return;
   toolbar.hidden=false;
   const control=(name,label,content)=>{
     const b=document.createElement("button"); b.type="button";b.dataset[name]="";b.title=label;b.setAttribute("aria-label",label);b.innerHTML=content;return b;
@@ -59,7 +59,16 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
     if(kind==="entry") {
       const rows=await read("dictionaryPage",[Array.from(route.key)[0]]);
       const i=rows.findIndex(r=>r.form_key===route.key);
-      if(i>=0)for(const [button,row] of [[prev,rows[i-1]],[next,rows[i+1]]])setNeighbor(button,row&&pathFor({...route,key:row.form_key}));
+      if(i>=0){
+        const initial=Array.from(route.key)[0];
+        let before=rows[i-1],after=rows[i+1];
+        if(!before||!after){
+          const initials=await read("dictionaryInitials"),index=initials.findIndex(row=>row.initial===initial);
+          if(!before&&index>0)before=(await read("dictionaryPage",[initials[index-1].initial])).at(-1);
+          if(!after&&index>=0&&initials[index+1])after=(await read("dictionaryPage",[initials[index+1].initial]))[0];
+        }
+        for(const [button,row] of [[prev,before],[next,after]])setNeighbor(button,row&&pathFor({...route,key:row.form_key}));
+      }
     } else if(kind==="tag") {
       const rows=await read("tags"),i=rows.findIndex(r=>r.slug===route.slug);
       if(i>=0)for(const [button,row] of [[prev,rows[i-1]],[next,rows[i+1]]])setNeighbor(button,row&&pathFor({...route,slug:row.slug}));
@@ -94,9 +103,9 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
           if(!destination)continue;
           link.removeAttribute("data-detail");
           // Preserve the reader's edition when picking a division from the same work.
-          if ((kind==="literaryDivision" || kind==="literaryEdition") && destination.kind==="literaryWork" &&
-              destination.author===route.author && destination.work===route.work) {
-            destination.kind="literaryEdition";destination.edition=route.edition;link.href=pathFor(destination);
+          if ((kind==="literaryDivision" || kind==="literaryEdition") && ["literaryWork","work"].includes(destination.kind) &&
+              (destination.author===route.author || destination.kind==="work" && route.author==="ignatius") && destination.work===route.work) {
+            destination.kind="literaryEdition";destination.author=route.author;destination.edition=route.edition;link.href=pathFor(destination);
           }
           if(intermediate.has(destination.kind))link.setAttribute("data-picker-step","");
           link.addEventListener("click",event=>{

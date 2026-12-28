@@ -22,9 +22,13 @@ export function mountSearch(root, route, read) {
     const form=content.querySelector("form");
     const all=content.querySelector(".all-search-results");
     form.id="modal-search-form";all.setAttribute("form",form.id);
-    form.addEventListener("submit",()=>{all.disabled=true;});
+    // Keep pointer activation on a stable target when focus would otherwise
+    // collapse the filter menu and recenter the modal before click dispatch.
+    all.addEventListener("pointerdown",event=>event.preventDefault());
+    form.addEventListener("submit",()=>{all.disabled=form.hasAttribute("data-search-pending");});
     new MutationObserver(()=>{all.disabled=form.hasAttribute("data-search-pending");}).observe(form,{attributes:true,attributeFilter:["data-search-pending"]});
     const preview=content.querySelector(".search-preview");
+    preview.addEventListener("pointerdown",event=>{if(event.target.closest("a"))event.preventDefault();});
     const context=root.querySelector('[data-pane="main"] main') ?? root.querySelector("#reader > main") ?? root;
     let version=0,timer,working=false,queued=null;
     const run=async()=>{

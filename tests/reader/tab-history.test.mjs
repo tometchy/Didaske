@@ -15,3 +15,11 @@ test("Tabs restore positions independently and discard forward history after a n
   assert.equal(historyTarget(a,1),undefined);
   assert.equal(currentHistory(b).url,"/pl/Notes/");
 });
+test("History retains a bounded stack and replaces state without adding an entry",()=>{
+  const tab={};
+  for(let i=0;i<120;i++)visitHistory(tab,{url:"/pl/Tag/"+i+"/"});
+  assert.equal(tab.history.length,100);
+  visitHistory(tab,{url:"/pl/Tag/119/?sel=1"},"replace");
+  assert.equal(tab.history.length,100);
+  assert.equal(currentHistory(tab).url,"/pl/Tag/119/?sel=1");
+});

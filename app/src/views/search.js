@@ -36,7 +36,7 @@ export async function searchView(route, read, {preview=false} = {}) {
       params:coreOnly ? [coreExpression, source, book, language] : [coreExpression]});
     if (literature) groups.push({id:"literature", query:language ? "filteredLiteratureSearch" : "literatureSearch",
       params:[expression, author ?? null, work ?? null, edition ?? null, ...(language ? [language] : [])]});
-    const {hits, total, page, pages, unavailable} = preview ? await previewSearch(read,groups) : await readSearchPage(read, groups, route.page);
+    const {hits, total, page, pages, unavailable} = preview ? await previewSearch(read,groups,coreOnly ? null : coreExpression) : await readSearchPage(read, groups, route.page);
     const core = hits.core ?? [], literary = hits.literature ?? [];
     if (unavailable.length) {
       const labels = unavailable.map(id => id === "literature" ? t.literature : coreOnly ? t.catalog : t.catalog + " · " + t.dictionary);
@@ -45,7 +45,7 @@ export async function searchView(route, read, {preview=false} = {}) {
       body += `<p role="status" class="search-count">${esc(t.searchTotal)}: ${total.toLocaleString(locale)}</p>`;
     }
     const result = (anchor, text, language) =>
-      `<li>${anchor}<p lang="${esc(language ?? "und")}">${esc(text.slice(0,400))}</p></li>`;
+      `<li>${anchor}<p lang="${esc(language ?? "und")}">${esc(text.slice(0,preview ? 180 : 400))}</p></li>`;
     const coreItems = core.map(hit => {
       const anchor = hit.kind === "entry" ? link(to("entry", {key:hit.target}), hit.target, {detail:!preview}) :
         link(to("chapter", {source:hit.source_id, book:hit.target, chapter:hit.chapter}),
@@ -84,7 +84,7 @@ export async function searchView(route, read, {preview=false} = {}) {
 
 // The live preview uses exactly the same named queries, qualifiers and hit links,
 // but avoids complete counts and transfers only a bounded first batch per source.
-async function previewSearch(read,groups) {
+async function previewSearch(read,groups,unscopedBibleExpression) {
   const results=await Promise.allSettled(groups.map(group=>read(group.query+"Page",[...group.params,8,0])));
   const unavailable=[];
   const hits=Object.fromEntries(groups.map((group,index)=>{
@@ -92,5 +92,16 @@ async function previewSearch(read,groups) {
     if(result.status==="fulfilled")return [group.id,result.value];
     unavailable.push(group.id);return [group.id,[]];
   }));
+  // A dictionary prefix can occupy the entire first ranked core batch. In the
+  // unscoped preview also surface actual matching verses from the SAME indexed
+  // Bible query used on the complete scoped results page. Never synthesize hits.
+  if(unscopedBibleExpression && groups.some(group=>group.id==="core") &&
+      hits.core?.length && !hits.core.some(hit=>hit.kind==="verse")) {
+    try {
+      const verses=await read("filteredBibleSearchPage",[unscopedBibleExpression,null,null,null,4,0]);
+      const dictionary=hits.core;
+      hits.core=dictionary.flatMap((hit,index)=>verses[index]?[hit,verses[index]]:[hit]).slice(0,12);
+    } catch { /* The unscoped ranked batch remains valid. */ }
+  }
   return {hits,total:0,page:1,pages:1,unavailable};
 }
