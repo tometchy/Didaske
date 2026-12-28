@@ -16,6 +16,13 @@ export function popup(label, trigger) {
   dialog.innerHTML = '<div class="dialog-heading"><strong>'+esc(label)+'</strong><button type="button" class="dialog-close" aria-label="'+esc(catalog[document.documentElement.lang].close)+'">×</button></div><div class="dialog-content"></div>';
   dialog.querySelector(".dialog-close").onclick=()=>dialog.close();
   dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
+  // Search inputs may consume the browser's native Escape (clear value)
+  // instead of dismissing the modal. Always provide a single Escape exit.
+  dialog.addEventListener("keydown",event=>{
+    if(event.key==="Escape" && !event.isComposing){
+      event.preventDefault();event.stopPropagation();dialog.close();
+    }
+  });
   dialog.addEventListener("close",()=>{dialog.remove();if(trigger?.isConnected)trigger.focus({preventScroll:true});});
   (document.getElementById("app") ?? document.body).append(dialog);
   dialog.showModal();

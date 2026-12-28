@@ -8,7 +8,6 @@ import { annotationDisplay, greekChapter, patristicReadings } from "./greek.js";
 import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
 import { readWordStudy } from "./word-study.js";
-import { view } from "./views/reader.js";
 import { mountSearch } from "./search-ui.js";
 import { beginSearchActivity } from "./search-activity.js";
 import { beginContinuousActivity, observeChapterBounds, setAnnotationPlaceholders, clearAnnotations, renderAnnotations } from "./reader-loading.js";
@@ -21,6 +20,7 @@ const nativeUpdates = native ? import("./desktop-updater.js") : null;
 let state = history.state?.didaske ?? {};
 history.scrollRestoration = "manual";
 let page = null, generation = 0, pendingDetail = null;
+let pendingNavigation = 0, pendingChromeAction = null;
 const cache = new Map();
 const layers = {};
 
@@ -106,6 +106,7 @@ function staticModel(doc,route) {
 }
 async function load(route,continuous=false,onBounds=()=>{}) {
   if (continuous && route.kind === "chapter") {
+    const {view} = await import("./views/reader.js");
     const vm = await view(route,observeChapterBounds(read,route,onBounds),layers,true);
     return {html:chrome(route,vm),...vm};
   }
@@ -122,6 +123,7 @@ async function load(route,continuous=false,onBounds=()=>{}) {
     } catch { /* Use the local SQLite snapshot when a page cannot be fetched. */ }
   }
   if (!data) {
+    const {view} = await import("./views/reader.js");
     const vm = await view(route,read,layers);
     data = {html:chrome(route,vm),...vm};
   }
@@ -269,6 +271,8 @@ async function navigate(url, mode="push", options={}) {
   let target=parseRoute(url); if (!target) return;
   for(const dialog of document.querySelectorAll("dialog.compact-dialog[open]")) if(!dialog.classList.contains("search-dialog") || target.kind!=="search")dialog.close();
   const version=++generation;
+  pendingNavigation=version;
+  pendingChromeAction=null;
   const finishSearch = beginSearchActivity(app, target.kind === "search" && target.q ? catalog[target.locale].searchSearching : "",
     element => !element.closest("[data-pane]") || element.closest("[data-pane]").dataset.pane === "main");
   const root = app.querySelector('[data-pane="main"] .reading-pane-body') ?? app;
@@ -328,14 +332,32 @@ async function navigate(url, mode="push", options={}) {
   else if (!options.keepScroll) app.querySelector('[data-pane="main"] main')?.focus({preventScroll:true});
   } catch (error) {
     if (version === generation) throw error;
-  } finally { activity.finish(); finishSearch(); }
+  } finally {
+    activity.finish(); finishSearch();
+    if (pendingNavigation===version) {
+      pendingNavigation=0;
+      const action=pendingChromeAction;
+      pendingChromeAction=null;
+      if (version===generation && action?.version===version)
+        app.querySelector("#reader > header "+action.selector)?.click();
+    }
+  }
 }
 function handleReaderClick(event) {
   if (event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const button=event.target.closest("button");
   if (button?.hasAttribute("data-retry")) { location.reload();return; }
   const anchor=event.target.closest("a[href]");
-  if (anchor?.hasAttribute("data-picker-step") || anchor?.hasAttribute("data-open-search") || anchor?.hasAttribute("data-open-settings")) return;
+  if (anchor?.hasAttribute("data-open-search") || anchor?.hasAttribute("data-open-settings")) {
+    // A Back/Forward restore may still be rendering. Open the dialog against
+    // the restored route rather than the header that is about to be replaced.
+    if (pendingNavigation && pendingNavigation===generation) {
+      event.preventDefault();event.stopImmediatePropagation();
+      pendingChromeAction={version:generation,selector:anchor.hasAttribute("data-open-search")?"[data-open-search]":"[data-open-settings]"};
+    }
+    return;
+  }
+  if (anchor?.hasAttribute("data-picker-step")) return;
   if (!anchor || anchor.target || anchor.origin!==location.origin || anchor.hasAttribute("download") || anchor.getAttribute("href").startsWith("#")) return;
   const route=parseRoute(anchor.href); if (!route) return;
   workspace.activateFor(anchor);

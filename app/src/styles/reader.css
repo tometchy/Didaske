@@ -133,7 +133,7 @@ body:has(#study-sections > :target) #app { display: none; }
   padding:.25rem clamp(.35rem, 3vw, 2rem) 0;
   position:sticky;
   top:var(--reader-header-height,0px);
-  z-index:1;
+  z-index:3;
   background:#e9e9e2;
   border-bottom:1px solid #c8cfc9;
   font-size:.84rem;

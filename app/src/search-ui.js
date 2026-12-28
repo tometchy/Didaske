@@ -4,7 +4,6 @@ import { maxSearchLength, searchParts, initialContextFilters, mergeSearchFilters
 import { searchFormMarkup, esc } from "./views/html.js";
 
 import { popup } from "./content-navigation.js";
-import { searchView } from "./views/search.js";
 
 export function mountSearch(root, route, read) {
   const {locale}=route, t=catalog[locale];
@@ -24,9 +23,10 @@ export function mountSearch(root, route, read) {
     form.id="modal-search-form";all.setAttribute("form",form.id);
     // Keep pointer activation on a stable target when focus would otherwise
     // collapse the filter menu and recenter the modal before click dispatch.
-    all.addEventListener("pointerdown",event=>event.preventDefault());
-    form.addEventListener("submit",()=>{all.disabled=form.hasAttribute("data-search-pending");});
-    new MutationObserver(()=>{all.disabled=form.hasAttribute("data-search-pending");}).observe(form,{attributes:true,attributeFilter:["data-search-pending"]});
+    for (const button of [all,form.querySelector(".search-submit")])
+      button?.addEventListener("pointerdown",event=>event.preventDefault());
+    const observer=new MutationObserver(()=>{all.disabled=form.hasAttribute("data-search-pending");});
+    observer.observe(form,{attributes:true,attributeFilter:["data-search-pending"]});
     const preview=content.querySelector(".search-preview");
     preview.addEventListener("pointerdown",event=>{if(event.target.closest("a"))event.preventDefault();});
     const context=root.querySelector('[data-pane="main"] main') ?? root.querySelector("#reader > main") ?? root;
@@ -35,6 +35,7 @@ export function mountSearch(root, route, read) {
       if(working||!queued||!dialog.open)return;
       const task=queued;queued=null;working=true;
       try{
+        const {searchView}=await import("./views/search.js");
         const result=await searchView({locale,kind:"search",q:task.query},read,{preview:true});
         if(task.version===version && dialog.open)preview.innerHTML=result.body;
       }catch{if(task.version===version && dialog.open)preview.textContent=t.searchUnavailable;}
@@ -43,12 +44,17 @@ export function mountSearch(root, route, read) {
     const update=query=>{
       const current=++version;
       clearTimeout(timer);queued=null;preview.replaceChildren();
-      if(!searchParts(query).text.trim())return;
+      if(form.hasAttribute("data-search-pending") || !searchParts(query).text.trim())return;
       preview.textContent=t.searchSearching;
       timer=setTimeout(()=>{queued={query,version:current};void run();},180);
     };
     const cleanup=enhanceSearch(form,t,locale,read,route,context,update);
-    const close=()=>{version++;queued=null;clearTimeout(timer);cleanup();};
+    form.addEventListener("submit",()=>{
+      all.disabled=form.hasAttribute("data-search-pending");
+      version++;queued=null;clearTimeout(timer);
+      if(all.disabled)preview.textContent=t.searchSearching;
+    });
+    const close=()=>{version++;queued=null;clearTimeout(timer);observer.disconnect();cleanup();};
     dialog.addEventListener("close",close,{once:true});
     const viewport=window.visualViewport;
     const resize=()=>{

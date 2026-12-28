@@ -39,6 +39,21 @@ module.exports = [
     else await page.locator('header input[name=q]').click();
     await page.locator('.search-suggestions').waitFor({state:'visible'});
   }],
+  // The old reader has no live modal preview: complete the same search there
+  // instead of pretending it had an equivalent preview interface.
+  ['search-live-preview', chapter, async page => {
+    const open=page.locator('[data-open-search]');
+    if(await open.count()){
+      await open.click();
+      await page.locator('dialog input[name=q]').fill('mił');
+      await page.locator('.search-preview .hits li').first().waitFor({state:'visible', timeout:45000});
+    } else {
+      const field=page.locator('header input[name=q]');
+      await field.fill('mił');
+      await field.press('Enter');
+      await page.locator('main .hits li').first().waitFor({state:'visible', timeout:45000});
+    }
+  }],
   ['search-results', '/Search/?q=translation%3ATNP%20book%3AJ%20mi%C5%82', async page => {
     await page.locator('.hits li').first().waitFor({state:'visible', timeout:45000});
   }],

@@ -59,7 +59,7 @@ test('Tabs remember continuous reading and a detached magnifier independently', 
   await page.locator('#v16 .verse-number').click();
   await page.locator('#v17 .verse-number').click();
   await page.locator('#v16').evaluate(v=>v.scrollIntoView({block:'center'}));
-  await expect(page).toHaveScreenshot('en-continuous-selection.png');
+  await expect.soft(page).toHaveScreenshot('en-continuous-selection.png');
   await chapter(2).locator('.verse-compare').first().click();
   await expect(dialog.locator('[data-full]')).toHaveAttribute('href','/en/Biblia/Werset/J/2/1/');
   await page.keyboard.press('Escape');

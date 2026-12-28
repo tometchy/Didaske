@@ -12,7 +12,7 @@ test('Static reader is usable while a single cold snapshot warms in the backgrou
     await page.goto('/en/');
     await page.locator('[data-open-search]').click();
     const field = page.locator('dialog input[name=q]');
-    const button = page.locator('dialog button[type=submit]');
+    const button = page.locator('dialog .search-submit');
     await expect(page.locator('[data-pane=main] h1')).toBeVisible();
     await expect(field).toBeVisible();
     await expect(button).toBeEnabled();
@@ -24,6 +24,7 @@ test('Static reader is usable while a single cold snapshot warms in the backgrou
     await field.fill('translation:TNP mił');
     await button.click();
     await expect(button).toBeDisabled();
+    await expect(page.locator("dialog .all-search-results")).toBeDisabled();
     await expect(button.locator('.search-button-spinner')).toBeVisible();
     await field.press('Enter');
     release();
