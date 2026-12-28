@@ -78,7 +78,12 @@ test('Greek word search, NOT and malformed Boolean syntax', async ({page}) => {
   const field = page.locator('dialog input[name=q]');
   await field.fill('λόγος OR');
   await field.press('Enter');
-  await expect(page.getByRole('status')).toContainText('Check the search syntax');
+  // The committed search can briefly announce progress while the previous
+  // result count still exists. Await completion, then assert the error in
+  // the active results region rather than every live region on the page.
+  await expect(page.locator('.search-dialog')).toHaveCount(0);
+  await expect(page.locator('.search-activity')).toHaveCount(0);
+  await expect(page.locator('[data-pane=main] main').getByRole('status')).toContainText('Check the search syntax');
   await expect(hits).toHaveCount(0);
 });
 
