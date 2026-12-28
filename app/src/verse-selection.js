@@ -50,6 +50,15 @@ export function markdown(verses) {
   return blocks.join("\n\n");
 }
 
+export function whatsapp(verses) {
+  const blocks = [];
+  for (const {first, range, url, rows} of verseRanges(verses)) {
+    const lines = rows.map(row => `${row.verse}. ${row.text}`);
+    blocks.push(`*${first.name} ${first.chapter}:${range} (${first.source})*\n${lines.join("\n")}\n${url.href}`);
+  }
+  return blocks.join("\n\n");
+}
+
 export function createVerseSelection(onChange) {
   let selected = new Set(), rows = new Map(), region, route, url;
   const tools = document.createElement("div");
