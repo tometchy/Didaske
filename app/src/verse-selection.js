@@ -19,27 +19,33 @@ export function selectionUrl(url, ids) {
   return target.pathname + target.search + target.hash;
 }
 
-export function markdown(verses) {
+function* verseRanges(verses) {
   const chapters = new Map();
   for (const verse of verses) {
     const path = pathFor({...verse,kind:"chapter"});
     if (!chapters.has(path)) chapters.set(path, []);
     chapters.get(path).push(verse);
   }
-  const blocks = [];
   for (const [path, rows] of chapters) {
     rows.sort((a,b) => a.verse - b.verse);
     for (let i = 0; i < rows.length;) {
-      const first = rows[i], lines = [];
+      const start = i, first = rows[i];
       do {
-        const row = rows[i++];
-        lines.push(`> ${row.verse}. ${row.text}`);
+        i++;
       } while (rows[i]?.verse === rows[i-1].verse + 1);
       const last = rows[i-1].verse;
-      const range = first.verse === last ? first.verse : first.verse + "–" + last;
+      const range = first.verse === last ? first.verse : first.verse + "���" + last;
       const url = new URL(path + "#v" + first.verse, publicOrigin);
-      blocks.push(`### [${first.name} ${first.chapter}:${range}](${url})\n\n${lines.join("\n")}`);
+      yield {first, range, url, rows: rows.slice(start, i)};
     }
+  }
+}
+
+export function markdown(verses) {
+  const blocks = [];
+  for (const {first, range, url, rows} of verseRanges(verses)) {
+    const lines = rows.map(row => `> ${row.verse}. ${row.text}`);
+    blocks.push(`### [${first.name} ${first.chapter}:${range}](${url})\n\n${lines.join("\n")}`);
   }
   return blocks.join("\n\n");
 }
