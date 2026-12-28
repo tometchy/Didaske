@@ -19,3 +19,23 @@ test("Markdown groups consecutive verses and uses level-three linked headings",(
   assert.match(text,/### \[Ewangelia Jana 4:1\]/);
   assert.doesNotMatch(text,/> 17\./);
 });
+
+test("Markdown renders the exact headings, links, verse order and spacing across chapters",()=>{
+  const expected=`### [Ewangelia Jana 3:15–16](https://didaske.com/pl/Biblia/TNP/J/3/#v15)
+
+> 15. Text 15
+> 16. Text 16
+
+### [Ewangelia Jana 3:18](https://didaske.com/pl/Biblia/TNP/J/3/#v18)
+
+> 18. Text 18
+
+### [Ewangelia Jana 4:1](https://didaske.com/pl/Biblia/TNP/J/4/#v1)
+
+> 1. Text 1`;
+  assert.equal(markdown([v(16),v(15),v(18),v(1,4)]),expected);
+});
+
+test("Markdown returns an empty string for an empty selection",()=>{
+  assert.equal(markdown([]),"");
+});
