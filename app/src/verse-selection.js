@@ -68,7 +68,7 @@ export function createVerseSelection(onChange) {
     tools.hidden = !selected.size;
     const t = catalog[route?.locale ?? document.documentElement.lang];
     tools.innerHTML = `<details class="share-verses"><summary>${t.shareVerses} (${selected.size})</summary>
-      <div><button data-copy-link>${t.copyLink}</button><button data-copy-verses>${t.copyVerses}</button></div></details>
+      <div><button data-copy-link>${t.copyLink}</button><button data-copy-verses>${t.copyVerses}</button><button data-copy-whatsapp>${t.copyWhatsApp}</button></div></details>
       <button data-clear-verses title="${t.clearVerses}" aria-label="${t.clearVerses}">×</button>`;
     for (const number of region?.querySelectorAll("[data-selection]") ?? [])
       number.setAttribute("aria-pressed", selected.has(number.dataset.selection));
