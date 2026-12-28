@@ -1,5 +1,7 @@
 {
-  "attempts": {},
+  "attempts": {
+    "52380817848": 1
+  },
   "paired_runs": {
     "52226207623-1": {
       "attempt": 1,
@@ -9,9 +11,20 @@
       "head": "c6d517f6839046a34342c4c08e9912b1ebeff836",
       "integrated": "e36d81e1ab8f9089573e7d56c7b3755f08ad646c",
       "run": 52226207623
+    },
+    "52380817848-1": {
+      "attempt": 1,
+      "base": "0e45efb05e0ead9b2a8c80a438924fb2a511610b",
+      "changed": 0,
+      "checked": 128,
+      "head": "9e2300a35de410709c04a022d2644033aa45c4b3",
+      "integrated": "cef215f58522f2fcb5ca372952d6b6086e9182fe",
+      "run": 52380817848
     }
   },
-  "processed": [],
+  "processed": [
+    52380817848
+  ],
   "records": [],
   "version": 1
 }
