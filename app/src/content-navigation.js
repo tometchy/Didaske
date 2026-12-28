@@ -41,6 +41,7 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
   const next=control("contentNext",t.next,icon("chevron-right"));
   const place=control("choosePlace",t.choosePlace,'<span>'+esc(region.querySelector("h1")?.textContent ?? entry.title)+'</span>'+icon("chevron-down"));
   place.className="content-place";
+  place.setAttribute("aria-label",place.querySelector("span").textContent+" · "+t.choosePlace);
   const tools=control("contextTools",t.contextTools,icon("sliders"));
   const setNeighbor=(button,href)=>{
     button.disabled=!href;
@@ -130,8 +131,11 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
     const summary=edition.querySelector("summary");
     if(summary){
       const label=summary.textContent;
-      summary.setAttribute("aria-label",label);
-      summary.textContent=route.source ?? ((edition.dataset.searchContext?.match(/lang:([^ ]+)/)?.[1]?.toUpperCase() ?? label.split(" · ")[1] ?? label));
+      const context=edition.dataset.searchContext ?? "";
+      const language=context.match(/lang:([^ ]+)/)?.[1];
+      const shortLabel=route.source ?? (context.includes("translation:") ? label.split(" · ")[1] : (language==="grc" ? "GR" : language?.toUpperCase())) ?? label.split(" · ")[1] ?? label;
+      summary.textContent=shortLabel;
+      summary.setAttribute("aria-label",shortLabel+" · "+label);
     }
     toolbar.append(edition);
   }

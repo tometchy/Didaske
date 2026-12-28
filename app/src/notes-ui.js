@@ -118,6 +118,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
       button.disabled=!item;button.onclick=()=>open(item);
     }
     place.disabled=false;place.querySelector("span").textContent=noteChoices[index]?.label??t.untitled;
+    place.setAttribute("aria-label",place.querySelector("span").textContent+" · "+nav.choosePlace);
     place.onclick=()=>{
       const dialog=popup(nav.choosePlace,place),list=dialog.querySelector(".dialog-content");
       list.classList.add("location-options");

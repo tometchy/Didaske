@@ -449,11 +449,11 @@ body:has(#word-table tr:target) #app{display:none}
 .reading-pane-tools [data-new-tab] span { display:none; }
 .reading-pane-tools [role=tablist] { flex:0 1 auto; }
 .reading-pane-tools .selection-tools { flex:none; }
-.content-navigation { display:flex; flex:none; align-items:center; gap:.2rem; min-width:0; padding:.18rem .3rem; background:var(--paper); border-bottom:1px solid var(--rule); z-index:2; }
+.content-navigation { display:flex; flex:none; align-items:center; justify-content:center; gap:.2rem; min-width:0; padding:.18rem .3rem; background:var(--paper); border-bottom:1px solid var(--rule); z-index:2; }
 .content-navigation[hidden] { display:none; }
 .content-navigation button,.content-navigation summary { min-height:40px; padding:.25rem; display:flex; align-items:center; justify-content:center; gap:.2rem; }
 .content-navigation > button:not(.content-place) { flex:none; width:36px; }
-.content-place { flex:1; min-width:0; font-size:.84rem; }
+.content-place { flex:1; min-width:0; max-width:36rem; font-size:.84rem; }
 .content-place span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .content-navigation .edition-switcher { position:relative; flex:0 1 auto; min-width:0; margin:0; }
 .content-navigation .edition-switcher summary { width:auto; white-space:nowrap; }
