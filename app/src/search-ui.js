@@ -1,33 +1,70 @@
 import { bookName, catalog } from "./i18n/index.js";
-import { pathFor } from "./routes.js";
+import { pathFor, localized } from "./routes.js";
 import { maxSearchLength, searchParts, initialContextFilters, mergeSearchFilters, composeSearch } from "./search-query.js";
-import { searchFormMarkup } from "./views/html.js";
+import { searchFormMarkup, esc } from "./views/html.js";
 
-let headerObserver, filterObserver;
+import { popup } from "./content-navigation.js";
+import { searchView } from "./views/search.js";
 
 export function mountSearch(root, route, read) {
-  const {locale} = route, t = catalog[locale];
-  const header = root.querySelector("#reader > header"), top = header?.querySelector(".top");
-  if (top) {
-    if (!top.querySelector(".header-search")) {
-      top.querySelector(".tools").insertAdjacentHTML("beforebegin",searchFormMarkup(route,true));
-    }
-    const path = pathFor({kind:"search", locale});
-    header.querySelector(`nav a[href="${path}"]`)?.remove();
-    headerObserver?.disconnect();
-    const measure = () => document.documentElement.style.setProperty("--reader-header-height", header.offsetHeight + "px");
-    measure();
-    headerObserver = new ResizeObserver(measure);
-    headerObserver.observe(header);
-    // Compatibility with older static Pages generations still cached by a browser.
-    root.querySelector("#reader > main form.search")?.remove();
-  }
-  for (const form of root.querySelectorAll("form.search")) {
-    if (!form.querySelector(".search-suggestions")) enhanceSearch(form, t, locale, read, route, root.querySelector("#reader > main") ?? root.querySelector('[data-pane="main"] main') ?? root);
-  }
+  const {locale}=route, t=catalog[locale];
+  const header=root.querySelector("#reader > header");
+  const trigger=header?.querySelector("[data-open-search]");
+  if (!trigger || trigger.dataset.mounted) return;
+  trigger.dataset.mounted="true";
+  trigger.addEventListener("click",event=>{
+    if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    const dialog=popup(t.search,trigger);
+    dialog.classList.add("search-dialog");
+    const content=dialog.querySelector(".dialog-content");
+    content.innerHTML=searchFormMarkup(route,true)+'<div class="search-preview" aria-live="polite"></div><button class="all-search-results" type="submit">'+esc(t.allResults)+'</button>';
+    const form=content.querySelector("form");
+    const all=content.querySelector(".all-search-results");
+    form.id="modal-search-form";all.setAttribute("form",form.id);
+    form.addEventListener("submit",()=>{all.disabled=true;});
+    new MutationObserver(()=>{all.disabled=form.hasAttribute("data-search-pending");}).observe(form,{attributes:true,attributeFilter:["data-search-pending"]});
+    const preview=content.querySelector(".search-preview");
+    const context=root.querySelector('[data-pane="main"] main') ?? root.querySelector("#reader > main") ?? root;
+    let version=0,timer,working=false,queued=null;
+    const run=async()=>{
+      if(working||!queued||!dialog.open)return;
+      const task=queued;queued=null;working=true;
+      try{
+        const result=await searchView({locale,kind:"search",q:task.query},read,{preview:true});
+        if(task.version===version && dialog.open)preview.innerHTML=result.body;
+      }catch{if(task.version===version && dialog.open)preview.textContent=t.searchUnavailable;}
+      finally {working=false;if(queued)void run();}
+    };
+    const update=query=>{
+      const current=++version;
+      clearTimeout(timer);queued=null;preview.replaceChildren();
+      if(!searchParts(query).text.trim())return;
+      preview.textContent=t.searchSearching;
+      timer=setTimeout(()=>{queued={query,version:current};void run();},180);
+    };
+    const cleanup=enhanceSearch(form,t,locale,read,route,context,update);
+    const close=()=>{version++;queued=null;clearTimeout(timer);cleanup();};
+    dialog.addEventListener("close",close,{once:true});
+    const viewport=window.visualViewport;
+    const resize=()=>{if(viewport)dialog.style.setProperty("--search-height",Math.floor(viewport.height)+"px");};
+    viewport?.addEventListener("resize",resize);resize();
+    dialog.addEventListener("close",()=>viewport?.removeEventListener("resize",resize),{once:true});
+    form.elements.q.focus();
+  });
+  const settings=header.querySelector("[data-open-settings]");
+  settings.addEventListener("click",event=>{
+    if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    const dialog=popup(t.settings,settings);
+    const other=locale==="pl"?"en":"pl";
+    dialog.querySelector(".dialog-content").innerHTML=
+      '<div class="location-options"><a data-language href="'+esc(localized(route,other))+'" hreflang="'+other+'">'+esc(t.language)+' · '+(other==="pl"?"Polski":"English")+'</a>'+
+      ["help","application"].map(kind=>'<a href="'+esc(pathFor({kind,locale}))+'">'+esc(t[kind])+'</a>').join("")+'</div>';
+  });
 }
 
-function enhanceSearch(form, t, locale, read, route, contextRoot) {
+function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   const input = form.elements.q;
   // The static input can already be focused and edited before startup mounts it.
   const wasFocused = document.activeElement === input;
@@ -112,8 +149,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     row.classList.toggle("search-expanded",value);
     fitChips();
   }
-  filterObserver?.disconnect();
-  filterObserver = new ResizeObserver(fitChips);
+  const filterObserver = new ResizeObserver(fitChips);
   filterObserver.observe(row);
   const names = {in:t.searchScope, translation:t.translation, book:t.searchBook, lang:t.language,
     author:t.searchAuthor, work:t.searchWork, edition:t.edition};
@@ -280,6 +316,8 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     replaceQuery(before ? before + " " + operator + " " : "");
   }
   function show() {
+    const typed = searchParts(input.value);
+    onQuery?.(composeSearch(mergeSearchFilters(filters,typed.filters,inheritedLanguage),typed.text));
     if (form.hasAttribute("data-search-pending")) return;
     version++;
     expand(true);
@@ -376,7 +414,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     suggestions.querySelector("button")?.focus();
   });
   form.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || suggestions.hidden) return;
+    if (event.key !== "Escape" || suggestions.hidden || form.closest("dialog")) return;
     event.preventDefault();
     input.focus();
     close();
@@ -392,5 +430,6 @@ function enhanceSearch(form, t, locale, read, route, contextRoot) {
     if (document.activeElement !== input) input.focus();
     else show();
   }
+  return ()=>{close();filterObserver.disconnect();};
 }
 

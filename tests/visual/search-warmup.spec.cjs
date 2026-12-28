@@ -10,8 +10,9 @@ test('Static reader is usable while a single cold snapshot warms in the backgrou
   });
   try {
     await page.goto('/en/');
-    const field = page.locator('header input[name=q]');
-    const button = page.locator('header button[type=submit]');
+    await page.locator('[data-open-search]').click();
+    const field = page.locator('dialog input[name=q]');
+    const button = page.locator('dialog button[type=submit]');
     await expect(page.locator('[data-pane=main] h1')).toBeVisible();
     await expect(field).toBeVisible();
     await expect(button).toBeEnabled();
@@ -26,14 +27,15 @@ test('Static reader is usable while a single cold snapshot warms in the backgrou
     await expect(button.locator('.search-button-spinner')).toBeVisible();
     await field.press('Enter');
     release();
-    await expect(page.locator('.hits li').first()).toBeVisible({timeout:45000});
+    await expect(page.locator('main .hits li').first()).toBeVisible({timeout:45000});
+    await expect(page.locator('form.search')).toHaveCount(0);
+    await page.locator('[data-open-search]').click();
     await expect(button).toBeEnabled();
-    await expect(page.locator('form.search')).toHaveCount(1);
     await field.fill('łaska');
     await field.press('Enter');
     await expect.poll(() => new URL(page.url()).searchParams.get('q')).toContain('łaska');
     await expect(page.locator('.search-activity')).toHaveCount(0,{timeout:45000});
-    await expect(page.locator('.hits li').first()).toBeVisible();
+    await expect(page.locator('main .hits li').first()).toBeVisible();
     expect(downloads).toBe(1);
   } finally { release(); }
 });
@@ -49,12 +51,13 @@ test('Data Saver does not initiate a speculative snapshot download', async ({pag
     };
   });
   await page.goto('/en/');
-  await expect(page.locator('header input[name=q]')).toBeVisible();
+    await page.locator('[data-open-search]').click();
+  await expect(page.locator('dialog input[name=q]')).toBeVisible();
   // Allow the delayed warmup opportunity to pass; a real search still works.
   await page.waitForTimeout(5500);
   expect(await page.evaluate(() => window.__dbRequests)).toEqual([]);
-  const field = page.locator('header input[name=q]');
+  const field = page.locator('dialog input[name=q]');
   await field.fill('translation:TNP mił');
   await field.press('Enter');
-  await expect(page.locator('.hits li').first()).toBeVisible({timeout:45000});
+  await expect(page.locator('main .hits li').first()).toBeVisible({timeout:45000});
 });

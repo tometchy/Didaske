@@ -28,7 +28,8 @@ test('Replace a Greek word with another word and a comparison in the same bottom
 
 test('Tabs remember continuous reading and a detached magnifier independently', async ({page}) => {
   await page.goto('/en/Biblia/TNP/J/3/');
-  const continuous = page.locator('[data-pane=main]').getByLabel('Continuous reading');
+  const continuous=page.locator('[data-pane=main] [data-continuous],dialog [data-continuous]');
+  await page.locator('[data-pane=main] [data-context-tools]').click();
   await continuous.check();
   const chapter = n => page.locator('[data-pane=main] .passage[data-chapter="' + n + '"]');
   await expect(chapter(21)).toBeAttached({timeout:45000});
@@ -73,10 +74,12 @@ test('Tabs remember continuous reading and a detached magnifier independently', 
   await page.getByRole('button',{name:'Close tab'}).click();
   await expect(tabs).toHaveCount(1);
   await expect(continuous).toBeChecked();
+  await page.locator("[data-pane=main] [data-context-tools]").click();
   await continuous.uncheck();
   await expect(page.locator('[data-pane=main] .passage')).toHaveCount(1);
   await expect(page.locator('[data-pane=main] main .pager')).toHaveCount(2);
-  await expect(page.locator('[data-pane=main] main .pager').first()).toBeVisible();
+  await expect(page.locator('[data-pane=main] main .pager').first()).toBeHidden();
+  await expect(page.locator('[data-pane=main] [data-content-next]')).toBeVisible();
   await expect(page.locator('[data-pane=main] main .pager').last()).toBeVisible();
 });
 
@@ -130,14 +133,14 @@ for (const locale of ['pl','en']) {
     await page.goto(base+'3/');
     await expect(page.locator('[data-continuous]')).not.toBeChecked();
     await verify([2,4]);
-    await before.scrollIntoViewIfNeeded();
+    await page.locator('[data-pane=main] .content-navigation').scrollIntoViewIfNeeded();
     await page.screenshot({path:testInfo.outputPath(locale+'-chapter-top.png'),animations:'disabled'});
     await after.scrollIntoViewIfNeeded();
     await page.screenshot({path:testInfo.outputPath(locale+'-chapter-bottom.png'),animations:'disabled'});
     await after.locator('a').last().click();
     await expect(page).toHaveURL(base+'4/');
     await verify([3,5]);
-    await before.locator('a').first().click();
+    await page.locator('[data-pane=main] [data-content-previous]').click();
     await expect(page).toHaveURL(base+'3/');
     await verify([2,4]);
     await page.goto(base+'1/');

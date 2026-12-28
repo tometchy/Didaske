@@ -1,0 +1,144 @@
+import { catalog } from "./i18n/index.js";
+import { parseRoute, pathFor } from "./routes.js";
+import { esc } from "./views/html.js";
+
+const roots = {
+  chapter:"translation", book:"translation", verse:"catalog",
+  passage:"literature", literaryDivision:"literature", literaryEdition:"literature",
+  entry:"dictionary", family:"dictionary", dictionaryLetter:"dictionary", tag:"tags"
+};
+const intermediate = new Set(["catalog","translation","book","literature","literatureFilter","literaryAuthor","author","work","literaryWork","literaryEdition","dictionary","dictionaryLetter"]);
+const icon = name => '<i class="ui-icon '+name+'" aria-hidden="true"></i>';
+export function popup(label, trigger) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "compact-dialog";
+  dialog.setAttribute("aria-label",label);
+  dialog.innerHTML = '<div class="dialog-heading"><strong>'+esc(label)+'</strong><button type="button" class="dialog-close" aria-label="'+esc(catalog[document.documentElement.lang].close)+'">×</button></div><div class="dialog-content"></div>';
+  dialog.querySelector(".dialog-close").onclick=()=>dialog.close();
+  dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
+  dialog.addEventListener("close",()=>{dialog.remove();if(trigger?.isConnected)trigger.focus({preventScroll:true});});
+  (document.getElementById("app") ?? document.body).append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+
+export function mountContentNavigation(toolbar, region, route, entry, {read,load,openPrimary}) {
+  const t = catalog[route.locale], kind=route.kind;
+  toolbar.replaceChildren();
+  toolbar.hidden = true;
+  const body=region.querySelector("[data-body]");
+  if (!body) return;
+  const edition=body.querySelector(":scope > .edition-switcher");
+  const continuous=body.querySelector(":scope > .continuous");
+  const layers=body.querySelector(":scope > .layer-selector");
+  const rootKind=roots[kind];
+  if (!rootKind && !edition && !continuous && !layers && kind!=="personalNotes") return;
+  toolbar.hidden=false;
+  const control=(name,label,content)=>{
+    const b=document.createElement("button"); b.type="button";b.dataset[name]="";b.title=label;b.setAttribute("aria-label",label);b.innerHTML=content;return b;
+  };
+  const prev=control("contentPrevious",t.previous,icon("chevron-left"));
+  const next=control("contentNext",t.next,icon("chevron-right"));
+  const place=control("choosePlace",t.choosePlace,'<span>'+esc(region.querySelector("h1")?.textContent ?? entry.title)+'</span>'+icon("chevron-down"));
+  place.className="content-place";
+  const tools=control("contextTools",t.contextTools,icon("sliders"));
+  const setNeighbor=(button,href)=>{
+    button.disabled=!href;
+    button.onclick=href?()=>openPrimary(href):null;
+  };
+  prev.disabled=next.disabled=true;
+  const neighbors=body.querySelector(".pager:not(.search-pager)");
+  if(neighbors) {
+    for(const a of neighbors.querySelectorAll("a")) {
+      const isPrevious=a.textContent.startsWith("←") || a.textContent.trim()===t.previous;
+      setNeighbor(isPrevious?prev:next,a.href);
+    }
+    if(kind==="chapter" && neighbors===body.querySelector(":scope > .pager") && neighbors.nextElementSibling?.classList.contains("passage")) neighbors.classList.add("top-chapter-pager");
+  }
+  async function sameGroup() {
+    if(kind==="entry") {
+      const rows=await read("dictionaryPage",[Array.from(route.key)[0]]);
+      const i=rows.findIndex(r=>r.form_key===route.key);
+      if(i>=0)for(const [button,row] of [[prev,rows[i-1]],[next,rows[i+1]]])setNeighbor(button,row&&pathFor({...route,key:row.form_key}));
+    } else if(kind==="tag") {
+      const rows=await read("tags"),i=rows.findIndex(r=>r.slug===route.slug);
+      if(i>=0)for(const [button,row] of [[prev,rows[i-1]],[next,rows[i+1]]])setNeighbor(button,row&&pathFor({...route,slug:row.slug}));
+    } else if(kind==="chapter" && !neighbors) {
+      const [book]=await read("lookupBook",[route.book]);
+      if(!book)return;
+      const rows=await read("chapters",[route.source,book.book_id]),i=rows.findIndex(r=>r.chapter===route.chapter);
+      if(i>=0)for(const [button,row] of [[prev,rows[i-1]],[next,rows[i+1]]])setNeighbor(button,row&&pathFor({...route,chapter:row.chapter}));
+    }
+  }
+  void sameGroup().catch(()=>{});
+  place.disabled=!rootKind;
+  place.onclick=()=>{
+    if(!rootKind)return;
+    const dialog=popup(t.choosePlace,place), content=dialog.querySelector(".dialog-content");
+    const start={...route,kind:rootKind};
+    let version=0;
+    async function show(target,back) {
+      const request=++version;
+      content.textContent=t.searchLoading;
+      try {
+        const data=await load(target);
+        if(!dialog.open || request!==version)return;
+        const doc=new DOMParser().parseFromString(data.html,"text/html");
+        content.replaceChildren();
+        if(back){
+          const button=control("pickerBack",t.previous,icon("arrow-left"));button.onclick=()=>show(back.target,back.back);content.append(button);
+        }
+        const list=document.createElement("div");list.className="location-options";
+        for(const link of doc.querySelectorAll("[data-body] .grid a")){
+          const destination=parseRoute(link.getAttribute("href"));
+          if(!destination)continue;
+          link.removeAttribute("data-detail");
+          // Preserve the reader's edition when picking a division from the same work.
+          if ((kind==="literaryDivision" || kind==="literaryEdition") && destination.kind==="literaryWork" &&
+              destination.author===route.author && destination.work===route.work) {
+            destination.kind="literaryEdition";destination.edition=route.edition;link.href=pathFor(destination);
+          }
+          if(intermediate.has(destination.kind))link.setAttribute("data-picker-step","");
+          link.addEventListener("click",event=>{
+            if(intermediate.has(destination.kind)){
+              event.preventDefault();event.stopPropagation();void show(destination,{target,back});
+            } else dialog.close();
+          },true);
+          list.append(link);
+        }
+        content.append(list);
+      } catch { if(request===version)content.textContent=t.dataError; }
+    }
+    void show(start,null);
+  };
+  toolbar.append(prev,place);
+  if(edition){
+    // Leave lightweight search metadata in the body; move the actual picker, not a clone.
+    const marker=document.createElement("span");
+    marker.hidden=true;
+    for(const name of ["searchContext","searchLabels"])if(edition.dataset[name])marker.dataset[name]=edition.dataset[name];
+    edition.before(marker);
+    const summary=edition.querySelector("summary");
+    if(summary){
+      const label=summary.textContent;
+      summary.setAttribute("aria-label",label);
+      summary.textContent=route.source ?? ((edition.dataset.searchContext?.match(/lang:([^ ]+)/)?.[1]?.toUpperCase() ?? label.split(" · ")[1] ?? label));
+    }
+    toolbar.append(edition);
+  }
+  toolbar.append(next,tools);
+  if(kind==="personalNotes") { toolbar.hidden=true; return; }
+  tools.disabled=!continuous&&!layers;
+  tools.onclick=()=>{
+    const dialog=popup(t.contextTools,tools),content=dialog.querySelector(".dialog-content");
+    for(const element of [continuous,layers].filter(Boolean)){
+      if(element.tagName==="DETAILS")element.open=true;
+      content.append(element);
+    }
+    dialog.addEventListener("close",()=>{
+      if(toolbar.isConnected)for(const element of [continuous,layers].filter(Boolean))body.prepend(element);
+    });
+  };
+  // Context controls remain in the DOM for state updates but occupy no reading space.
+  for(const element of [continuous,layers].filter(Boolean))element.classList.add("context-option");
+}

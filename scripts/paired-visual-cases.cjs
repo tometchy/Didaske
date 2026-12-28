@@ -30,13 +30,14 @@ module.exports = [
   ['home', '/', null],
   ['bible-catalog', '/Biblia/', null],
   ['chapter-list', '/Biblia/TNP/J/', null],
-  ['first-chapter-next-top', first, async page => page.locator('main .pager').first().scrollIntoViewIfNeeded()],
+  ['first-chapter-next-top', first, async page => {const toolbar=page.locator('.content-navigation:visible');if(await toolbar.count())await toolbar.scrollIntoViewIfNeeded();else await page.locator('main .pager').first().scrollIntoViewIfNeeded();}],
   ['first-chapter-next-bottom', first, async page => page.locator('main .pager').last().scrollIntoViewIfNeeded()],
   ['chapter-idle', chapter, null],
   ['chapter-reading', chapter, scroll('#v16')],
   ['search-filters-focused', chapter, async page => {
-    await page.locator('header input[name=q]').click();
-    await page.locator('header .search-suggestions').waitFor({state:'visible'});
+    if(await page.locator('[data-open-search]').count())await page.locator('[data-open-search]').click();
+    else await page.locator('header input[name=q]').click();
+    await page.locator('.search-suggestions').waitFor({state:'visible'});
   }],
   ['search-results', '/Search/?q=translation%3ATNP%20book%3AJ%20mi%C5%82', async page => {
     await page.locator('.hits li').first().waitFor({state:'visible', timeout:45000});
@@ -63,6 +64,9 @@ module.exports = [
   }],
   ['verse-comparison', '/Biblia/Werset/J/1/1/', null],
   ['dictionary', '/Dictionary/', null],
+  ['knowledge', '/', async page=>{const knowledge=page.locator('header a[href$="/Knowledge/"]');if(await knowledge.count())await knowledge.click();else await page.locator('header a[href$="/Teksty/"]').click();}],
+  ['context-tools', '/Biblia/TR/J/1/', async page=>{const tools=page.locator('[data-context-tools]');if(await tools.count())await tools.click();else await page.locator('.layer-selector summary').click();}],
+  ['settings', '/', async page=>{const settings=page.locator('[data-open-settings]');if(await settings.count())await settings.click();else await page.locator('header a[href$="/Help/"]').click();}],
   ['literature-catalog', '/Teksty/', null],
   ['literature-author', '/Teksty/ignatius/', null],
   ['literature-passage', '/Ojcowie/Ignatius/Ef/1/', null],

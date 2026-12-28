@@ -4,13 +4,14 @@ for (const locale of ['pl', 'en']) {
   test('Global search composes and restores a scoped query in ' + locale, async ({page}) => {
     const polish = locale === 'pl';
     await page.goto('/' + locale + '/Biblia/TNP/J/3/');
-    const field = page.locator('header input[name=q]');
-    const suggestions = page.locator('header .search-suggestions');
+    const field = page.locator('dialog input[name=q]');
+    const suggestions = page.locator('dialog .search-suggestions');
     // The static chapter is visible before startup mounts the reading pane and
     // restores its scroll position. Scroll the mounted verse, not the static one.
     await page.locator('[data-pane="main"] .reading-pane-body #v30').scrollIntoViewIfNeeded();
+    await page.locator('[data-open-search]').click();
     await expect(field).toBeInViewport();
-    const chips = page.locator('header .search-input-row .search-filter-chips');
+    const chips = page.locator('dialog .search-input-row .search-filter-chips');
     await expect(chips.locator('[data-filter=in]')).toHaveAttribute('data-value','bible');
     await expect(chips.locator('[data-filter=translation]')).toHaveAttribute('data-value','TNP');
     await expect(chips.locator('[data-filter=book]')).toHaveAttribute('data-value','J');
@@ -31,7 +32,7 @@ for (const locale of ['pl', 'en']) {
     await expect(chips.locator('[data-filter=in]')).toHaveCount(0);
     await expect(chips.locator('.search-filter-chip')).toHaveCount(3);
     await field.click();
-    await field.press('Escape');
+    await page.locator('.all-search-results').focus();
     await expect(suggestions).toBeHidden();
     const query = 'translation:UBG book:J lang:pl ("życie wieczne" OR świat) AND Jezus';
     await field.fill('translation:UBG book:J lang:pl "życie wieczne"');
@@ -40,7 +41,7 @@ for (const locale of ['pl', 'en']) {
     await expect(field).toHaveValue('"życie wieczne" OR ');
     await field.fill(query);
     await field.press('Enter');
-    const hits = page.locator('.hits li');
+    const hits = page.locator('main .hits li');
     await expect(hits.first()).toBeVisible();
     for (const result of await hits.all()) {
       await expect(result.locator('a')).toHaveAttribute('href', /\/Biblia\/UBG\/J\//);
@@ -51,8 +52,10 @@ for (const locale of ['pl', 'en']) {
     await first.click();
     await expect(page).toHaveURL(target.href);
     await page.goBack();
-    await expect(page.locator('header input[name=q]')).toHaveValue('("życie wieczne" OR świat) AND Jezus');
-    await expect(page.locator('header .search-filter-chip')).toHaveCount(3);
+    await page.locator("[data-open-search]").click();
+    await expect(page.locator('dialog input[name=q]')).toHaveValue('("życie wieczne" OR świat) AND Jezus');
+    await expect(page.locator('dialog .search-filter-chip')).toHaveCount(3);
+    await page.keyboard.press('Escape');
     await expect(hits.first()).toBeVisible();
   });
 }
@@ -60,7 +63,7 @@ for (const locale of ['pl', 'en']) {
 test('Greek word search, NOT and malformed Boolean syntax', async ({page}) => {
   const query = 'in:bible lang:grc λόγος NOT θεός';
   await page.goto('/en/Search/?' + new URLSearchParams({q:query}));
-  const hits = page.locator('.hits');
+  const hits = page.locator('main .hits');
   await expect(hits.locator('a').first()).toHaveAttribute('href', /\/Biblia\/(?:TR|F35-GRC)\//, {timeout:45000});
   // Both Greek editions are valid in this scope; verify every result, not an
   // accidental ranking of one edition above the other.
@@ -71,7 +74,8 @@ test('Greek word search, NOT and malformed Boolean syntax', async ({page}) => {
     expect(text).toMatch(/(?:^|[^\p{L}\p{N}])λογοσ/u);
     expect(text).not.toMatch(/(?:^|[^\p{L}\p{N}])θεοσ/u);
   }
-  const field = page.locator('header input[name=q]');
+  await page.locator('[data-open-search]').click();
+  const field = page.locator('dialog input[name=q]');
   await field.fill('λόγος OR');
   await field.press('Enter');
   await expect(page.getByRole('status')).toContainText('Check the search syntax');
@@ -82,7 +86,8 @@ test('Greek word search, NOT and malformed Boolean syntax', async ({page}) => {
 for (const locale of ['pl','en']) {
   test('Context chips are removable independently on literature and Bible routes in ' + locale, async ({page}) => {
     await page.goto('/' + locale + '/Teksty/');
-    const header = page.locator('header form.search');
+    await page.locator('[data-open-search]').click();
+    const header = page.locator('dialog form.search');
     const chips = header.locator('.search-filter-chip');
     await expect(chips).toHaveCount(1);
     await expect(chips.first()).toHaveAttribute('data-value','literature');
@@ -94,6 +99,7 @@ for (const locale of ['pl','en']) {
     await expect(page).toHaveURL(/[?&]q=([^&]+)$/);
     expect(new URL(page.url()).searchParams.get('q')).toBe('λογος');
     await page.goto('/' + locale + '/Biblia/TNP/J/3/');
+    await page.locator('[data-open-search]').click();
     await expect(chips).toHaveCount(4);
     await header.locator('input').focus();
     await header.locator('[data-filter=book]').click();
@@ -101,12 +107,13 @@ for (const locale of ['pl','en']) {
     await expect(chips).toHaveCount(3);
     await header.locator('input').fill('mił');
     await header.locator('input').press('Enter');
-    await expect(page.locator('.hits li').first()).toBeVisible();
+    await expect(page.locator('main .hits li').first()).toBeVisible();
     const query = new URL(page.url()).searchParams.get('q');
     expect(query).toContain('translation:TNP');
     expect(query).toContain('lang:pl');
     expect(query).not.toContain('book:');
-    await expect(page.locator('header .search-filter-chip')).toHaveCount(3);
+    await page.locator('[data-open-search]').click();
+    await expect(page.locator('dialog .search-filter-chip')).toHaveCount(3);
   });
 }
 
@@ -114,7 +121,8 @@ for (const locale of ['pl','en']) {
 for (const locale of ['pl','en']) {
   test('Inline chips support typed and dropdown qualifiers in ' + locale, async ({page}) => {
     await page.goto('/' + locale + '/Search/');
-    const form = page.locator('header form.search');
+    await page.locator('[data-open-search]').click();
+    const form = page.locator('dialog form.search');
     const field = form.locator('input[name=q]');
     const row = form.locator('.search-input-row');
     const chips = row.locator('.search-filter-chip');
@@ -145,36 +153,29 @@ for (const locale of ['pl','en']) {
     await expect(row.locator('[data-filter=lang]')).toHaveAttribute('data-value','en');
     await field.fill('creation');
     await field.press('Enter');
-    await expect(page.locator('.hits a').first()).toHaveAttribute('href',/\/Teksty\/philo\/tlg001\/1st1K-eng1\//);
+    await expect(page.locator('main .hits a').first()).toHaveAttribute('href',/\/Teksty\/philo\/tlg001\/1st1K-eng1\//);
   });
 }
 
 
 
-test('Static search input typed before startup still opens qualifier suggestions', async ({page}) => {
+test('Search entry point is available in static markup and focuses the modal after startup', async ({page}) => {
   let release;
-  const gate = new Promise(resolve => { release = resolve; });
-  // Hold the production-style entry bundle, not the database: the HTML form
-  // is already interactive but enhanceSearch has not installed listeners.
-  await page.route('**/assets/index-*.js', async route => {
-    await gate;
-    await route.continue();
-  });
+  const gate=new Promise(resolve=>{release=resolve;});
+  await page.route('**/assets/index-*.js',async route=>{await gate;await route.continue();});
   try {
-    await page.goto('/pl/Search/', {waitUntil:'commit'});
-    const form = page.locator('header form.search');
-    const field = form.locator('input[name=q]');
-    const menu = form.locator('.search-suggestions');
-    await expect(field).toBeVisible();
-    await expect(menu).toHaveCount(0);
-    await field.fill('translation:TN');
-    await expect(field).toBeFocused();
+    await page.goto('/pl/Search/',{waitUntil:'commit'});
+    await expect(page.locator('[data-open-search]')).toBeVisible();
+    await expect(page.locator('form.search')).toHaveCount(0);
     release();
-    await expect(menu.getByRole('button',{name:/TNP/})).toBeVisible();
-    await menu.getByRole('button',{name:/TNP/}).click();
-    await expect(form.locator('[data-filter=translation]')).toHaveAttribute('data-value','TNP');
-    await expect(field).toHaveValue('');
-  } finally { release(); }
+    await page.locator('[data-pane=main]').waitFor();
+    await page.locator('[data-open-search]').click();
+    const field=page.locator('dialog input[name=q]');
+    await expect(field).toBeFocused();
+    await field.fill('translation:TN');
+    await page.locator('dialog .search-suggestions').getByRole('button',{name:/TNP/}).click();
+    await expect(page.locator('dialog [data-filter=translation]')).toHaveAttribute('data-value','TNP');
+  } finally {release();}
 });
 
 test('Passive Bible reading renders contextual labels without initializing SQLite', async ({page}) => {
@@ -191,7 +192,8 @@ test('Passive Bible reading renders contextual labels without initializing SQLit
     if (/\/data\/(?:content|literature)\.sqlite3\.gz(?:[?#]|$)/.test(request.url())) snapshots.push(request.url());
   });
   await page.goto('/en/Biblia/TNP/J/3/');
-  const book = page.locator('header .search-filter-chip[data-filter=book]');
+  await page.locator('[data-open-search]').click();
+  const book = page.locator('dialog .search-filter-chip[data-filter=book]');
   await expect(book).toHaveText('John×');
   await expect(page.locator('[data-pane="main"] #v16')).toBeVisible();
   expect(await page.evaluate(() => window.__searchMetadataQueries)).toEqual([]);
@@ -200,13 +202,14 @@ test('Passive Bible reading renders contextual labels without initializing SQLit
 
 test('Switching translations can find Greek from a Polish chapter', async ({page}) => {
   await page.goto('/pl/Biblia/TNP/J/1/');
-  const form = page.locator('header form.search');
+  await page.locator('[data-open-search]').click();
+  const form = page.locator('dialog form.search');
   const field = form.locator('input[name=q]');
   await expect(form.locator('[data-filter=lang]')).toHaveAttribute('data-value','pl');
   await field.fill('translation:TR λόγος');
   await expect(form.locator('[data-filter=lang]')).toHaveCount(0);
   await field.press('Enter');
-  await expect(page.locator('.hits a').first()).toHaveAttribute('href',/\/Biblia\/TR\/J\//,{timeout:45000});
-  await expect(page.locator('.hits p').first()).toHaveAttribute('lang','grc');
+  await expect(page.locator('main .hits a').first()).toHaveAttribute('href',/\/Biblia\/TR\/J\//,{timeout:45000});
+  await expect(page.locator('main .hits p').first()).toHaveAttribute('lang','grc');
 });
 

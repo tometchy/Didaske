@@ -5,7 +5,7 @@ import { readSearchPage, searchPageSize } from "../search-results.js";
 import { editionLanguage } from "./literature.js";
 import { esc, link, section } from "./html.js";
 
-export async function searchView(route, read) {
+export async function searchView(route, read, {preview=false} = {}) {
   const {locale, q = ""} = route, scope = route.scope ?? "all";
   const t = catalog[locale], to = (kind, properties = {}) => ({kind, locale, ...properties});
   const filters = routeSearchFilters(route), {text} = searchParts(q);
@@ -36,18 +36,18 @@ export async function searchView(route, read) {
       params:coreOnly ? [coreExpression, source, book, language] : [coreExpression]});
     if (literature) groups.push({id:"literature", query:language ? "filteredLiteratureSearch" : "literatureSearch",
       params:[expression, author ?? null, work ?? null, edition ?? null, ...(language ? [language] : [])]});
-    const {hits, total, page, pages, unavailable} = await readSearchPage(read, groups, route.page);
+    const {hits, total, page, pages, unavailable} = preview ? await previewSearch(read,groups) : await readSearchPage(read, groups, route.page);
     const core = hits.core ?? [], literary = hits.literature ?? [];
     if (unavailable.length) {
       const labels = unavailable.map(id => id === "literature" ? t.literature : coreOnly ? t.catalog : t.catalog + " · " + t.dictionary);
       body += `<p role="status">${esc(labels.join(" · "))} — ${esc(t.searchUnavailable)}</p>`;
-    } else if (total) {
+    } else if (total && !preview) {
       body += `<p role="status" class="search-count">${esc(t.searchTotal)}: ${total.toLocaleString(locale)}</p>`;
     }
     const result = (anchor, text, language) =>
       `<li>${anchor}<p lang="${esc(language ?? "und")}">${esc(text.slice(0,400))}</p></li>`;
     const coreItems = core.map(hit => {
-      const anchor = hit.kind === "entry" ? link(to("entry", {key:hit.target}), hit.target, {detail:true}) :
+      const anchor = hit.kind === "entry" ? link(to("entry", {key:hit.target}), hit.target, {detail:!preview}) :
         link(to("chapter", {source:hit.source_id, book:hit.target, chapter:hit.chapter}),
           `${hit.source_id} · ${hit.target} ${hit.chapter},${hit.verse}`, {fragment:"v" + hit.verse, query:"?sel="+encodeURIComponent(JSON.stringify([[hit.source_id,hit.target,hit.chapter,hit.verse]]))});
       return result(anchor, hit.text, hit.language);
@@ -63,6 +63,11 @@ export async function searchView(route, read) {
     });
     const list = (items, offset) => `<ol class="hits" start="${offset + 1}">` + items.join("") + '</ol>';
     const offset = (page - 1) * searchPageSize;
+    if (preview) {
+      body += list([...coreItems,...litItems],0);
+      if (!coreItems.length && !litItems.length && !unavailable.length) body += `<p role="status">${esc(t.noHits)}</p>`;
+      return {body};
+    }
     if (coreItems.length) body += scope === "all" ? section(coreOnly ? t.catalog : t.catalog + " · " + t.dictionary, list(coreItems, offset)) : list(coreItems, offset);
     if (litItems.length) body += scope === "all" ? section(t.literature, list(litItems, offset + coreItems.length)) : list(litItems, offset + coreItems.length);
     if (!coreItems.length && !litItems.length && !unavailable.length) body += `<p role="status">${esc(t.noHits)} · ${esc(t.searchTotal)}: 0</p>`;
@@ -75,4 +80,17 @@ export async function searchView(route, read) {
     }
   }
   return {title:t.search, group:"search", crumbs:[link(to("home"), "Didaske")], body};
+}
+
+// The live preview uses exactly the same named queries, qualifiers and hit links,
+// but avoids complete counts and transfers only a bounded first batch per source.
+async function previewSearch(read,groups) {
+  const results=await Promise.allSettled(groups.map(group=>read(group.query+"Page",[...group.params,8,0])));
+  const unavailable=[];
+  const hits=Object.fromEntries(groups.map((group,index)=>{
+    const result=results[index];
+    if(result.status==="fulfilled")return [group.id,result.value];
+    unavailable.push(group.id);return [group.id,[]];
+  }));
+  return {hits,total:0,page:1,pages:1,unavailable};
 }

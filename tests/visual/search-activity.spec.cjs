@@ -30,7 +30,8 @@ for (const locale of ['pl','en']) {
   test('Search activity, pagination and navigation in ' + locale, async ({page}, testInfo) => {
     await installGate(page);
     await page.goto('/' + locale + '/Search/');
-    const form = page.locator('header form.search');
+    await page.locator('[data-open-search]').click();
+    const form = page.locator('dialog form.search');
     const field = form.locator('input[name=q]');
     const button = form.locator('button:not([type]),button[type=submit]');
     const activity = page.locator('.search-activity');
@@ -51,11 +52,11 @@ for (const locale of ['pl','en']) {
     await page.screenshot({path:testInfo.outputPath(locale+'-search-loading.png'),animations:'disabled'});
     await page.evaluate(() => window.__searchGate.release());
     await expect(activity).toHaveCount(0,{timeout:60000});
-    await expect(button).toBeEnabled();
-    await expect(button.locator('.search-button-spinner')).toHaveCount(0);
+    await expect(form).toHaveCount(0);
+    await expect(page.locator('[data-open-search]')).toBeVisible();
     await expect(page.locator('main form.search')).toHaveCount(0);
     await expect(page.locator('.search-count')).toBeVisible();
-    const results = page.locator('.hits li a');
+    const results = page.locator('main .hits li a');
     await expect(results).toHaveCount(50);
     const first = await results.evaluateAll(links => links.map(a=>a.href));
     await page.screenshot({path:testInfo.outputPath(locale+'-search-results.png'),animations:'disabled'});
@@ -74,15 +75,18 @@ for (const locale of ['pl','en']) {
     expect(new Set([...first,...second]).size).toBe(100);
     await page.goBack();
     await expect(activity).toHaveCount(0,{timeout:60000});
+    await page.locator('[data-open-search]').click();
     await expect(field).toHaveValue('mił');
     await expect(form.locator('[data-filter=translation]')).toHaveAttribute('data-value','TNP');
+    await page.keyboard.press("Escape");
     await expect.poll(() => results.evaluateAll(links => links.map(a=>a.href))).toEqual(first);
   });
 }
 test('Header search releases controls after error and ignores stale completion', async ({page}) => {
   await installGate(page);
   await page.goto('/en/Biblia/TNP/J/3/');
-  const header = page.locator('header form.search');
+  await page.locator('[data-open-search]').click();
+  const header = page.locator('dialog form.search');
   const field = header.locator('input[name=q]');
   await field.fill('translation:TNP mił');
   await header.locator('button[type=submit]').click();
@@ -92,50 +96,47 @@ test('Header search releases controls after error and ignores stale completion',
   await page.evaluate(() => window.__searchGate.release(true));
   await expect(page.locator('.search-activity')).toHaveCount(0);
   await expect(page.locator('main')).toContainText('This search scope is currently unavailable.');
-  await expect(page.locator('header form.search button[type=submit]')).toBeEnabled();
+  await expect(page.locator('dialog form.search')).toHaveCount(0);
+  await page.locator('[data-open-search]').click();
   await page.evaluate(() => {window.__searchGate.enabled=true;});
-  await page.locator('header input[name=q]').fill('translation:TNP mił');
-  await page.locator('header input[name=q]').press('Enter');
+  await page.locator('dialog input[name=q]').fill('translation:TNP mił');
+  await page.locator('dialog input[name=q]').press('Enter');
   await expect(page.locator('.search-activity')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__searchGate.requests)).toBe(2);
-  await page.locator('main .crumbs a').first().click();
+  await page.keyboard.press('Escape');
+  await page.locator('header .brand').click();
   await expect(page).not.toHaveURL(/\/Search\//);
   await page.evaluate(() => window.__searchGate.release());
   await expect(page.locator('.search-activity')).toHaveCount(0);
   await expect(page.locator('main input[name=q]')).toHaveCount(0);
-  await expect(page.locator('header input[name=q]')).toHaveCount(1);
+  await expect(page.locator('dialog input[name=q]')).toHaveCount(0);
 });
 
-test('Cold direct search URL exposes one busy header form before results', async ({page}) => {
+test('Cold direct search URL reports busy state before results', async ({page}) => {
   await installGate(page);
   await page.goto('/en/Search/?' + new URLSearchParams({q:'translation:TNP mił'}));
-  const form = page.locator('header form.search');
-  await expect(form).toHaveAttribute('aria-busy','true');
-  await expect(form.locator('button[type=submit]')).toBeDisabled();
-  await expect(form.locator('.search-button-spinner')).toBeVisible();
-  await expect(page.locator('form.search')).toHaveCount(1);
+  await expect(page.locator('.search-activity')).toBeVisible();
+  await expect(page.locator('form.search')).toHaveCount(0);
   await page.evaluate(() => window.__searchGate.release());
-  await expect(page.locator('.hits li').first()).toBeVisible({timeout:45000});
-  await expect(form.locator('button[type=submit]')).toBeEnabled();
+  await expect(page.locator('main .hits li').first()).toBeVisible({timeout:45000});
+  await expect(page.locator('.search-activity')).toHaveCount(0);
 });
-
-test('Static search document has exactly one header search without JavaScript', async ({browser,baseURL}) => {
-  const context = await browser.newContext({javaScriptEnabled:false});
+test('Static search route has an accessible search entry and no duplicate field', async ({browser,baseURL}) => {
+  const context=await browser.newContext({javaScriptEnabled:false});
   try {
-    const page = await context.newPage();
+    const page=await context.newPage();
     await page.goto(baseURL+'/pl/Search/');
-    await expect(page.locator('form.search')).toHaveCount(1);
-    await expect(page.locator('header form.search button[type=submit]')).toBeVisible();
-    // Playwright's text matcher intentionally ignores <noscript> text.
-    await expect.poll(() => page.locator('main noscript').evaluate(node => node.textContent)).toContain('Wyszukiwanie wymaga JavaScript');
-  } finally { await context.close(); }
+    await expect(page.locator('[data-open-search]')).toBeVisible();
+    await expect(page.locator('form.search')).toHaveCount(0);
+    await expect.poll(()=>page.locator('main noscript').evaluate(node=>node.textContent)).toContain('Wyszukiwanie wymaga JavaScript');
+  } finally {await context.close();}
 });
-
 
 for (const locale of ['pl','en']) {
   test('Search stays on one row during idle and active filtering at all widths ('+locale+')', async ({page}) => {
     await page.goto('/'+locale+'/Biblia/TNP/J/3/');
-    const form = page.locator('header form.search');
+    await page.locator('[data-open-search]').click();
+    const form = page.locator('dialog form.search');
     const header = page.locator('#reader > header');
     const row = form.locator('.search-input-row');
     const field = form.locator('input[name=q]');
@@ -170,6 +171,7 @@ for (const locale of ['pl','en']) {
     };
     for (const width of [280,320,390,600,800,1280,1920]) {
       await page.setViewportSize({width,height:844});
+      await page.locator('.all-search-results').focus();
       await expect(popup).toBeHidden();
       await expect.poll(async () => {
         const visible = await form.locator('.search-filter-chip:visible').count();
@@ -188,10 +190,10 @@ for (const locale of ['pl','en']) {
       await expect(popup).toBeVisible();
       await expect(hidden).toBeHidden();
       await expect(popup.locator('.search-filter-chip:visible')).toHaveCount(4);
-      expect((await row.boundingBox()).height).toBeCloseTo(idleHeight,0);
+      expect((await row.boundingBox()).height).toBeGreaterThan(idleHeight);
       expect((await header.boundingBox()).height).toBeCloseTo(headerHeight,0);
       await assertAligned();
-      await field.press('Escape');
+      await page.locator('.all-search-results').focus();
       await expect(popup).toBeHidden();
       await field.click(); // Reopen even when Escape left focus on the input.
       await expect(popup).toBeVisible();

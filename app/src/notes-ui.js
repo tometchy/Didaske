@@ -1,4 +1,6 @@
 import { getPreference, setPreference, getPending, saveNote, exportPending, resolveNote, localNotes, saveLocalNote, adoptLocalNotes, importLocalNotes } from "./outbox.js";
+import { popup } from "./content-navigation.js";
+import { catalog } from "./i18n/index.js";
 import { pathFor } from "./routes.js";
 import { syncOne } from "./notes-sync.js";
 import { connectPrivateNotes, needsInstallation, noteTitle } from "./notes-onboarding.js";
@@ -92,6 +94,35 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
   let session, binding, connected = false, pollGeneration = 0, editor;
   let attemptedAccount = null, connectionError = null, renderGeneration = 0, waitingConsent = false;
   let editedText, savedText, activeActions = 0;
+  let noteChoices=[], currentNote;
+  const toolbar=!application && parent.closest(".reading-pane")?.querySelector(".content-navigation");
+  const nav=catalog[locale];
+  function registerNote(path,label,action) {
+    const existing=noteChoices.find(item=>item.path===path);
+    if(existing)Object.assign(existing,{label,action});
+    else noteChoices.push({path,label,action});
+    refreshNoteNavigation();
+  }
+  function refreshNoteNavigation() {
+    if(!toolbar)return;
+    const prev=toolbar.querySelector("[data-content-previous]"),next=toolbar.querySelector("[data-content-next]"),place=toolbar.querySelector("[data-choose-place]");
+    if(!prev||!next||!place)return;
+    toolbar.hidden=!currentNote;
+    const index=noteChoices.findIndex(item=>item.path===currentNote);
+    const open=async item=>{
+      if(!item||activeActions)return;
+      try{await item.action();}catch{status.textContent=t.failed;}
+    };
+    for(const [button,item] of [[prev,noteChoices[index-1]],[next,index>=0&&noteChoices[index+1]]]){
+      button.disabled=!item;button.onclick=()=>open(item);
+    }
+    place.disabled=false;place.querySelector("span").textContent=noteChoices[index]?.label??t.untitled;
+    place.onclick=()=>{
+      const dialog=popup(nav.choosePlace,place),list=dialog.querySelector(".dialog-content");
+      list.classList.add("location-options");
+      for(const item of noteChoices){const choice=node("button",item.label);choice.type="button";choice.onclick=()=>{dialog.close();void open(item);};list.append(choice);}
+    };
+  }
   const guard = event => {
     if (activeActions || (editedText?.isConnected && editedText.value !== savedText)) event.preventDefault();
     if (!activeActions && !panel.isConnected) window.removeEventListener("didaske:prepare-update", guard);
@@ -116,6 +147,10 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
   }
 
   async function openEditor(row,anonymous=false) {
+    if(editedText?.isConnected && editedText.value!==savedText && !window.confirm(locale==="pl"?"Porzucić niezapisane zmiany?":"Discard unsaved changes?"))return;
+    currentNote=row.path;
+    if(!noteChoices.some(item=>item.path===row.path))registerNote(row.path,noteTitle(row.markdown,t.untitled),()=>openEditor(row,anonymous));
+    refreshNoteNavigation();
     editor?.remove();
     editor = node("section");
     content.append(editor);
@@ -194,7 +229,11 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
       const row=await saveLocalNote({path:"kdzj/notes/"+crypto.randomUUID()+".md",revision:0},"");
       await openEditor(row,true);
     });
-    for (const row of notes) button(noteTitle(row.markdown,t.untitled),()=>openEditor(row,true));
+    for (const row of notes) {
+      const title=noteTitle(row.markdown,t.untitled);
+      const open=()=>openEditor(row,true);
+      registerNote(row.path,title,open);button(title,open);
+    }
     button(t.exportLocal,async()=>download(JSON.stringify({formatVersion:1,notes:await localNotes(t.example)},null,2),"didaske-local-notes.json","application/json"));
   }
   function importControl() {
@@ -215,6 +254,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
   }
 
   async function show(retry = false) {
+    noteChoices=[];currentNote=undefined;refreshNoteNavigation();
     const generation = ++renderGeneration;
     const current = () => panel.isConnected && generation === renderGeneration;
     if (!native) {
@@ -342,7 +382,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
             for (;offset<end && current();offset++) {
               const path = remote[offset];
               const fallback = t.untitled + " " + (offset+1);
-              const b = button(fallback,async () => {
+              const open = async () => {
                 const existing = (await getPending(target.accountId)).find(r => r.kind === "note-upsert" && r.path === path && r.repositoryId === target.repositoryId && r.branch === target.branch);
                 if (!current()) return;
                 if (existing) return openEditor(existing);
@@ -350,11 +390,13 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
                 if (!current()) return;
                 if (!note) throw new Error("NOT_FOUND");
                 return openEditor({...target,path,markdown:note.markdown,baseMarkdown:note.markdown,baseSha:note.blobSha,revision:0});
-              },list);
+              };
+              const b=button(fallback,open,list);
+              registerNote(path,fallback,open);
               // Retrieve only the visible page's titles; never persist synchronized text.
               try {
                 const note = await get({...target,path});
-                if (current() && note) b.textContent = noteTitle(note.markdown,fallback);
+                if (current() && note) {b.textContent = noteTitle(note.markdown,fallback);registerNote(path,b.textContent,open);}
               } catch { /* The reader can retry by opening the note. */ }
             }
             if (offset<remote.length && current()) {
@@ -375,6 +417,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
     for (const row of localRows) {
       const line = node("div");
       line.append(node("span",(row.state === "conflict" ? t.conflict+" · " : "")+noteTitle(row.markdown,t.untitled)));
+      registerNote(row.path,noteTitle(row.markdown,t.untitled),()=>openEditor(row));
       button(t.edit,() => openEditor(row),line);
       if (row.state === "pending" && session && connected) button(t.send, async () => {
         const result = await syncOne(row,{get,put});
