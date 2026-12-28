@@ -88,8 +88,14 @@ export function createVerseSelection(onChange) {
       return;
     }
     const t = catalog[route.locale];
-    const value = button.hasAttribute("data-copy-link") ?
-      new URL(selectionUrl(url,selected),publicOrigin).href : markdown([...selected].map(id=>rows.get(id)).filter(Boolean));
+    let value;
+    if (button.hasAttribute("data-copy-link")) {
+      value = new URL(selectionUrl(url,selected),publicOrigin).href;
+    } else {
+      const verses = [...selected].map(id=>rows.get(id)).filter(Boolean);
+      if (button.hasAttribute("data-copy-whatsapp")) value = whatsapp(verses);
+      else value = markdown(verses);
+    }
     const label = button.textContent;
     try {
       await navigator.clipboard.writeText(value);
