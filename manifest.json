@@ -1,0 +1,70 @@
+{
+  "attempts": {
+    "52638477423": 1
+  },
+  "paired_runs": {
+    "52638477423-1": {
+      "attempt": 1,
+      "base": "e3719c37727c8607ccd25d5becb20f7779ca07b0",
+      "changed": 4,
+      "checked": 132,
+      "head": "a1f3aa409c32b9b2fa5c4344e1c6ec54ffab9d9a",
+      "integrated": "33bce308114f65aa7669c5522ad1a15449883dff",
+      "run": 52638477423
+    }
+  },
+  "processed": [
+    52638477423
+  ],
+  "records": [
+    {
+      "after": "36651b9b9cc9be685a0a90cc60f018ef77dddbc7",
+      "attempt": 1,
+      "base": "e3719c37727c8607ccd25d5becb20f7779ca07b0",
+      "before": "3163f7f3b29dbffd13182f91f194883ac9196b6a",
+      "diff": "41dd67be202db016ffb74b98ae379626c1819415",
+      "head": "a1f3aa409c32b9b2fa5c4344e1c6ec54ffab9d9a",
+      "integrated": "33bce308114f65aa7669c5522ad1a15449883dff",
+      "kind": "paired",
+      "path": "paired-views/desktop/pl-search-word-fragment.png",
+      "run": 52638477423
+    },
+    {
+      "after": "3ed99aa58afdfafa54a106f022249ac98cce2a5d",
+      "attempt": 1,
+      "base": "e3719c37727c8607ccd25d5becb20f7779ca07b0",
+      "before": "41d32fbb2f79d51610834a26f7d241a7d3da398d",
+      "diff": "f214ce19c1641329e23eefb2bf53da67539b5111",
+      "head": "a1f3aa409c32b9b2fa5c4344e1c6ec54ffab9d9a",
+      "integrated": "33bce308114f65aa7669c5522ad1a15449883dff",
+      "kind": "paired",
+      "path": "paired-views/desktop/en-search-word-fragment.png",
+      "run": 52638477423
+    },
+    {
+      "after": "7cb23ca2bd123cb832ba1ec12f4d1227b1e62508",
+      "attempt": 1,
+      "base": "e3719c37727c8607ccd25d5becb20f7779ca07b0",
+      "before": "7104efb614e57fa1aaab99f04cefd158548eb4a5",
+      "diff": "6b12ef53f9617a622719b8a8e26c008a1eb8282a",
+      "head": "a1f3aa409c32b9b2fa5c4344e1c6ec54ffab9d9a",
+      "integrated": "33bce308114f65aa7669c5522ad1a15449883dff",
+      "kind": "paired",
+      "path": "paired-views/phone/pl-search-word-fragment.png",
+      "run": 52638477423
+    },
+    {
+      "after": "9f95b532e54c357b9c415d4104d291953b718509",
+      "attempt": 1,
+      "base": "e3719c37727c8607ccd25d5becb20f7779ca07b0",
+      "before": "2a617e5c7e4ef25eaf50cec879e8d43e82dafa6b",
+      "diff": "50ea006a2fd3ff575e27fa707512e8382230e1c7",
+      "head": "a1f3aa409c32b9b2fa5c4344e1c6ec54ffab9d9a",
+      "integrated": "33bce308114f65aa7669c5522ad1a15449883dff",
+      "kind": "paired",
+      "path": "paired-views/phone/en-search-word-fragment.png",
+      "run": 52638477423
+    }
+  ],
+  "version": 1
+}
