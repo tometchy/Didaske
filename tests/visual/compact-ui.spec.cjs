@@ -5,10 +5,17 @@ for(const lang of ['pl','en']) {
     await page.goto(route+'1/');
     await expect(page.locator('[data-pane=main] .content-navigation')).toBeVisible();
     const nav=page.locator('.compact-nav');
+    const brand=nav.locator('.brand');
+    await expect(brand).toHaveText('Didaske');
+    await expect(nav.getByRole('link',{name:'Didaske',exact:true})).toHaveCount(0);
+    await expect(brand).toHaveJSProperty('tabIndex',-1);
+    await brand.click();
+    await expect(page).toHaveURL(route+'1/');
+    await expect(page.locator('[data-history="-1"]')).toBeDisabled();
     for(const width of [320,360,390,640,768,1280,1920,2560]){
       await page.setViewportSize({width,height:844});
       await expect(nav).toBeVisible();
-      const bounds=await nav.locator(':scope > a').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return [r.top,r.right,r.left];}));
+      const bounds=await nav.locator(':scope > *').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return [r.top,r.right,r.left];}));
       expect(Math.max(...bounds.map(r=>r[0]))-Math.min(...bounds.map(r=>r[0]))).toBeLessThan(3);
       expect(Math.max(...bounds.map(r=>r[1]))).toBeLessThanOrEqual(width);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -16,8 +23,10 @@ for(const lang of ['pl','en']) {
         const gaps=bounds.slice(1).map((r,i)=>r[2]-bounds[i][1]);
         expect(Math.min(...gaps)).toBeGreaterThanOrEqual(0);
         expect(Math.max(...gaps)).toBeLessThanOrEqual(16);
-        // Keep the entire button group centered rather than distributing it.
-        expect(Math.abs((bounds[0][2]+bounds.at(-1)[1])/2-width/2)).toBeLessThan(3);
+        // Keep the complete group aligned to the left inset of the header,
+        // even on displays wider than the former centered max-width.
+        const left=await nav.evaluate(el=>el.parentElement.getBoundingClientRect().left+parseFloat(getComputedStyle(el).paddingLeft));
+        expect(Math.abs(bounds[0][2]-left)).toBeLessThan(2);
       }
     }
     await expect(page.locator('[data-history="-1"]')).toBeDisabled();
