@@ -1,0 +1,5 @@
+# Scan the whole supported dependency inventory. Findings are additive to OSV.
+# Configure the alert policy (Warn/Block), quotas and project settings in Socket.
+githubApp:
+  enabled: true
+  pullRequestAlertsEnabled: true
