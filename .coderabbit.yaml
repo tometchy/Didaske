@@ -1,0 +1,15 @@
+# Only code review; no authority to merge or bypass Didaske checks.
+language: en-US
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  auto_review:
+    enabled: true
+    drafts: true
+  path_filters:
+    - "!input-raw/**"
+    - "!tests/visual/baseline/**"
+    - "!app/public/THIRD_PARTY_LICENSES.md"
+    - "!build/**"
+    - "!**/node_modules/**"
+    - "!**/target/**"
