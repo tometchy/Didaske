@@ -21,6 +21,15 @@
       "head": "4c6184a9212b87d9759a362806c0a5338a04ad8b",
       "integrated": "544a403157cb04fb4acaa1441520ba57d7ed24b3",
       "run": 52519741752
+    },
+    "52529714634-1": {
+      "attempt": 1,
+      "base": "ee8403b4626fbc849061ee8399dda8faed2545da",
+      "changed": 4,
+      "checked": 128,
+      "head": "76d7c1150e2a173478755c2b11265e365bd5567d",
+      "integrated": "14e38b440900ecbfb9b5f1363df2401002482d48",
+      "run": 52529714634
     }
   },
   "processed": [
@@ -123,6 +132,54 @@
       "kind": "paired",
       "path": "paired-views/phone/en-help.png",
       "run": 52519741752
+    },
+    {
+      "after": "4ff5ac9295c2c2b356ab439e77da96e4cbe9340a",
+      "attempt": 1,
+      "base": "ee8403b4626fbc849061ee8399dda8faed2545da",
+      "before": "d3848506a571fcfa1e337ceaad811ce6db461c92",
+      "diff": "c05f1b94d6ca7bcc6314989a5be04aaeae8272e3",
+      "head": "76d7c1150e2a173478755c2b11265e365bd5567d",
+      "integrated": "14e38b440900ecbfb9b5f1363df2401002482d48",
+      "kind": "paired",
+      "path": "paired-views/desktop/pl-help.png",
+      "run": 52529714634
+    },
+    {
+      "after": "3675cab66d6be4726d36c7f6bca20b76cc571358",
+      "attempt": 1,
+      "base": "ee8403b4626fbc849061ee8399dda8faed2545da",
+      "before": "d773447883edf8d786fe57494205a652de88a971",
+      "diff": "118f6826372a6e53b9d2079136aa9c3db6af6a48",
+      "head": "76d7c1150e2a173478755c2b11265e365bd5567d",
+      "integrated": "14e38b440900ecbfb9b5f1363df2401002482d48",
+      "kind": "paired",
+      "path": "paired-views/desktop/en-help.png",
+      "run": 52529714634
+    },
+    {
+      "after": "3bc5f5459002e52b5ac842c9df07d591c8b0eafc",
+      "attempt": 1,
+      "base": "ee8403b4626fbc849061ee8399dda8faed2545da",
+      "before": "a2e26007a50487b907b7656bf9a763d7276818c8",
+      "diff": "d7496c927c136ced5f1be077877719928ee76237",
+      "head": "76d7c1150e2a173478755c2b11265e365bd5567d",
+      "integrated": "14e38b440900ecbfb9b5f1363df2401002482d48",
+      "kind": "paired",
+      "path": "paired-views/phone/pl-help.png",
+      "run": 52529714634
+    },
+    {
+      "after": "831b41eadd7f0f1886bc3ea4abb98d58f574b26b",
+      "attempt": 1,
+      "base": "ee8403b4626fbc849061ee8399dda8faed2545da",
+      "before": "2543a16d901ea66ae763c4eb9a047f3cc8b0fa7f",
+      "diff": "04d1f23243b486823d22eb74ce7a4e1de21a615d",
+      "head": "76d7c1150e2a173478755c2b11265e365bd5567d",
+      "integrated": "14e38b440900ecbfb9b5f1363df2401002482d48",
+      "kind": "paired",
+      "path": "paired-views/phone/en-help.png",
+      "run": 52529714634
     }
   ],
   "version": 1
