@@ -36,7 +36,25 @@ export async function searchView(route, read, {preview=false} = {}) {
       params:coreOnly ? [coreExpression, source, book, language] : [coreExpression]});
     if (literature) groups.push({id:"literature", query:language ? "filteredLiteratureSearch" : "literatureSearch",
       params:[expression, author ?? null, work ?? null, edition ?? null, ...(language ? [language] : [])]});
-    const {hits, total, page, pages, unavailable} = preview ? await previewSearch(read,groups,coreOnly ? null : coreExpression) : await readSearchPage(read, groups, route.page);
+    const fetchResults = (currentGroups, unscopedExpression) => preview
+      ? previewSearch(read,currentGroups,unscopedExpression)
+      : readSearchPage(read,currentGroups,route.page);
+    let results = await fetchResults(groups, coreOnly ? null : coreExpression);
+    // Keep fast indexed prefix search, ranked results and advanced syntax.
+    // If a simple word fragment yields no results, look for it within the
+    // normalized core text (e.g. "wyczaju" in "zwyczaju"). Never reinterpret
+    // exact phrases, Boolean expressions, grammar codes or Strong numbers.
+    const fragment = /^"([\p{L}\p{N}]{4,64})"\*$/u.exec(coreExpression)?.[1];
+    const empty = preview ? Object.values(results.hits).every(rows => !rows.length) : results.total === 0;
+    if (fragment && empty && !results.unavailable.length && bible) {
+      const fallback = groups.filter(group => group.id === "core").map(group => ({
+        ...group,
+        query:coreOnly ? "filteredBibleSubstringSearch" : "coreSubstringSearch",
+        params:[fragment,...group.params.slice(1)]
+      }));
+      results = await fetchResults(fallback, null);
+    }
+    const {hits, total, page, pages, unavailable} = results;
     const core = hits.core ?? [], literary = hits.literature ?? [];
     if (unavailable.length) {
       const labels = unavailable.map(id => id === "literature" ? t.literature : coreOnly ? t.catalog : t.catalog + " · " + t.dictionary);

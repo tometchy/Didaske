@@ -6,6 +6,7 @@ import queries from "../../app/src/queries.json" with {type:"json"};
 import literatureQueries from "../../app/src/literature-queries.json" with {type:"json"};
 import { searchExpression, searchParts, initialContextFilters, composeSearch, routeSearchFilters, mergeSearchFilters } from "../../app/src/search-query.js";
 import { readSearchPage } from "../../app/src/search-results.js";
+import { searchView } from "../../app/src/views/search.js";
 
 const open = name => new DatabaseSync(fileURLToPath(new URL(`../../build/${name}.sqlite3`, import.meta.url)), {readOnly:true});
 const db = open("content"), literature = open("literature");
@@ -152,4 +153,36 @@ test("Strong identifiers and grammar codes search annotated Greek words", () => 
   const exact = db.prepare("SELECT d.source,d.target,d.chapter,d.verse FROM corpus_fts JOIN search_documents d ON d.doc_id=corpus_fts.rowid WHERE corpus_fts MATCH ? AND d.kind='verse' AND d.source='TR'").all(searchExpression("G26"));
   const hasStrong = db.prepare("SELECT 1 FROM strong_tokens WHERE book_id=? AND chapter=? AND verse=? AND strong=26");
   assert.ok(exact.length && exact.every(hit => hasStrong.get(hit.target,hit.chapter,hit.verse)));
+});
+
+test("Missing beginning of a Bible word falls back to normalized text in preview and full results", async () => {
+  const route = {kind:"search", locale:"en", q:"in:bible lang:pl translation:TNP wyczaju"};
+  const preview = await searchView(route, read, {preview:true});
+  const full = await searchView(route, read);
+  for (const result of [preview, full]) {
+    assert.match(result.body, /TNP · Łk 2,42|TNP · Lk 2,42/);
+    assert.match(result.body, /TNP · 1Kor 11,16/);
+    assert.match(result.body, /zwyczaju/i);
+    assert.doesNotMatch(result.body, /UBG ·|No passages found/);
+  }
+  assert.equal((await searchView({...route,q:route.q.replace("wyczaju","WYCZAJU")},read)).body,full.body);
+  // Book identifiers come from the corpus. Verify the actual abbreviated
+  // identifier via lookup rather than assuming a localized display spelling.
+  const [luke] = read("searchBooks",[]).filter(row => row.name_en === "Luke");
+  assert.ok(luke);
+  const scoped = await searchView({...route,q:"in:bible lang:pl translation:TNP book:"+luke.abbr+" wyczaju"},read);
+  assert.match(scoped.body, /2,42/);
+  assert.doesNotMatch(scoped.body, /1Kor/);
+  assert.match((await searchView({...route,q:route.q.replace("wyczaju",'"wyczaju"')},read)).body,/No passages found/);
+  assert.match((await searchView({...route,q:route.q.replace("wyczaju","wyczaju AND Bóg")},read)).body,/No passages found/);
+});
+
+test("Existing indexed results never trigger the substring fallback", async () => {
+  const queries = [];
+  const recordingRead = (name,params) => { queries.push(name); return read(name,params); };
+  for (const preview of [true,false]) {
+    const result = await searchView({locale:"en",kind:"search",q:"in:bible lang:pl zwyczaju"}, recordingRead, {preview});
+    assert.match(result.body,/zwyczaju/i);
+  }
+  assert.ok(!queries.some(name => name.includes("Substring")));
 });

@@ -152,3 +152,29 @@ test('Contextual tools and adjacent literature and dictionary content',async ({p
   await expect.poll(()=>page.url()).not.toBe(initial);
   await expect(page).toHaveURL(/\/Dictionary\//);
 });
+
+for (const lang of ['pl','en']) {
+  test('Bible word fragments match while focused and on full results '+lang,async ({page})=>{
+    await page.goto('/'+lang+'/Biblia/TNP/');
+    await page.locator('[data-open-search]').click();
+    const field=page.locator('dialog input[name=q]');
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAttribute('autocapitalize','none');
+    await expect(field).toHaveAttribute('autocorrect','off');
+    await field.fill('wyczaju');
+    const hit=page.locator('.search-preview .hits li').filter({hasText:/zwyczaju/i}).first();
+    await expect(hit).toBeVisible({timeout:45000});
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('wyczaju');
+    await field.press('Home');
+    await field.press('z');
+    await expect(field).toHaveValue('zwyczaju');
+    await expect(hit).toBeVisible({timeout:45000});
+    await field.fill('wyczaju');
+    await expect(hit).toBeVisible({timeout:45000});
+    await field.press('Enter');
+    await expect(page.locator('main .hits li').filter({hasText:/zwyczaju/i}).first()).toBeVisible({timeout:45000});
+    await expect(page).toHaveURL(/q=.*wyczaju/);
+    await expect(page.locator('.search-dialog')).toHaveCount(0);
+  });
+}
