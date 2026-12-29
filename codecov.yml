@@ -1,0 +1,17 @@
+# Start with measurements. Existing Didaske test gates remain authoritative.
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+comment:
+  layout: "reach,diff,flags,files"
+  behavior: default
+  require_changes: false
+flags:
+  javascript:
+    paths:
+      - app/src/
