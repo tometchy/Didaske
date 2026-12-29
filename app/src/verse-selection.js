@@ -96,11 +96,13 @@ export function createVerseSelection(onChange) {
       if (button.hasAttribute("data-copy-whatsapp")) value = whatsapp(verses);
       else value = markdown(verses);
     }
-    const label = button.textContent;
+    const label = button.dataset.copyLabel ?? button.textContent;
     try {
       await navigator.clipboard.writeText(value);
+      button.dataset.copyLabel ??= label;
+      clearTimeout(button.copyTimer);
       button.textContent = t.copied;
-      setTimeout(() => { button.textContent = label; }, 1800);
+      button.copyTimer = setTimeout(() => { button.textContent = button.dataset.copyLabel; }, 1800);
     } catch {
       const dialog = document.createElement("dialog");
       dialog.className = "detail-panel";
