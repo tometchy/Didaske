@@ -104,8 +104,8 @@ test('Header search releases controls after error and ignores stale completion',
   await expect(page.locator('.search-activity')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__searchGate.requests)).toBe(2);
   await page.keyboard.press('Escape');
-  await page.locator('header .brand').click();
-  await expect(page).not.toHaveURL(/\/Search\//);
+  await page.locator('header a[href$="/Knowledge/"]').click();
+  await expect(page).toHaveURL('/en/Knowledge/');
   await page.evaluate(() => window.__searchGate.release());
   await expect(page.locator('.search-activity')).toHaveCount(0);
   await expect(page.locator('main input[name=q]')).toHaveCount(0);

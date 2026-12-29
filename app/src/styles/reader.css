@@ -426,15 +426,14 @@ body:has(#word-table tr:target) #app{display:none}
 /* Compact application chrome; the shared reader remains independently scrollable. */
 #reader > header { border-bottom-width:2px; }
 .compact-nav { display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:clamp(0px,1vw,.75rem); padding:.25rem clamp(.25rem,2vw,1.5rem); max-width:76rem; }
-.compact-nav > a { display:flex; flex:none; align-items:center; justify-content:center; min-height:44px; margin:0; border-radius:.2rem; }
-.compact-nav .brand { font-size:clamp(1.25rem,5.1vw,2.1rem); padding:0 .15rem; }
+.compact-nav > :is(a,.brand) { display:flex; flex:none; align-items:center; justify-content:center; min-height:44px; margin:0; border-radius:.2rem; }
+.compact-nav .brand { font-size:clamp(1.25rem,5.1vw,2.1rem); padding:0 .15rem; color:#fcf8ed; border-bottom:2px solid transparent; }
 .compact-nav .nav-icon { flex:0 1 4.7rem; min-width:0; flex-direction:column; gap:1px; font-size:clamp(.62rem,2.45vw,.8rem); padding:.18rem .22rem; white-space:nowrap; }
 .compact-nav .nav-action { width:44px; padding:0; }
-/* Keep the primary actions adjacent on roomy screens, instead of spreading
-   a handful of controls across the whole header. The phone retains its
-   space-distributed row of touch targets. */
+/* Keep the primary actions adjacent and aligned to the header's left edge
+   on roomy screens. The phone retains its space-distributed touch targets. */
 @media (min-width:40rem) {
-  .compact-nav { justify-content:center; gap:.75rem; }
+  .compact-nav { justify-content:flex-start; gap:.75rem; max-width:none; margin-inline:0; }
 }
 .compact-nav .nav-icon.active { background:#ffffff17; border-bottom-color:#dfc593; }
 .compact-nav .nav-icon .ui-icon { width:20px;height:20px; }
