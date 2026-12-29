@@ -1,4 +1,11 @@
 {
+  "knowledge": "Wiedza",
+  "settings": "Ustawienia",
+  "historyBack": "Wstecz w historii",
+  "historyForward": "Dalej w historii",
+  "contextTools": "Narzędzia",
+  "choosePlace": "Wybierz miejsce",
+  "allResults": "Pokaż wszystkie wyniki",
   "updates": {
     "title": "Aktualizacje aplikacji",
     "check": "Sprawdź dostępność aktualizacji",

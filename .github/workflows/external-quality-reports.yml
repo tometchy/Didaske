@@ -1,0 +1,108 @@
+name: Additional quality reports
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Independent reporting, not a substitute for any existing verification job.
+# No production credentials, pull_request_target, write token, merge or deployment.
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Audit runner activity (optional)
+        if: vars.DIDASKE_STEPSECURITY_ENABLED == 'true'
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: ${{ vars.DIDASKE_SONAR_ENABLED == 'true' && '0' || '1' }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm --prefix app ci
+      - run: python3 data/build/snapshot.py
+      - run: npm --prefix app run pretest
+      - name: Collect JavaScript unit-test coverage and results
+        id: coverage
+        working-directory: app
+        run: |
+          set -euo pipefail
+          mkdir -p ../build/quality-reports
+          # Preserve test failures, but retain diagnostic reports when possible.
+          status=0
+          node --test --experimental-test-coverage --test-coverage-include='src/**' \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination=../build/quality-reports/javascript.info \
+            --test-reporter=junit --test-reporter-destination=../build/quality-reports/reader-junit.xml \
+            ../tests/reader/*.test.mjs || status=$?
+          if [[ -s ../build/quality-reports/javascript.info ]]; then
+            # The runner emits paths relative to app/, while services use repo-root paths.
+            sed -i 's|^SF:src/|SF:app/src/|' ../build/quality-reports/javascript.info
+          fi
+          if [[ "$status" -ne 0 ]]; then exit "$status"; fi
+          grep -q '^SF:app/src/' ../build/quality-reports/javascript.info
+          test -s ../build/quality-reports/reader-junit.xml
+      - name: Archive quality reports
+        if: always() && steps.coverage.outcome != 'skipped' && steps.coverage.outcome != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: external-quality-reports
+          path: build/quality-reports/
+          if-no-files-found: error
+          retention-days: 7
+      # Enable these steps one at a time after the corresponding service is installed.
+      # Same-repository owner PRs / master only for credentials, not fork/Dependabot PRs.
+      - name: Send LCOV to Codecov
+        if: vars.DIDASKE_CODECOV_ENABLED == 'true' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.actor != 'dependabot[bot]') || (github.event_name != 'pull_request' && github.ref == 'refs/heads/master'))
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: build/quality-reports/javascript.info
+          flags: javascript
+          disable_search: true
+          fail_ci_if_error: true
+      - name: Send LCOV to Coveralls
+        if: vars.DIDASKE_COVERALLS_ENABLED == 'true' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.actor != 'dependabot[bot]') || (github.event_name != 'pull_request' && github.ref == 'refs/heads/master'))
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2
+        with:
+          file: build/quality-reports/javascript.info
+          format: lcov
+          fail-on-error: true
+      - name: SonarQube Cloud source analysis
+        if: vars.DIDASKE_SONAR_ENABLED == 'true' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.actor != 'dependabot[bot]') || (github.event_name != 'pull_request' && github.ref == 'refs/heads/master'))
+        uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+      - name: Report JUnit to Mergify Test Engine
+        id: mergify
+        if: (success() || failure()) && vars.DIDASKE_MERGIFY_ENABLED == 'true' && hashFiles('build/quality-reports/reader-junit.xml') != '' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.actor != 'dependabot[bot]') || (github.event_name != 'pull_request' && github.ref == 'refs/heads/master'))
+        uses: mergifyio/gha-mergify-ci@a743d4dd7ce1bb98f1aec64aa8a2ecce3f1d93f0 # v45
+        with:
+          action: junit-process
+          token: ${{ secrets.MERGIFY_TOKEN }}
+          report_path: build/quality-reports/reader-junit.xml
+          test_step_outcome: ${{ steps.coverage.outcome }}
+      - name: Verify Mergify accepted the report
+        if: (success() || failure()) && steps.mergify.outcome == 'success'
+        env:
+          UPLOAD: ${{ steps.mergify.outputs.test_results_upload }}
+        run: test "$UPLOAD" = success

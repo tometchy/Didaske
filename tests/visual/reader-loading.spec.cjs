@@ -43,7 +43,7 @@ for (const locale of ['pl','en']) {
     const original = await verse.textContent();
     const count = await verse.locator('.token').count();
     expect(count).toBeGreaterThan(0);
-    await page.locator('.layer-selector summary').click();
+    await page.locator('[data-context-tools]').click();
     const polish = page.locator('[data-layer="polish"]');
     const grammar = page.locator('[data-layer="code"]');
     await polish.check();
@@ -52,9 +52,9 @@ for (const locale of ['pl','en']) {
     await expect(verse.locator('.annotation-placeholder')).toHaveCount(count*2);
     await expect(verse).toHaveAttribute('aria-busy','true');
     expect(await verse.textContent()).toBe(original);
-    await page.locator('.layer-selector summary').click();
+    await page.keyboard.press('Escape');
     await page.screenshot({path:testInfo.outputPath(locale+'-greek-loading.png'),animations:'disabled'});
-    await page.locator('.layer-selector summary').click();
+    await page.locator('[data-context-tools]').click();
     await polish.uncheck();
     await grammar.uncheck();
     await expect(verse.locator('.annotation-placeholder')).toHaveCount(0);
@@ -72,6 +72,7 @@ for (const locale of ['pl','en']) {
     await installGate(page,'chapter');
     await page.goto('/'+locale+'/Biblia/TNP/J/3/');
     const passage = page.locator('.passage[data-chapter="3"]');
+    await page.locator('[data-context-tools]').click();
     await page.locator('[data-continuous]').check();
     const before = page.locator('[data-continuous-loading="before"] + .passage[data-chapter="3"]');
     const after = page.locator('.passage[data-chapter="3"] + [data-continuous-loading="after"]');
@@ -92,7 +93,8 @@ for (const locale of ['pl','en']) {
 test('Continuous reading at the first chapter cleans up on failure', async ({page}) => {
   await installGate(page,'chapter');
   await page.goto('/en/Biblia/TNP/J/1/');
-  await page.locator('[data-continuous]').check();
+  await page.locator('[data-context-tools]').click();
+    await page.locator('[data-continuous]').check();
   await expect(page.locator('[data-continuous-loading="after"]')).toBeAttached();
   await expect(page.locator('[data-continuous-loading="before"]')).toHaveCount(0);
   await waitForChapterRequest(page);
@@ -109,7 +111,7 @@ test('Failed Greek requests clear waiting markers without changing the source te
   await page.goto('/en/Biblia/TR/J/1/');
   const verse = page.locator('#v1 .aligned');
   const original = await verse.textContent();
-  await page.locator('.layer-selector summary').click();
+  await page.locator('[data-context-tools]').click();
   await page.locator('[data-layer="polish"]').check();
   await expect(verse.locator('.annotation-placeholder').first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__readerGate.requests)).toBeGreaterThan(0);

@@ -34,7 +34,7 @@ function* verseRanges(verses) {
         i++;
       } while (rows[i]?.verse === rows[i-1].verse + 1);
       const last = rows[i-1].verse;
-      const range = first.verse === last ? first.verse : first.verse + "���" + last;
+      const range = first.verse === last ? first.verse : first.verse + "–" + last;
       const url = new URL(path + "#v" + first.verse, publicOrigin);
       yield {first, range, url, rows: rows.slice(start, i)};
     }
@@ -117,7 +117,12 @@ export function createVerseSelection(onChange) {
   function mount(nextRegion, nextRoute, nextUrl) {
     region = nextRegion; route = nextRoute; url = nextUrl;
     selected = readSelection(url); rows = new Map();
-    const name = region.querySelector(".crumbs a:last-child")?.textContent.replace(/^List do /, "");
+    // The compact reader no longer renders breadcrumb links. The edition
+    // metadata retains the localized book name for both search and sharing.
+    let name;
+    try { name = JSON.parse(region.querySelector("[data-search-labels]")?.dataset.searchLabels ?? "{}").book; }
+    catch { /* Older static documents may have no search metadata. */ }
+    name ||= region.querySelector(".crumbs a:last-child")?.textContent.replace(/^List do /, "");
     for (const item of region.querySelectorAll(".verse-tools")) {
       const info = item.dataset.reference ? JSON.parse(item.dataset.reference) :
         {...route, name:name || route.book, chapter:Number(item.closest(".passage")?.dataset.chapter), verse:Number(item.firstElementChild.textContent)};

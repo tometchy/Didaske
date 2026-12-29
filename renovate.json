@@ -1,0 +1,36 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Complement Dependabot; never update npm, Cargo or GitHub Actions through Renovate."
+  ],
+  "dependencyDashboard": true,
+  "dependencyDashboardApproval": true,
+  "automerge": false,
+  "prConcurrentLimit": 1,
+  "prHourlyLimit": 1,
+  "vulnerabilityAlerts": {
+    "enabled": false
+  },
+  "enabledManagers": [
+    "dockerfile",
+    "docker-compose",
+    "devcontainer",
+    "git-submodules",
+    "pip_requirements",
+    "gradle",
+    "gradle-wrapper",
+    "custom.regex"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github\\/workflows\\/postmarketos\\.yml$/"
+      ],
+      "matchStrings": [
+        "(?<depName>alpine):(?<currentValue>\\d+\\.\\d+(?:\\.\\d+)?)\\s+sh -euc"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}

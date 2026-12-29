@@ -133,5 +133,5 @@ export async function literatureView(route, read) {
   const adjacent = [[divisions[index - 1], "← " + t.previous], [divisions[index + 1], t.next + " →"]]
     .filter(([row]) => row).map(([row, text]) => a("literaryDivision", text, {division:row.division_id}));
   return model(heading, picker + `<div class="literary-passages">${paragraphs}</div>` +
-    `<div class="pager">${adjacent.join("")}</div>` + credit(selected, t));
+    `<div class="pager${index===0 && adjacent.length ? " next-only" : ""}">${adjacent.join("")}</div>` + credit(selected, t));
 }
