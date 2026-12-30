@@ -87,8 +87,9 @@ export function mountSearch(root, route, read) {
     };
     const cleanup=enhanceSearch(form,t,locale,read,route,context,update);
     form.addEventListener("submit",()=>{
-      if(form.dataset.privateSearch==="true"){
-        const query=new FormData(form).get("q");
+      const query=String(new FormData(form).get("q")??"");
+      if(["notes","books"].includes(searchParts(query).filters.in)){
+        form.dataset.privateSearch="true";
         if(!searchParts(query).text.trim())return;
         version++;clearTimeout(timer);allPrivate=true;queued={query,version};void run();return;
       }

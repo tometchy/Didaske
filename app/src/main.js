@@ -9,6 +9,7 @@ import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
 import { readWordStudy } from "./word-study.js";
 import { mountSearch } from "./search-ui.js";
+import { searchParts } from "./search-query.js";
 import { beginSearchActivity } from "./search-activity.js";
 import { beginContinuousActivity, observeChapterBounds, setAnnotationPlaceholders, clearAnnotations, renderAnnotations } from "./reader-loading.js";
 import { mountDownloads } from "./downloads.js";
@@ -420,9 +421,13 @@ document.addEventListener("keydown",event=>{
 document.addEventListener("submit",event=>{
   if (!event.target.matches("form.search")) return;
   event.preventDefault();
-  if (event.target.hasAttribute("data-search-pending") || event.target.dataset.privateSearch==="true") return;
+  const data=new FormData(event.target);
+  // Never rely only on a modal's asynchronous rendering state to decide
+  // whether a private search may become a public navigation URL.
+  if (event.target.hasAttribute("data-search-pending") || event.target.dataset.privateSearch==="true" ||
+      ["notes","books"].includes(searchParts(String(data.get("q")??"")).filters.in)) return;
   const url=new URL(event.target.action);
-  url.search=new URLSearchParams(new FormData(event.target));
+  url.search=new URLSearchParams(data);
   navigate(url).catch(errorBox);
 }, true);
 // The reader restores its own snapshot-backed history, including while offline.

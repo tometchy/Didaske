@@ -29,3 +29,16 @@ test("EPUB ZIP reader rejects truncated input and malformed archive metadata",()
   const malformed=new Uint8Array(22);new DataView(malformed.buffer).setUint32(0,0x06054b50,true);
   assert.throws(()=>readZip(malformed),/INVALID_EPUB/);
 });
+
+
+test("Synthetic EPUB entries are decompressed and verified using the real archive format",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const read=readZip(new Uint8Array(await readFile(new URL("../fixtures/private-book.epub",import.meta.url))));
+  assert.equal((await read("mimetype")).trim(),"application/epub+zip");
+  assert.match(await read("META-INF/container.xml"),/rootfile/);
+  const bytes=new Uint8Array(await readFile(new URL("../fixtures/private-book.epub",import.meta.url)));
+  // A modified first local-file payload cannot be returned as valid text.
+  const view=new DataView(bytes.buffer);
+  bytes[30+view.getUint16(26,true)+view.getUint16(28,true)]^=1;
+  await assert.rejects(readZip(bytes)("mimetype"),/INVALID_EPUB/);
+});
