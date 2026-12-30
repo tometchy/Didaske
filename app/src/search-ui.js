@@ -42,8 +42,9 @@ export function mountSearch(root, route, read) {
       const kind=searchParts(task.query).filters.in;
       if(privateKind!==kind){privateKind=kind;privateIndex=null;}
       const index=privateIndex ?? (kind==="books"?await privateBooksIndex():await privateNotesIndex(()=>dialog.open && privateVersion===privateRequest));
-      if(!index || !await privateIndexCurrent(index,kind) || task.version!==version || !dialog.open || privateVersion!==privateRequest)return;
+      if(!index || !await privateIndexCurrent(index,kind) || !dialog.open || privateVersion!==privateRequest)return;
       privateIndex=index;
+      if(task.version!==version)return;
       const result=searchPrivateIndex(privateIndex,searchParts(task.query).text,locale,allPrivate?Number.MAX_SAFE_INTEGER:8);
       preview.replaceChildren();
       const status=document.createElement("p");status.setAttribute("role","status");
@@ -57,8 +58,10 @@ export function mountSearch(root, route, read) {
           if(!dialog.open || task.version!==version || privateVersion!==privateRequest || !await privateIndexCurrent(index,kind)) {
             invalidatePrivate();return;
           }
-          if(!dialog.open || privateVersion!==privateRequest)return;
-          if(kind==="books")requestPrivateBook(hit);else requestPrivateNote(hit);
+          if(!dialog.open || task.version!==version || privateVersion!==privateRequest)return;
+          const pane=root.querySelector('[data-pane="main"] .reading-pane-body');
+          if(!pane)return;
+          if(kind==="books")requestPrivateBook(hit,pane);else requestPrivateNote(hit,pane);
           const anchor=document.createElement("a");anchor.href=pathFor({kind:kind==="books"?"literature":"personalNotes",locale});
           preview.append(anchor);anchor.click();
         };

@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {indexPrivateNote,compilePrivateQuery,searchPrivateIndex,requestPrivateNote,takePrivateNote} from "../../app/src/private-search.js";
 import {compareVersions} from "../../app/src/notes-history.js";
-import {readZip} from "../../app/src/private-epub.js";
+import {requestPrivateBook,takePrivateBook} from "../../app/src/private-library.js";
+import {readZip,bodyText} from "../../app/src/private-epub.js";
 const doc=indexPrivateNote({path:"test",markdown:"Łaska i miłość. Dobra wiadomość."});
 test("Private word index supports folding, prefixes, phrases and Boolean operators",()=>{
   for(const query of ["lask","mił AND dobra",'"dobra wiadomość"','"łaska" NOT gniew','gniew OR mił'])assert.equal(compilePrivateQuery(query)(doc),true,query);
@@ -13,11 +14,13 @@ test("Private word index supports folding, prefixes, phrases and Boolean operato
 });
 test("Private note handoff is one-shot and tied to account, repository and branch",()=>{
   const binding={accountId:1,repositoryId:2,branch:"main"};
-  requestPrivateNote({path:"test",binding});
-  assert.equal(takePrivateNote({...binding,accountId:2}),null);
-  assert.equal(takePrivateNote(binding),null);
-  requestPrivateNote({path:"test",binding});
-  assert.equal(takePrivateNote(binding),"test");assert.equal(takePrivateNote(binding),null);
+  const pane={},otherPane={};
+  requestPrivateNote({path:"test",binding},pane);
+  assert.equal(takePrivateNote(binding,otherPane),null);
+  assert.equal(takePrivateNote({...binding,accountId:2},pane),null);
+  assert.equal(takePrivateNote(binding,pane),null);
+  requestPrivateNote({path:"test",binding},pane);
+  assert.equal(takePrivateNote(binding,pane),"test");assert.equal(takePrivateNote(binding,pane),null);
 });
 test("History comparison exposes added and removed text without discarding changes",()=>{
   assert.deepEqual(compareVersions("same\nold\nend","same\nnew\nmore\nend"),{removed:["old"],added:["new","more"],same:false});
@@ -41,4 +44,22 @@ test("Synthetic EPUB entries are decompressed and verified using the real archiv
   const view=new DataView(bytes.buffer);
   bytes[30+view.getUint16(26,true)+view.getUint16(28,true)]^=1;
   await assert.rejects(readZip(bytes)("mimetype"),/INVALID_EPUB/);
+});
+
+
+test("Private book handoff is tied to the destination pane and local scope",()=>{
+  const pane={},otherPane={},hit={scope:"account:1",id:"book",section:1};
+  requestPrivateBook(hit,pane);
+  assert.equal(takePrivateBook(otherPane,hit.scope),null);
+  assert.deepEqual(takePrivateBook(pane,hit.scope),hit);
+  assert.equal(takePrivateBook(pane,hit.scope),null);
+  requestPrivateBook(hit,pane);
+  assert.equal(takePrivateBook(pane,"account:2"),null);
+});
+
+test("EPUB plain text retains CDATA and ignores executable nodes",()=>{
+  const text=(nodeValue,nodeType=3)=>({nodeType,nodeValue});
+  const el=(localName,...childNodes)=>({nodeType:1,localName,childNodes});
+  assert.equal(bodyText(el("body",el("p",text("Ordinary "),text("CDATA",4)),
+    el("script",text("not reader text",4)))),"Ordinary CDATA");
 });

@@ -29,8 +29,22 @@ export function popup(label, trigger) {
   return dialog;
 }
 
+const contextDialogs=new WeakMap();
+
+// During a background chapter load the context controls can be inside an
+// open dialog. Refresh after they have returned to their owning reading pane.
+export function deferContextNavigation(toolbar,refresh) {
+  const state=contextDialogs.get(toolbar);
+  if(!state)return false;
+  if(state.dialog.open){state.refresh=refresh;return true;}
+  state.release();
+  return false;
+}
+
 export function mountContentNavigation(toolbar, region, route, entry, {read,load,openPrimary}) {
   const t = catalog[route.locale], kind=route.kind;
+  const previous=contextDialogs.get(toolbar);
+  if(previous){previous.refresh=null;previous.release();previous.dialog.close();}
   toolbar.replaceChildren();
   toolbar.hidden = true;
   const body=region.querySelector("[data-body]");
@@ -156,8 +170,16 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
       if(element.tagName==="DETAILS")element.open=true;
       content.append(element);
     }
+    const state={dialog,refresh:null,release(){
+      if(contextDialogs.get(toolbar)!==state)return;
+      contextDialogs.delete(toolbar);
+      if(body.isConnected)for(const element of [continuous,layers].filter(Boolean))body.prepend(element);
+    }};
+    contextDialogs.set(toolbar,state);
     dialog.addEventListener("close",()=>{
-      if(toolbar.isConnected)for(const element of [continuous,layers].filter(Boolean))body.prepend(element);
+      if(contextDialogs.get(toolbar)!==state)return;
+      state.release();
+      state.refresh?.();
     });
   };
   // Context controls remain in the DOM for state updates but occupy no reading space.

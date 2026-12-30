@@ -344,7 +344,7 @@
   "allSources": "Entire library",
   "showAllSearch": "Search the entire library",
   "privateBooks": "Private books",
-  "privateSearchPartial": "Only available local notes were searched. Some synchronized notes could not be loaded.",
+  "privateSearchPartial": "Search is incomplete: some synchronized notes could not be loaded.",
   "searchUnavailable": "This search scope is currently unavailable.",
   "searchBack": "Back to search suggestions",
   "searchLoading": "Loading…",

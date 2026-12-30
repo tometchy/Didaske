@@ -2,13 +2,13 @@ import { popup } from "./content-navigation.js";
 
 const labels = {
   en:{history:"History", loading:"Loading saved versions…", empty:"No synchronized versions yet.", more:"Load older versions",
-    deleted:"Deleted version", saved:"Saved version", pending:"The editor contains local or pending changes, not a saved version.",
+    deleted:"Deleted version", unavailable:"Unsupported version (too large or not UTF-8)", saved:"Saved version", pending:"The editor contains local or pending changes, not a saved version.",
     compare:"Compare with the editor", before:"Previous version (− removed)", after:"Current editor (+ added)",
     restore:"Restore as a new version", confirm:"Restore this text as a new version? Existing history is preserved. Unsaved editor text will be replaced.",
     offline:"History is unavailable offline.", denied:"Access to saved versions is unavailable.", changed:"History has changed. Close and reopen to refresh.",
     failed:"Could not load saved versions. Try again.", same:"The texts are identical."},
   pl:{history:"Historia zmian", loading:"Ładowanie zapisanych wersji…", empty:"Nie ma jeszcze zsynchronizowanych wersji.", more:"Wczytaj starsze wersje",
-    deleted:"Usunięta wersja", saved:"Zapisana wersja", pending:"Edytor zawiera lokalne lub oczekujące zmiany, nie zapisaną wersję.",
+    deleted:"Usunięta wersja", unavailable:"Nieobsługiwana wersja (za duża lub nie w UTF-8)", saved:"Zapisana wersja", pending:"Edytor zawiera lokalne lub oczekujące zmiany, nie zapisaną wersję.",
     compare:"Porównaj z edytorem", before:"Poprzednia wersja (− usunięto)", after:"Obecny edytor (+ dodano)",
     restore:"Przywróć jako nową wersję", confirm:"Przywrócić ten tekst jako nową wersję? Historia zostanie zachowana. Niezapisany tekst edytora zostanie zastąpiony.",
     offline:"Historia jest niedostępna bez połączenia.", denied:"Brak dostępu do zapisanych wersji.", changed:"Historia uległa zmianie. Zamknij i otwórz ponownie.",
@@ -38,10 +38,11 @@ export function showNoteHistory({locale,trigger,load,currentText,pending,canRest
   content.append(status,list,more,preview);
   let page=1,snapshot=null,busy=false;
   const live=()=>dialog.open && dialog.isConnected && isCurrent();
+  const versionLabel=version=>version.unavailable===true?t.unavailable:version.markdown===null?t.deleted:t.saved;
   function select(version) {
     if(!live())return;
-    preview.replaceChildren(element("h3",version.markdown===null?t.deleted:t.saved));
-    if(version.markdown===null)return;
+    preview.replaceChildren(element("h3",versionLabel(version)));
+    if(version.unavailable===true || version.markdown===null)return;
     const text=element("pre",version.markdown);
     text.tabIndex=0;
     preview.append(text);
@@ -78,8 +79,8 @@ export function showNoteHistory({locale,trigger,load,currentText,pending,canRest
         const date=new Date(version.date);
         if(!Number.isFinite(date.getTime()) || !(version.markdown===null || typeof version.markdown==="string"))continue;
         const caption=new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short"}).format(date);
-        const choice=element("button",caption+" · "+(version.markdown===null?t.deleted:t.saved));choice.type="button";
-        if(version.markdown!==null)choice.append(element("small",version.markdown.trim().slice(0,120)));
+        const choice=element("button",caption+" · "+(versionLabel(version)));choice.type="button";
+        if(version.unavailable!==true && version.markdown!==null)choice.append(element("small",version.markdown.trim().slice(0,120)));
         choice.onclick=()=>select(version);list.append(choice);
       }
       status.textContent=page===1 && !list.children.length?t.empty:"";

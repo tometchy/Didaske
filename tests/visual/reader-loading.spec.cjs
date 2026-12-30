@@ -83,10 +83,17 @@ for (const locale of ['pl','en']) {
     await expect(after).toBeAttached();
     await expect(passage.locator('#v16')).toBeAttached();
     await page.screenshot({path:testInfo.outputPath(locale+'-continuous-loading.png'),animations:'disabled'});
+    // Keep the controls open while the toolbar's chapter data is refreshed.
+    await page.locator('[data-context-tools]').click();
+    await expect(page.locator('dialog [data-continuous]')).toBeChecked();
     await page.evaluate(() => window.__readerGate.release());
     await expect(page.locator('.passage[data-chapter="21"]')).toBeAttached({timeout:45000});
     await expect(page.locator('.continuous-placeholder')).toHaveCount(0);
     await expect(page.locator('#v16')).toBeAttached();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-context-tools]')).toBeEnabled();
+    await page.locator('[data-context-tools]').click();
+    await expect(page.locator('dialog [data-continuous]')).toBeChecked();
   });
 }
 
@@ -136,4 +143,44 @@ test('Continuous reading jumps to an already-mounted chapter without replacing c
   await expect(page).toHaveURL(/\/J\/3\/\?continuous=1/);
   await expect(chapter).toHaveAttribute('data-keep-node','yes');
   await expect(chapter.locator('#v1')).toBeAttached();
+});
+
+test('Continuous reading restores a saved anchor in an initially unloaded chapter',async({page})=>{
+  await page.addInitScript(()=>{
+    history.replaceState({didaske:{anchor:{id:"c4-v20",offset:12,pixels:0}}},"");
+    const post=Worker.prototype.postMessage,pending=[];
+    window.__surroundingGate={requests:0,release(){
+      this.released=true;
+      for(const [worker,message,rest] of pending.splice(0))post.call(worker,message,...rest);
+    }};
+    Worker.prototype.postMessage=function(message,...rest){
+      if(message?.name==="chapter" && message.params?.[2]!==3 && !window.__surroundingGate.released){
+        window.__surroundingGate.requests++;pending.push([this,message,rest]);return;
+      }
+      return post.call(this,message,...rest);
+    };
+  });
+  await page.goto('/en/Biblia/TNP/J/3/?continuous=1');
+  await expect(page.locator('.passage[data-chapter="3"]')).toBeAttached();
+  await expect.poll(()=>page.evaluate(()=>window.__surroundingGate.requests),{timeout:45000}).toBeGreaterThan(0);
+  await expect(page.locator('#c4-v20')).toHaveCount(0);
+  await page.evaluate(()=>window.__surroundingGate.release());
+  await expect(page.locator('#c4-v20')).toBeInViewport({timeout:45000});
+});
+
+test('Returning from a magnifier reopens the detail after a continuous chapter jump',async({page})=>{
+  const chapter='/en/Biblia/TNP/J/3/';
+  await page.goto(chapter);
+  await page.locator('[data-context-tools]').click();
+  await page.locator('[data-continuous]').check();
+  await expect(page.locator('.passage[data-chapter="21"]')).toBeAttached({timeout:45000});
+  const markers=page.locator('#v16 sup a');
+  await markers.nth(1).click();
+  await page.locator('#dock [data-undock]').click();
+  const dialog=page.locator('#detail-modal');
+  await dialog.locator('a[href="'+chapter+'#v16"]').press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(url=>url.pathname===chapter && url.searchParams.has('continuous') && url.hash==='#v16');
+  await page.goBack();
+  await expect(dialog.locator('[data-full]')).toHaveAttribute('href','/en/Biblia/Werset/J/3/16/#note-2');
 });

@@ -674,10 +674,17 @@ async fn read_note_blob(access: &Access<'_>, repo: &Repo, sha: &str) -> Result<V
     let v = access
         .get(&["repos", &repo.login, "Notes", "git", "blobs", sha])
         .await?;
-    if hash(&v, "sha")? != sha
-        || v["encoding"] != "base64"
-        || v["size"].as_u64().is_none_or(|n| n > MAX_NOTE_BYTES as u64)
-    {
+    decode_note_blob(&v, sha)
+}
+
+fn decode_note_blob(v: &Value, sha: &str) -> Result<Value> {
+    // A malformed or mismatched response is an integrity failure, not an
+    // unsupported note. Only confirmed size/UTF-8 limitations can be skipped.
+    if hash(v, "sha")? != sha || v["encoding"] != "base64" {
+        return Err("INVALID_GITHUB_RESPONSE".into());
+    }
+    let size = v["size"].as_u64().ok_or("INVALID_GITHUB_RESPONSE")?;
+    if size > MAX_NOTE_BYTES as u64 {
         return Err("UNSUPPORTED_NOTE".into());
     }
     let encoded = v["content"].as_str().ok_or("INVALID_GITHUB_RESPONSE")?;
@@ -685,11 +692,15 @@ async fn read_note_blob(access: &Access<'_>, repo: &Repo, sha: &str) -> Result<V
     let bytes = STANDARD
         .decode(normalized)
         .map_err(|_| "INVALID_NOTE_CONTENT")?;
-    if bytes.len() > MAX_NOTE_BYTES || v["size"].as_u64() != Some(bytes.len() as u64) {
-        return Err("UNSUPPORTED_NOTE".into());
+    if size != bytes.len() as u64 {
+        return Err("INVALID_NOTE_CONTENT".into());
     }
     let markdown = String::from_utf8(bytes).map_err(|_| "INVALID_NOTE_UTF8")?;
     Ok(json!({"markdown":markdown,"blobSha":sha}))
+}
+
+fn unsupported_note(error: &str) -> bool {
+    matches!(error, "UNSUPPORTED_NOTE" | "INVALID_NOTE_UTF8")
 }
 
 // Limit history to one managed Markdown path and a validated default-branch
@@ -736,11 +747,15 @@ pub async fn github_note_history(
         let date = string(&row["commit"]["committer"], "date")?;
         let historical = access.tree_at(&repo, head, root).await?;
         // A deletion is a legitimate historical event, not restorable text.
-        let markdown = match file(&historical, name)? {
-            Some(sha) => read_note_blob(&access, &repo, sha).await?["markdown"].clone(),
-            None => Value::Null,
+        let (markdown, unavailable) = match file(&historical, name)? {
+            Some(sha) => match read_note_blob(&access, &repo, sha).await {
+                Ok(note) => (note["markdown"].clone(), false),
+                Err(error) if unsupported_note(&error) => (Value::Null, true),
+                Err(error) => return Err(error),
+            },
+            None => (Value::Null, false),
         };
-        versions.push(json!({"date": date, "markdown": markdown}));
+        versions.push(json!({"date": date, "markdown": markdown, "unavailable": unavailable}));
     }
     // Fail closed on revocation, account/repository replacement or a changed
     // default branch before returning any private content to the frontend.
@@ -777,14 +792,18 @@ pub async fn github_note_search_page(
     files.sort_by(|a,b| a["path"].as_str().cmp(&b["path"].as_str()));
     let start = (page as usize - 1) * SIZE;
     let mut notes = Vec::new();
+    let mut partial = false;
     for row in files.iter().skip(start).take(SIZE) {
         let path = format!("kdzj/notes/{}", string(row,"path")?);
-        let note = read_note_blob(&access, &repo, hash(row,"sha")?).await?;
-        notes.push(json!({"path":path,"markdown":note["markdown"]}));
+        match read_note_blob(&access, &repo, hash(row,"sha")?).await {
+            Ok(note) => notes.push(json!({"path":path,"markdown":note["markdown"]})),
+            Err(error) if unsupported_note(&error) => partial = true,
+            Err(error) => return Err(error),
+        }
     }
     let verified = access.repository(Some(repository_id), false).await?;
     if verified.branch != branch || verified.login != repo.login { return Err("REPOSITORY_CHANGED".into()); }
-    Ok(json!({"snapshot":tree.head,"notes":notes,"hasMore":start+SIZE<files.len()}))
+    Ok(json!({"snapshot":tree.head,"notes":notes,"partial":partial,"hasMore":start+SIZE<files.len()}))
 }
 
 #[tauri::command]
@@ -860,6 +879,25 @@ pub async fn github_put_note(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_unsupported_note_content_can_be_skipped() {
+        let sha = "a".repeat(40);
+        let blob = json!({"sha":sha,"encoding":"base64","size":2,"content":"b2s="});
+        assert_eq!(decode_note_blob(&blob, &sha).unwrap()["markdown"], "ok");
+        let mut oversized = blob.clone();
+        oversized["size"] = json!(MAX_NOTE_BYTES + 1);
+        assert!(unsupported_note(&decode_note_blob(&oversized, &sha).unwrap_err()));
+        let mut invalid_utf8 = blob.clone();
+        invalid_utf8["content"] = json!("/wA=");
+        assert!(unsupported_note(&decode_note_blob(&invalid_utf8, &sha).unwrap_err()));
+        let mut wrong_size = blob.clone();
+        wrong_size["size"] = json!(1);
+        assert!(!unsupported_note(&decode_note_blob(&wrong_size, &sha).unwrap_err()));
+        assert!(!unsupported_note(&decode_note_blob(&blob, &"b".repeat(40)).unwrap_err()));
+        for error in ["HTTP_403", "REPOSITORY_CHANGED", "INVALID_NOTE_CONTENT"] {
+            assert!(!unsupported_note(error));
+        }
+    }
     #[test]
     fn notes_accept_only_managed_markdown_paths() {
         assert!(filename("kdzj/notes/16c82c6d-51c5-414a-b9f4-c40c20ac095c.md").is_ok());

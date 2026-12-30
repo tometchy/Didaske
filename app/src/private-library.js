@@ -13,8 +13,13 @@ export async function bookScope(){
   }
   return "local";
 }
-let requested;
-export function requestPrivateBook(hit){requested={scope:hit.scope,id:hit.id,section:hit.section};}
+const requested=new WeakMap();
+export function requestPrivateBook(hit,pane){if(pane)requested.set(pane,{scope:hit.scope,id:hit.id,section:hit.section});}
+export function takePrivateBook(pane,scope){
+  if(!pane)return null;
+  const request=requested.get(pane);requested.delete(pane);
+  return request?.scope===scope?request:null;
+}
 const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
 export async function mountPrivateLibrary(parent,locale){
   const body=parent?.querySelector("[data-body]");if(!body||body.querySelector(".private-library"))return;
@@ -42,9 +47,9 @@ export async function mountPrivateLibrary(parent,locale){
       remove.onclick=async()=>{if(window.confirm(t.confirm)&&await active()){await updatePrivateBooks(scope,book,true);reader.replaceChildren();await render();}};
       row.append(open,remove);list.append(row);
     }
-    if(requested){
-      const request=requested;requested=null;
-      const book=request.scope===scope && books.find(item=>item.id===request.id);
+    const request=takePrivateBook(parent.closest(".reading-pane-body"),scope);
+    if(request){
+      const book=books.find(item=>item.id===request.id);
       if(book)show(book,request.section);
     }
   }

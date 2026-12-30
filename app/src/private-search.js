@@ -80,6 +80,7 @@ export async function privateNotesIndex(isCurrent=()=>true) {
       const batch=await invoke("github_note_search_page",{...binding,page,snapshot});
       if(!isCurrent())return null;
       snapshot=batch.snapshot;
+      result.partial ||= batch.partial===true;
       for(const row of batch.notes)if(validPath(row.path) && !seen.has(row.path)){
         result.documents.push(indexPrivateNote({...row,binding}));seen.add(row.path);
       }
@@ -117,10 +118,12 @@ export function searchPrivateIndex(index,query,locale,limit=8){
 }
 
 // One-shot local handoff; neither file identity nor text goes into URLs/history.
-let requested;
-export function requestPrivateNote(hit){requested={path:hit.path,binding:hit.binding};}
-export function takePrivateNote(binding){
-  if(!requested)return null;
-  const next=requested;requested=null;
+const requested=new WeakMap();
+export function requestPrivateNote(hit,pane){if(pane)requested.set(pane,{path:hit.path,binding:hit.binding});}
+export function takePrivateNote(binding,pane){
+  if(!pane)return null;
+  const next=requested.get(pane);
+  if(!next)return null;
+  requested.delete(pane);
   return JSON.stringify(next.binding)===JSON.stringify(binding)?next.path:null;
 }

@@ -62,12 +62,12 @@ function archivePath(base,href){
   if(url.origin!=="https://epub.invalid" || url.search)throw Error("INVALID_EPUB");
   return decodeURIComponent(url.pathname.slice(1));
 }
-function bodyText(body){
+export function bodyText(body){
   const blocks=new Set(["p","div","section","article","li","br","blockquote","h1","h2","h3","h4","h5","h6","tr","pre"]);
   const ignored=new Set(["script","style","iframe","object","embed","svg","math","head"]);
   let text="";
   function visit(node){
-    if(node.nodeType===3){text+=node.nodeValue;return;}
+    if(node.nodeType===3||node.nodeType===4){text+=node.nodeValue;return;}
     if(node.nodeType!==1||ignored.has(node.localName))return;
     if(blocks.has(node.localName))text+="\n";
     for(const child of node.childNodes)visit(child);

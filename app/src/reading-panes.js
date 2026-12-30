@@ -4,7 +4,7 @@ import { esc } from "./views/html.js";
 import { createDetails } from "./details.js";
 import { beginContinuousActivity } from "./reader-loading.js";
 import { createVerseSelection } from "./verse-selection.js";
-import { mountContentNavigation } from "./content-navigation.js";
+import { mountContentNavigation, deferContextNavigation } from "./content-navigation.js";
 import { currentHistory, visitHistory, historyTarget, restoreHistory } from "./tab-history.js";
 import { newTab, readWorkspace, writeWorkspace } from "./workspace-state.js";
 
@@ -33,6 +33,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
   };
 
   function createPane(entry) {
+    let deferredAnchor=null;
     const pane = document.createElement("section");
     pane.className = "reading-pane";
     pane.innerHTML = '<div class="content-navigation" hidden></div><div class="pane-view"><div class="reading-pane-body" role="tabpanel" tabindex="0"></div></div>';
@@ -51,7 +52,12 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       if (!anchor) return;
       const verse = anchor.id && find(anchor.id);
       let y = anchor.pixels;
-      if (verse) y = position() + verse.getBoundingClientRect().top - viewport().top - anchor.offset;
+      if (verse) {
+        deferredAnchor=null;
+        y = position() + verse.getBoundingClientRect().top - viewport().top - anchor.offset;
+      } else if(anchor.id && continuousTask) {
+        deferredAnchor=anchor;
+      }
       region.scrollTo(0,y);
     }
     const detail = createDetails(pane,{load,save,mount:mountDetail,onError,remember,restore});
@@ -68,12 +74,19 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
     let mountedUrl, pending, timer, namespaced, continuousTask, chapterEditions;
     function rememberCurrent() {
       if (!mountedUrl || !region.isConnected) return;
-      entry.anchor=remember();
+      entry.anchor=deferredAnchor??remember();
       entry.scroll=position();
       const history=currentHistory(entry);
       if(history?.url===entry.url)Object.assign(history,{scroll:entry.scroll,anchor:entry.anchor});
       save();
     }
+    // A real user scroll overrides an unresolved saved reading position,
+    // unlike scroll events caused by the provisional chapter-only restore.
+    const cancelDeferred=()=>{deferredAnchor=null;};
+    for(const event of ["wheel","touchstart","pointerdown"])region.addEventListener(event,cancelDeferred,{passive:true});
+    region.addEventListener("keydown",event=>{
+      if(["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].includes(event.key))cancelDeferred();
+    });
     region.addEventListener("scroll",()=>{
       if (!timer) timer=setTimeout(()=>{timer=undefined;rememberCurrent();},150);
     },{passive:true});
@@ -92,6 +105,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
         detail.panel.id=isActive ? "dock" : "dock-"+entry.id;
     }
     function jump(url,offset) {
+      deferredAnchor=null;
       const route=parseRoute(url);
       let anchor="";
       try {anchor=decodeURIComponent(new URL(url,location.href).hash.slice(1));} catch {}
@@ -109,6 +123,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
     }
     const toolbar=pane.querySelector(".content-navigation");
     function refreshNavigation(route) {
+      if(deferContextNavigation(toolbar,()=>refreshNavigation(route)))return;
       const body=region.querySelector("[data-body]");
       const picker=toolbar.querySelector(".edition-switcher");
       if(picker) {
@@ -158,7 +173,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
         if(continuousTask!==token || !panes.has(entry.id) || !region.isConnected)return;
         const body=region.querySelector("[data-body]"), requested=body.querySelector('.passage[data-chapter="'+route.chapter+'"]');
         if(!requested || full.missing)return;
-        const anchor=remember();
+        const anchor=deferredAnchor??remember();
         const doc=new DOMParser().parseFromString(full.body,"text/html");
         const before=[],after=[];
         for(const chapter of doc.querySelectorAll(".passage[data-chapter]")){
@@ -174,13 +189,19 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
         // New IDs must be namespaced even when the pane is already inactive.
         namespaced=undefined;identifiers(entry===tab());
         selection.mount(region,route,entry.url);
-        refreshNavigation(route);restore(anchor);
-        tools();onChaptersLoaded();save();
+        refreshNavigation(route);
+        continuousTask=null;
+        deferredAnchor=null;
+        restore(anchor);
+        tools();onChaptersLoaded();rememberCurrent();
       }catch(error){if(continuousTask===token && region.isConnected)onError(error);}
-      finally{activity.finish();}
+      finally{
+        if(continuousTask===token){continuousTask=null;deferredAnchor=null;rememberCurrent();}
+        activity.finish();
+      }
     }
     function mount(route,data,content,url) {
-      pending=null;continuousTask=null;chapterEditions=undefined;
+      pending=null;continuousTask=null;deferredAnchor=null;chapterEditions=undefined;
       const oldRoute=mountedUrl && parseRoute(mountedUrl);
       if (oldRoute && oldRoute.locale!==route.locale) detail.remove();
       mountedUrl=url;
@@ -245,7 +266,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       if (detail.panel?.tagName==="DIALOG") detail.remove();
       identifiers(false);
     }
-    return {entry,pane,region,selection,detail,position,remember,restore,jump,rememberCurrent,identifiers,openSavedDetail,mount,hydrate,deactivate,canJump,jumpExisting};
+    return {entry,pane,region,selection,detail,position,remember,savedAnchor:()=>deferredAnchor??remember(),restore,jump,rememberCurrent,identifiers,openSavedDetail,mount,hydrate,deactivate,canJump,jumpExisting};
   }
 
   function ensure() {
@@ -348,12 +369,13 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       save();tools();
     },
     historyIndex:()=>tab().historyIndex,
-    refresh:tools, anchor:()=>active()?.remember(), save:()=>active()?.rememberCurrent(),
+    refresh:tools, anchor:()=>active()?.savedAnchor(), save:()=>active()?.rememberCurrent(),
     select(id) {const entry=workspace.tabs.find(item=>item.id===id);return entry ? activate(entry,false) : false;},
     activateFor(element) {
       const p=[...panes.values()].find(p=>p.pane.contains(element));
       if (p) activate(p.entry);
     },
+    reopenSavedDetail(route) {active()?.openSavedDetail(route);},
     show(route,anchor) {return active()?.detail.show(tab(),route,anchor) ?? Promise.resolve();},
     closeDetail() {active()?.detail.close(tab());},
     escape() {if (active()?.detail.panel && !document.querySelector("dialog[open]")) active().detail.close(tab());},

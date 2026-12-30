@@ -147,7 +147,7 @@ test('History preview does not edit the note; restoring uses the normal non-forc
       if(command==='github_get_note')return args.path===path?current:null;
       if(command==='github_note_history'){
         if(args.path!==path||args.accountId!==71||args.repositoryId!==91||args.branch!=='master')throw Error('wrong scope');
-        return {snapshot:'head',hasMore:args.page===1,versions:[{date:'2026-01-01T10:00:00Z',markdown:args.page===1?'# Old version':'# Earliest version'}]};
+        return {snapshot:'head',hasMore:args.page===1,versions:[...(args.page===1?[{date:'2026-01-01T11:00:00Z',markdown:null,unavailable:true}]:[]),{date:'2026-01-01T10:00:00Z',markdown:args.page===1?'# Old version':'# Earliest version'}]};
       }
       if(command==='github_put_note'){
         if(args.path!==path)throw Error('unrelated note');
@@ -163,6 +163,9 @@ test('History preview does not edit the note; restoring uses the normal non-forc
   await panel.getByRole('button',{name:'New version'}).click();
   await panel.getByRole('button',{name:'History',exact:true}).click();
   const dialog=page.locator('dialog.note-history');
+  await dialog.getByRole('button',{name:/Unsupported version/}).click();
+  await expect(dialog.locator('h3')).toContainText('Unsupported version');
+  await expect(dialog.getByRole('button',{name:'Restore as a new version'})).toHaveCount(0);
   await dialog.getByRole('button',{name:/Old version/}).click();
   await expect(dialog.locator('pre').first()).toHaveText('# Old version');
   await expect(panel.locator('textarea')).toHaveValue('# New version');

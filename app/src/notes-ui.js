@@ -260,7 +260,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
       const row=await saveLocalNote({path:"kdzj/notes/"+crypto.randomUUID()+".md",revision:0},"");
       await openEditor(row,true);
     });
-    const requestedPath=takePrivateNote(null);
+    const requestedPath=takePrivateNote(null,parent.closest(".reading-pane-body"));
     for (const row of notes) {
       const title=noteTitle(row.markdown,t.untitled);
       const open=()=>openEditor(row,true);
@@ -397,7 +397,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
     const rows = (await getPending(binding.accountId)).filter(row => row.kind === "note-upsert");
     if (!current()) return;
     const localRows = rows.filter(r => r.repositoryId === target.repositoryId && r.branch === target.branch);
-    const requestedPath=takePrivateNote(target);
+    const requestedPath=takePrivateNote(target,parent.closest(".reading-pane-body"));
     if (session && connected) {
       const list = node("section");
       content.append(list);

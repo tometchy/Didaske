@@ -274,6 +274,15 @@ function metadata(route, data, mount=true) {
   set('meta[name="description"]',"meta",{name:"description",content:data.description ?? data.title});
   set('meta[name="robots"]',"meta",{name:"robots",content:["search","literatureFilter"].includes(route.kind) ? "noindex,follow" : "index,follow"});
 }
+function rememberNavigationOrigin(mode,options) {
+  if ((mode==="push" || options.historyIndex!==undefined) && !options.switching) {
+    saveScroll();
+    if(options.returnDetail){state.returnDetail=options.returnDetail;record();}
+  }
+}
+function restoreNavigationDetail(mode) {
+  if(mode==="restore" && state.returnDetail)workspace.current().detail=state.returnDetail;
+}
 async function navigate(url, mode="push", options={}) {
   let target=parseRoute(url); if (!target) return;
   for(const dialog of document.querySelectorAll("dialog.compact-dialog[open]")) if(!dialog.classList.contains("search-dialog") || target.kind!=="search")dialog.close();
@@ -293,16 +302,18 @@ async function navigate(url, mode="push", options={}) {
       if(mode==="push" && !destination.searchParams.has("sel") && current.searchParams.has("sel"))
         destination.searchParams.set("sel",current.searchParams.get("sel"));
       url=destination.pathname+destination.search+destination.hash;
-      if(mode!=="restore")saveScroll();
+      rememberNavigationOrigin(mode,options);
       workspace.visit(url,mode==="restore" ? "replace" : mode,options.historyIndex ?? (mode==="restore" ? state.historyIndex : undefined));
       if(mode!=="restore")state={tab:workspace.current().id,historyIndex:workspace.historyIndex(),scroll:options.offset};
       record(mode==="push"?"pushState":"replaceState",url);
+      restoreNavigationDetail(mode);
       page=target;
       workspace.jumpExisting(target,url,options.anchor ?? state.anchor,state.scroll);
       const title=workspace.current().title;
       const doc=new DOMParser().parseFromString(chrome(target,{title,group:"catalog",body:""}),"text/html");
       app.querySelector("#reader > header")?.replaceWith(doc.querySelector("#reader > header"));
       metadata(target,{title,description:title},false);
+      workspace.reopenSavedDetail(target);
       saveScroll();
       return;
     }finally{finishSearch();pendingNavigation=0;}
@@ -332,20 +343,14 @@ async function navigate(url, mode="push", options={}) {
     await setPreference("reader-edition", choice.key, choice.value).catch(()=>{});
     if (generation!==version) return;
   }
-  if ((mode==="push" || options.historyIndex!==undefined) && !options.switching) {
-    saveScroll();
-    if (options.returnDetail) {
-      state.returnDetail = options.returnDetail;
-      record();
-    }
-  }
+  rememberNavigationOrigin(mode,options);
   if (mode!== "restore") workspace.visit(url,mode,options.historyIndex);
   else workspace.visit(url,"replace",state.historyIndex);
   if (mode!=="restore") {
     state={tab:workspace.current().id,historyIndex:workspace.historyIndex(),scroll:options.keepScroll ? state.scroll : options.offset};
     record(mode==="push" ? "pushState" : "replaceState",url);
   }
-  if (mode === "restore" && state.returnDetail) workspace.current().detail = state.returnDetail;
+  restoreNavigationDetail(mode);
   page=target;
   for(const dialog of document.querySelectorAll("dialog.search-dialog[open]"))dialog.close();
   if (document.querySelector("#reader") && window.up) {

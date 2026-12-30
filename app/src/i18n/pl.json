@@ -346,7 +346,7 @@
   "allSources": "Cała biblioteka",
   "showAllSearch": "Szukaj w całej bibliotece",
   "privateBooks": "Prywatne książki",
-  "privateSearchPartial": "Przeszukano tylko dostępne notatki. Nie udało się wczytać części zsynchronizowanych notatek.",
+  "privateSearchPartial": "Wyszukiwanie jest niepełne: nie udało się wczytać niektórych zsynchronizowanych notatek.",
   "searchUnavailable": "Ten zakres wyszukiwania jest teraz niedostępny.",
   "searchBack": "Wróć do podpowiedzi",
   "searchLoading": "Wczytywanie…",
