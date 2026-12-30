@@ -155,6 +155,17 @@ test("Strong identifiers and grammar codes search annotated Greek words", () => 
   assert.ok(exact.length && exact.every(hit => hasStrong.get(hit.target,hit.chapter,hit.verse)));
 });
 
+test("Chapter filter scopes both the exact result count and ranked page to one book chapter",async()=>{
+  const params=[searchExpression("mił",true),"TNP","J",null,3];
+  const scoped=await readSearchPage(read,[{id:"core",query:"chapterBibleSearch",params}]);
+  assert.ok(scoped.total>0);
+  assert.ok(scoped.hits.core.every(hit=>hit.target==="J" && hit.chapter===3 && hit.source_id==="TNP"));
+  assert.deepEqual(searchParts("book:J chapter:3 mił"),{filters:{book:"J",chapter:"3"},text:"mił"});
+  assert.deepEqual(mergeSearchFilters({book:"J",chapter:"3"},{book:"Mt"}),{book:"Mt"});
+  assert.deepEqual(mergeSearchFilters({in:"bible",book:"J",chapter:"3"},{in:"notes"}),{in:"notes"});
+  assert.ok(read("searchChapters",["TNP","J"]).some(row=>row.chapter===3));
+});
+
 test("Missing beginning of a Bible word falls back to normalized text in preview and full results", async () => {
   const route = {kind:"search", locale:"en", q:"in:bible lang:pl translation:TNP wyczaju"};
   const preview = await searchView(route, read, {preview:true});
@@ -173,6 +184,14 @@ test("Missing beginning of a Bible word falls back to normalized text in preview
   const scoped = await searchView({...route,q:"in:bible lang:pl translation:TNP book:"+luke.abbr+" wyczaju"},read);
   assert.match(scoped.body, /2,42/);
   assert.doesNotMatch(scoped.body, /1Kor/);
+  for (const preview of [true,false]) {
+    const chapterQuery = "in:bible lang:pl translation:TNP book:"+luke.abbr+" chapter:2 wyczaju";
+    const chapterScoped = await searchView({...route,q:chapterQuery},read,{preview});
+    assert.match(chapterScoped.body,/2,42/);
+    assert.doesNotMatch(chapterScoped.body,/1Kor|No passages found/);
+    const wrongChapter = await searchView({...route,q:chapterQuery.replace("chapter:2","chapter:9999")},read,{preview});
+    assert.match(wrongChapter.body,/No passages found/);
+  }
   assert.match((await searchView({...route,q:route.q.replace("wyczaju",'"wyczaju"')},read)).body,/No passages found/);
   assert.match((await searchView({...route,q:route.q.replace("wyczaju","wyczaju AND Bóg")},read)).body,/No passages found/);
 });

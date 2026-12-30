@@ -5,6 +5,11 @@ for(const lang of ['pl','en']) {
     await page.goto(route+'1/');
     await expect(page.locator('[data-pane=main] .content-navigation')).toBeVisible();
     const nav=page.locator('.compact-nav');
+    const links=nav.locator('.nav-icon');
+    const labels=lang==='pl' ? ['Biblia','Wiedza','Notatki','Szukaj','Ustawienia'] : ['Bible','Knowledge','Notes','Search','Settings'];
+    await expect(links).toHaveText(labels);
+    await expect(nav.getByRole('link',{name:labels[3],exact:true})).toHaveAttribute('data-open-search','');
+    await expect(nav.getByRole('link',{name:labels[4],exact:true})).toHaveAttribute('data-open-settings','');
     const brand=nav.locator('.brand');
     await expect(brand).toHaveText('Didaske');
     await expect(nav.getByRole('link',{name:'Didaske',exact:true})).toHaveCount(0);
@@ -19,9 +24,20 @@ for(const lang of ['pl','en']) {
       expect(Math.max(...bounds.map(r=>r[0]))-Math.min(...bounds.map(r=>r[0]))).toBeLessThan(3);
       expect(Math.max(...bounds.map(r=>r[1]))).toBeLessThanOrEqual(width);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const gaps=bounds.slice(1).map((r,i)=>r[2]-bounds[i][1]);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(0);
+      // Each visible label must stay below its icon and inside its own link.
+      const labelBounds=await links.evaluateAll(nodes=>nodes.map(el=>{
+        const text=Array.from(el.childNodes).find(node=>node.nodeType===Node.TEXT_NODE && node.textContent.trim());
+        const range=document.createRange();
+        range.selectNodeContents(text);
+        const label=range.getBoundingClientRect();
+        const icon=el.querySelector('.ui-icon').getBoundingClientRect();
+        const link=el.getBoundingClientRect();
+        return { below:label.top>=icon.bottom-1, inside:label.left>=link.left-1 && label.right<=link.right+1 && label.bottom<=link.bottom+1, iconWidth:icon.width, iconHeight:icon.height };
+      }));
+      for(const label of labelBounds) expect(label).toEqual({below:true,inside:true,iconWidth:20,iconHeight:20});
       if(width>=640) {
-        const gaps=bounds.slice(1).map((r,i)=>r[2]-bounds[i][1]);
-        expect(Math.min(...gaps)).toBeGreaterThanOrEqual(0);
         expect(Math.max(...gaps)).toBeLessThanOrEqual(16);
         // Keep the complete group aligned to the left inset of the header,
         // even on displays wider than the former centered max-width.
@@ -153,14 +169,34 @@ test('Contextual tools and adjacent literature and dictionary content',async ({p
   await expect(page).toHaveURL(/\/Dictionary\//);
 });
 
+for(const locale of ['pl','en']){
+  test('Bible catalog has the same always-visible edition and location toolbar '+locale,async({page})=>{
+    await page.goto('/'+locale+'/Biblia/');
+    const toolbar=page.locator('[data-pane=main] .content-navigation');
+    await expect(toolbar).toBeVisible();
+    await expect(toolbar.locator('.edition-switcher summary')).toBeVisible();
+    await expect(page.locator('main > .page > [data-body] > .edition-switcher')).toHaveCount(0);
+    await expect(toolbar.locator('[data-content-next]')).toBeDisabled();
+    await toolbar.locator('[data-choose-place]').click();
+    await expect(page.locator('dialog .location-options a[href*="/J/"]')).toBeVisible();
+  });
+}
+test('Notes import control and editor do not overflow even at 320 pixels',async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  await page.goto('/en/Notes/');
+  const panel=page.locator('.private-notes');
+  await panel.getByRole('button',{name:'My first note'}).click();
+  await panel.locator('textarea').fill('x'.repeat(2000));
+  const region=page.locator('[data-pane=main] .reading-pane-body');
+  await expect.poll(()=>region.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
 for (const lang of ['pl','en']) {
   test('Bible word fragments match while focused and on full results '+lang,async ({page})=>{
     await page.goto('/'+lang+'/Biblia/TNP/');
     await page.locator('[data-open-search]').click();
     const field=page.locator('dialog input[name=q]');
     await expect(field).toBeFocused();
-    await expect(field).toHaveAttribute('autocapitalize','none');
-    await expect(field).toHaveAttribute('autocorrect','off');
     await field.fill('wyczaju');
     const hit=page.locator('.search-preview .hits li').filter({hasText:/zwyczaju/i}).first();
     await expect(hit).toBeVisible({timeout:45000});

@@ -44,10 +44,10 @@ for (const locale of ['pl', 'en']) {
     const hits = page.locator('main .hits li');
     await expect(hits.first()).toBeVisible();
     for (const result of await hits.all()) {
-      await expect(result.locator('a')).toHaveAttribute('href', /\/Biblia\/UBG\/J\//);
+      await expect(result.locator(':scope > a')).toHaveAttribute('href', /\/Biblia\/UBG\/J\//);
       await expect(result.locator('p')).toHaveAttribute('lang', 'pl');
     }
-    const first = hits.first().locator('a');
+    const first = hits.first().locator(':scope > a');
     const target = new URL(await first.getAttribute('href'), page.url());
     await first.click();
     await expect(page).toHaveURL(target.href);
@@ -68,7 +68,7 @@ test('Greek word search, NOT and malformed Boolean syntax', async ({page}) => {
   // Both Greek editions are valid in this scope; verify every result, not an
   // accidental ranking of one edition above the other.
   for (const result of await hits.locator('li').all()) {
-    await expect(result.locator('a')).toHaveAttribute('href', /\/Biblia\/(?:TR|F35-GRC)\//);
+    await expect(result.locator(':scope > a')).toHaveAttribute('href', /\/Biblia\/(?:TR|F35-GRC)\//);
     await expect(result.locator('p')).toHaveAttribute('lang', 'grc');
     const text = (await result.locator('p').innerText()).toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '').replaceAll('ς','σ');
     expect(text).toMatch(/(?:^|[^\p{L}\p{N}])λογοσ/u);
@@ -218,3 +218,15 @@ test('Switching translations can find Greek from a Polish chapter', async ({page
   await expect(page.locator('main .hits p').first()).toHaveAttribute('lang','grc');
 });
 
+
+test('Chapter-scoped search renders selectable, comparable Bible verses',async({page})=>{
+  await page.goto('/en/Search/?'+new URLSearchParams({q:'translation:TNP book:J chapter:3 mił'}));
+  const verse=page.locator('main .hits .search-verse').first();
+  await expect(verse).toBeVisible({timeout:45000});
+  await verse.locator('[data-selection]').click();
+  await expect(page.locator('.selection-tools')).toBeVisible();
+  await page.locator('.share-verses summary').click();
+  await expect(page.locator('[data-copy-whatsapp]')).toBeVisible();
+  await verse.locator('.verse-compare').click();
+  await expect(page.locator('#dock [data-full]')).toBeVisible();
+});

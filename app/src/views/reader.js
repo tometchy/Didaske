@@ -1,5 +1,6 @@
 import { isLiteratureRoute, literatureNavigation, literatureView } from "./literature.js";
 import { dictionaryFamilies, familyView, wordParts } from "./word-families.js";
+import { verseText, trText, alignment, layerSelector } from "./verse-markup.js";
 import { searchView } from "./search.js";
 import { wordBody } from "../word-study.js";
 import { downloadsView } from "../downloads.js";
@@ -32,36 +33,6 @@ function sourceCredit(source, t) {
   }).filter(Boolean);
   return credits.length ? `<aside class="credit">${credits.join("<br>")}</aside>` : "";
 }
-function verseText(text, runs, route, t) {
-  if (!runs?.length) return esc(text);
-  return runs.map(run => {
-    if (run.kind === "footnoteRef") {
-      const ordinal = run.note_ordinal;
-      return ordinal ? `<sup>${link({...route, kind:"note", ordinal},run.text,{detail:true,label:`${t.note} ${ordinal} · ${route.book} ${route.chapter},${route.verse}`})}</sup>` : `<sup>${esc(run.text)}</sup>`;
-    }
-    if (run.kind !== "text") return "";
-    const styles = JSON.parse(run.styles);
-    let value = esc(run.text);
-    if (styles.includes("added_text")) value = `<i>${value}</i>`;
-    if (styles.includes("jesus_quote") || styles.includes("bold")) value = `<strong>${value}</strong>`;
-    if (styles.includes("italic")) value = `<i>${value}</i>`;
-    if (styles.includes("superscript")) value = `<sup>${value}</sup>`;
-    if (styles.includes("small_caps")) value = `<span style="font-variant:small-caps">${value}</span>`;
-    return value;
-  }).join("");
-}
-function trText(text, words, route) {
-  if (!words?.length) return esc(text);
-  let pos = 0;
-  const fragments = [];
-  for (const word of words) {
-    const start = text.indexOf(word.greek,pos);
-    if (start < pos) continue;
-    fragments.push(esc(text.slice(pos,start)),link({...route,kind:"word",ordinal:word.position},word.greek,{detail:true,className:"token"}));
-    pos = start + word.greek.length;
-  }
-  return fragments.join("") + esc(text.slice(pos));
-}
 function fatherText(text,known,route) {
   let end=0;
   const parts=[];
@@ -83,13 +54,6 @@ function byReference(rows) {
     index.get(ref).push(row);
   }
   return index;
-}
-const annotationKeys = {polish:"glossPl",morphology:"greekStrongGloss",english:"glossEn",code:"grammar",pronunciation:"pronunciation"};
-function layerSelector(t,layers) {
-  return `<details class="layer-selector"><summary>${t.layers}</summary><fieldset><legend>${t.alignedTitle}</legend>${Object.entries(annotationKeys).map(([key,label])=>`<label><input type="checkbox" data-layer="${key}" ${layers[key] ? "checked" : ""}> ${t[label]}</label>`).join("")}</fieldset></details>`;
-}
-function alignment(source,book,chapter,verse) {
-  return ["TR","F35-GRC"].includes(source) ? ` class="aligned" data-book="${esc(book)}" data-chapter="${chapter}" data-verse="${verse}"${source==="F35-GRC" ? ' data-greek-source="F35-GRC"' : ""}` : "";
 }
 function definitionList(items) {
   return '<dl>' + items.filter(([,v]) => v != null && v !== "").map(([label,value,lang]) => `<div><dt>${esc(label)}</dt><dd${lang ? ` lang="${lang}"` : ""}>${esc(value)}</dd></div>`).join("") + '</dl>';
@@ -121,7 +85,7 @@ function pager(ids,current,anchor,t) {
 export async function view(route, read, layers = {}, continuous = false) {
   const {locale,kind,source,chapter,verse} = route, t = catalog[locale];
   if (isLiteratureRoute(kind)) return literatureView(route, read);
-  if (kind === "search") return searchView(route, read);
+  if (kind === "search") return searchView(route, read, {layers});
   const to = (kind,params={}) => ({...route,...params,kind});
   const a = (kind,title,params={},opts={}) => link(to(kind,params),title,opts);
   const group = ({home:"catalog",translation:"catalog",book:"catalog",chapter:"catalog",verse:"catalog",note:"catalog",word:"catalog",family:"dictionary",entry:"dictionary",dictionaryLetter:"dictionary",fathers:"literature",author:"literature",work:"literature",passage:"literature",tag:"tags"})[kind] ?? kind;
@@ -187,8 +151,8 @@ export async function view(route, read, layers = {}, continuous = false) {
         passages.push(`<div class="passage" data-chapter="${number}">${heading}${body}</div>`);
       }
       const navigation = continuous || chapters.length < 2 ? "" : pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t);
-      return model(continuous ? name : ref, picker+(["TR","F35-GRC"].includes(source) ? layerSelector(t,layers) : "")+
-        navigation+passages.join("")+navigation+sourceCredit(source,t), description);
+      return {...model(continuous ? name : ref, picker+(["TR","F35-GRC"].includes(source) ? layerSelector(t,layers) : "")+
+        navigation+passages.join("")+navigation+sourceCredit(source,t), description), ...(continuous ? {chapterEditions:editions} : {})};
     }
     if (kind === "verse") {
       const [rows,runs,tags,neighbors] = await Promise.all([read("comparison",[id,chapter,verse]),read("verseRuns",[id,chapter,verse]),read("verseTags",[id,chapter,verse]),read("neighbors",[id,chapter,verse,id,chapter,verse])]);

@@ -19,3 +19,73 @@ test("Markdown groups consecutive verses and uses level-three linked headings",(
   assert.match(text,/### \[Ewangelia Jana 4:1\]/);
   assert.doesNotMatch(text,/> 17\./);
 });
+
+test("Markdown renders the exact headings, links, verse order and spacing across chapters",()=>{
+  const expected=`### [Ewangelia Jana 3:15–16](https://didaske.com/pl/Biblia/TNP/J/3/#v15)
+
+> 15. Text 15
+> 16. Text 16
+
+### [Ewangelia Jana 3:18](https://didaske.com/pl/Biblia/TNP/J/3/#v18)
+
+> 18. Text 18
+
+### [Ewangelia Jana 4:1](https://didaske.com/pl/Biblia/TNP/J/4/#v1)
+
+> 1. Text 1`;
+  assert.equal(markdown([v(16),v(15),v(18),v(1,4)]),expected);
+});
+
+test("Markdown returns an empty string for an empty selection",()=>{
+  assert.equal(markdown([]),"");
+});
+
+import { whatsapp } from "../../app/src/verse-selection.js";
+
+test("WhatsApp renders exact verse blocks and preserves Markdown output and input order",()=>{
+  const verses=[v(16),v(15),v(18),v(1,4)];
+  const originalOrder=[...verses];
+  const before=markdown(verses);
+  assert.deepEqual(verses,originalOrder);
+  const expected=`*Ewangelia Jana 3:15–16 (TNP)*
+15. Text 15
+16. Text 16
+https://didaske.com/pl/Biblia/TNP/J/3/#v15
+
+*Ewangelia Jana 3:18 (TNP)*
+18. Text 18
+https://didaske.com/pl/Biblia/TNP/J/3/#v18
+
+*Ewangelia Jana 4:1 (TNP)*
+1. Text 1
+https://didaske.com/pl/Biblia/TNP/J/4/#v1`;
+  assert.equal(whatsapp(verses),expected);
+  assert.deepEqual(verses,originalOrder);
+  assert.equal(markdown(verses),before);
+  assert.deepEqual(verses,originalOrder);
+});
+
+test("WhatsApp returns an empty string for an empty selection",()=>{
+  assert.equal(whatsapp([]),"");
+});
+
+test("WhatsApp preserves Polish and Greek text in the exact single-verse output",()=>{
+  const verse={...v(16),text:"Łaska καὶ εἰρήνη"};
+  const expected=`*Ewangelia Jana 3:16 (TNP)*
+16. Łaska καὶ εἰρήνη
+https://didaske.com/pl/Biblia/TNP/J/3/#v16`;
+  assert.equal(whatsapp([verse]),expected);
+});
+
+test("WhatsApp renders separate blocks with translation codes and URLs in order of first appearance",()=>{
+  const tnp=v(16);
+  const other={...tnp,source:"TEST"};
+  const tnpBlock=`*Ewangelia Jana 3:16 (TNP)*
+16. Text 16
+https://didaske.com/pl/Biblia/TNP/J/3/#v16`;
+  const testBlock=`*Ewangelia Jana 3:16 (TEST)*
+16. Text 16
+https://didaske.com/pl/Biblia/TEST/J/3/#v16`;
+  assert.equal(whatsapp([tnp,other]),`${tnpBlock}\n\n${testBlock}`);
+  assert.equal(whatsapp([other,tnp]),`${testBlock}\n\n${tnpBlock}`);
+});

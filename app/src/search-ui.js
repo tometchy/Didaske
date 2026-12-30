@@ -3,9 +3,10 @@ import { pathFor, localized } from "./routes.js";
 import { maxSearchLength, searchParts, initialContextFilters, mergeSearchFilters, composeSearch } from "./search-query.js";
 import { searchFormMarkup, esc } from "./views/html.js";
 
+const privateSearch=()=>import("./private-search.js");
 import { popup } from "./content-navigation.js";
 
-export function mountSearch(root, route, read) {
+export function mountSearch(root, route, read, openPrimary) {
   const {locale}=route, t=catalog[locale];
   const header=root.querySelector("#reader > header");
   const trigger=header?.querySelector("[data-open-search]");
@@ -28,13 +29,50 @@ export function mountSearch(root, route, read) {
     const observer=new MutationObserver(()=>{all.disabled=form.hasAttribute("data-search-pending");});
     observer.observe(form,{attributes:true,attributeFilter:["data-search-pending"]});
     const preview=content.querySelector(".search-preview");
-    preview.addEventListener("pointerdown",event=>{if(event.target.closest("a"))event.preventDefault();});
+    preview.addEventListener("pointerdown",event=>{if(event.target.closest("a,button.private-search-hit"))event.preventDefault();});
     const context=root.querySelector('[data-pane="main"] main') ?? root.querySelector("#reader > main") ?? root;
-    let version=0,timer,working=false,queued=null;
+    let version=0,timer,working=false,queued=null,privateIndex=null,privateVersion=0,allPrivate=false,privateKind=null;
+    const invalidatePrivate=()=>{privateVersion++;privateIndex=null;if(form.dataset.privateSearch==="true"){version++;preview.replaceChildren();}};
+    window.addEventListener("didaske-github-session",invalidatePrivate);
+    const sessionChannel=typeof BroadcastChannel==="function"?new BroadcastChannel("didaske-github-session"):null;
+    sessionChannel?.addEventListener("message",invalidatePrivate);
+    async function showPrivate(task){
+      const privateRequest=privateVersion;
+      const {privateNotesIndex,privateBooksIndex,searchPrivateIndex,requestPrivateNote,requestPrivateBook,privateIndexCurrent}=await privateSearch();
+      const kind=searchParts(task.query).filters.in;
+      if(privateKind!==kind){privateKind=kind;privateIndex=null;}
+      const index=privateIndex ?? (kind==="books"?await privateBooksIndex():await privateNotesIndex(()=>dialog.open && privateVersion===privateRequest));
+      if(!index || !await privateIndexCurrent(index,kind) || !dialog.open || privateVersion!==privateRequest)return;
+      privateIndex=index;
+      if(task.version!==version)return;
+      const result=searchPrivateIndex(privateIndex,searchParts(task.query).text,locale,allPrivate?Number.MAX_SAFE_INTEGER:8);
+      preview.replaceChildren();
+      const status=document.createElement("p");status.setAttribute("role","status");
+      status.textContent=(result.total ? t.searchTotal+": "+result.total : t.noHits)+(result.partial?" · "+t.privateSearchPartial:"");
+      preview.append(status);
+      for(const hit of result.notes){
+        const button=document.createElement("button");button.type="button";button.className="private-search-hit";
+        const title=document.createElement("strong"),snippet=document.createElement("span");
+        title.textContent=hit.title;snippet.textContent=hit.preview;button.append(title,snippet);
+        button.onclick=async()=>{
+          if(!dialog.open || task.version!==version || privateVersion!==privateRequest || !await privateIndexCurrent(index,kind)) {
+            invalidatePrivate();return;
+          }
+          if(!dialog.open || task.version!==version || privateVersion!==privateRequest)return;
+          const pane=root.querySelector('[data-pane="main"] .reading-pane-body');
+          if(!pane)return;
+          if(kind==="books")requestPrivateBook(hit,pane);else requestPrivateNote(hit,pane);
+          dialog.close();
+          await openPrimary(pathFor({kind:kind==="books"?"literature":"personalNotes",locale}));
+        };
+        preview.append(button);
+      }
+    }
     const run=async()=>{
       if(working||!queued||!dialog.open)return;
       const task=queued;queued=null;working=true;
       try{
+        if(["notes","books"].includes(searchParts(task.query).filters.in)){await showPrivate(task);return;}
         const {searchView}=await import("./views/search.js");
         const result=await searchView({locale,kind:"search",q:task.query},read,{preview:true});
         if(task.version===version && dialog.open)preview.innerHTML=result.body;
@@ -43,6 +81,8 @@ export function mountSearch(root, route, read) {
     };
     const update=query=>{
       const current=++version;
+      form.dataset.privateSearch=String(["notes","books"].includes(searchParts(query).filters.in));
+      allPrivate=false;
       clearTimeout(timer);queued=null;preview.replaceChildren();
       if(form.hasAttribute("data-search-pending") || !searchParts(query).text.trim())return;
       preview.textContent=t.searchSearching;
@@ -50,11 +90,17 @@ export function mountSearch(root, route, read) {
     };
     const cleanup=enhanceSearch(form,t,locale,read,route,context,update);
     form.addEventListener("submit",()=>{
+      const query=String(new FormData(form).get("q")??"");
+      if(["notes","books"].includes(searchParts(query).filters.in)){
+        form.dataset.privateSearch="true";
+        if(!searchParts(query).text.trim())return;
+        version++;clearTimeout(timer);allPrivate=true;queued={query,version};void run();return;
+      }
       all.disabled=form.hasAttribute("data-search-pending");
       version++;queued=null;clearTimeout(timer);
       if(all.disabled)preview.textContent=t.searchSearching;
     });
-    const close=()=>{version++;queued=null;clearTimeout(timer);observer.disconnect();cleanup();};
+    const close=()=>{version++;queued=null;clearTimeout(timer);observer.disconnect();cleanup();sessionChannel?.close();window.removeEventListener("didaske-github-session",invalidatePrivate);privateVersion++;privateIndex=null;};
     dialog.addEventListener("close",close,{once:true});
     const viewport=window.visualViewport;
     const resize=()=>{
@@ -102,6 +148,10 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   const metadata = contextRoot.querySelector("[data-search-context]");
   const displayed = searchParts(metadata?.dataset.searchContext ?? "").filters;
   let filters = initialContextFilters(route, displayed);
+  let privateAvailable=false,booksAvailable=false;
+  void privateSearch().then(module=>Promise.all([module.hasPrivateNotes(),module.hasPrivateBooks()])).then(([notes,books])=>{
+    privateAvailable=notes;booksAvailable=books;if((notes||books) && form.isConnected && document.activeElement===input)show();
+  }).catch(()=>{});
   let inheritedLanguage = Boolean(displayed.lang && route.kind !== "search");
   function applyFilters(selection) {
     filters = mergeSearchFilters(filters, selection, inheritedLanguage);
@@ -170,7 +220,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   }
   const filterObserver = new ResizeObserver(fitChips);
   filterObserver.observe(row);
-  const names = {in:t.searchScope, translation:t.translation, book:t.searchBook, lang:t.language,
+  const names = {in:t.searchScope, translation:t.translation, book:t.searchBook, chapter:t.chapter, lang:t.language,
     author:t.searchAuthor, work:t.searchWork, edition:t.edition};
   // Static pages already contain their reading context. Do not initialize the
   // SQLite worker (and download an entire corpus) just to render a filter.
@@ -186,7 +236,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
     if (title) labels.set("author:" + filters.author,title);
   }
   function labelFor(key,value) {
-    if (key === "in") return value === "bible" ? t.catalog : value === "literature" ? t.literature : value;
+    if (key === "in") return value === "bible" ? t.catalog : value === "literature" ? t.literature : value === "notes" ? t.personalNotes : value === "books" ? t.privateBooks : value;
     if (key === "lang") return t.languageNames[value] ?? value;
     return labels.get(key + ":" + value) ?? value;
   }
@@ -211,6 +261,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
       chip.addEventListener("click", event => {
         if (form.hasAttribute("data-search-pending")) return;
         delete filters[key];
+        if (key === "book") delete filters.chapter;
         renderChips();
         input.focus();
         show();
@@ -316,7 +367,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   }
   function choose(key, value, phrase = false, parents = {}) {
     const typed = searchParts(input.value);
-    const partial = /^(translation|book|lang|in|author|work|edition):[^\s]*$/i.test(typed.text);
+    const partial = /^(translation|book|chapter|lang|in|author|work|edition):[^\s]*$/i.test(typed.text);
     applyFilters({...typed.filters, ...parents, [key]:value});
     renderChips();
     void resolveLabels();
@@ -342,16 +393,19 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
     expand(true);
     suggestions.replaceChildren();
     suggestions.hidden = false;
-    const partial = /^(translation|book|lang|in|author|work|edition):([^\s]*)$/i.exec(input.value);
+    const partial = /^(translation|book|chapter|lang|in|author|work|edition):([^\s]*)$/i.exec(input.value);
     if (partial) { void options(partial[1].toLowerCase(), partial[2], false); return; }
     const choices = [
       button(t.translation, () => options("translation"), "translation:"),
       button(t.searchBook, () => options("book"), "book:"),
+      ...(filters.book ? [button(t.chapter, () => options("chapter"), "chapter:")] : []),
       button(t.searchAuthor, () => options("author"), "author:"),
       button(t.searchWork, () => options("work"), "work:"),
       button(t.edition, () => options("edition"), "edition:"),
       button(t.catalog, () => choose("in", "bible"), "in:bible"),
       button(t.literature, () => choose("in", "literature"), "in:literature"),
+      ...(privateAvailable ? [button(t.personalNotes,()=>choose("in","notes"),"in:notes")] : []),
+      ...(booksAvailable ? [button(t.privateBooks,()=>choose("in","books"),"in:books")] : []),
       button(t.searchGreekWord, () => choose("lang", "grc"), "lang:grc"),
       button(t.searchPolishPhrase, () => choose("lang", "pl", true), "lang:pl"),
       button(t.searchEnglishPhrase, () => choose("lang", "en", true), "lang:en")
@@ -366,7 +420,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   async function options(key, prefix = "", focusBack = true) {
     const request = ++version;
     const back = button(t.searchBack, () => {
-      if (/^(translation|book|lang|in|author|work|edition):[^\s]*$/i.test(input.value)) input.value = "";
+      if (/^(translation|book|chapter|lang|in|author|work|edition):[^\s]*$/i.test(input.value)) input.value = "";
       show();
       suggestions.querySelector("button")?.focus();
     });
@@ -381,8 +435,9 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
       let rows;
       if (key === "translation") rows = (await read("translations")).map(item => ({value:item.source_id,label:item.name}));
       else if (key === "book") rows = (await (source ? read("books", [source]) : read("searchBooks"))).map(item => ({value:item.abbr,label:bookName(locale,item)}));
+      else if (key === "chapter") rows = context.book ? (await read("searchChapters",[source ?? null,context.book])).map(item=>({value:String(item.chapter),label:t.chapter+" "+item.chapter})) : [];
       else if (key === "lang") rows = Object.entries(t.languageNames).map(([value,label]) => ({value,label}));
-      else if (key === "in") rows = [{value:"bible",label:t.catalog},{value:"literature",label:t.literature}];
+      else if (key === "in") rows = [{value:"bible",label:t.catalog},{value:"literature",label:t.literature},...(privateAvailable?[{value:"notes",label:t.personalNotes}]:[]),...(booksAvailable?[{value:"books",label:t.privateBooks}]:[])];
       else if (key === "author") rows = (await read("literatureAuthors")).map(item => ({value:item.author_id,label:item["name_" + locale]}));
       else {
         const authors = (await read("literatureAuthors")).filter(item => !context.author || item.author_id === context.author);

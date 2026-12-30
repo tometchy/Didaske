@@ -19,27 +19,42 @@ export function selectionUrl(url, ids) {
   return target.pathname + target.search + target.hash;
 }
 
-export function markdown(verses) {
+function* verseRanges(verses) {
   const chapters = new Map();
   for (const verse of verses) {
     const path = pathFor({...verse,kind:"chapter"});
     if (!chapters.has(path)) chapters.set(path, []);
     chapters.get(path).push(verse);
   }
-  const blocks = [];
   for (const [path, rows] of chapters) {
     rows.sort((a,b) => a.verse - b.verse);
     for (let i = 0; i < rows.length;) {
-      const first = rows[i], lines = [];
+      const start = i, first = rows[i];
       do {
-        const row = rows[i++];
-        lines.push(`> ${row.verse}. ${row.text}`);
+        i++;
       } while (rows[i]?.verse === rows[i-1].verse + 1);
       const last = rows[i-1].verse;
       const range = first.verse === last ? first.verse : first.verse + "–" + last;
       const url = new URL(path + "#v" + first.verse, publicOrigin);
-      blocks.push(`### [${first.name} ${first.chapter}:${range}](${url})\n\n${lines.join("\n")}`);
+      yield {first, range, url, rows: rows.slice(start, i)};
     }
+  }
+}
+
+export function markdown(verses) {
+  const blocks = [];
+  for (const {first, range, url, rows} of verseRanges(verses)) {
+    const lines = rows.map(row => `> ${row.verse}. ${row.text}`);
+    blocks.push(`### [${first.name} ${first.chapter}:${range}](${url})\n\n${lines.join("\n")}`);
+  }
+  return blocks.join("\n\n");
+}
+
+export function whatsapp(verses) {
+  const blocks = [];
+  for (const {first, range, url, rows} of verseRanges(verses)) {
+    const lines = rows.map(row => `${row.verse}. ${row.text}`);
+    blocks.push(`*${first.name} ${first.chapter}:${range} (${first.source})*\n${lines.join("\n")}\n${url.href}`);
   }
   return blocks.join("\n\n");
 }
@@ -52,8 +67,9 @@ export function createVerseSelection(onChange) {
   function refresh() {
     tools.hidden = !selected.size;
     const t = catalog[route?.locale ?? document.documentElement.lang];
+    const unavailable=[...selected].some(id=>!rows.has(id));
     tools.innerHTML = `<details class="share-verses"><summary>${t.shareVerses} (${selected.size})</summary>
-      <div><button data-copy-link>${t.copyLink}</button><button data-copy-verses>${t.copyVerses}</button></div></details>
+      <div><button data-copy-link>${t.copyLink}</button><button data-copy-verses${unavailable?" disabled":""}>${t.copyVerses}</button><button data-copy-whatsapp${unavailable?" disabled":""}>${t.copyWhatsApp}</button></div></details>
       <button data-clear-verses title="${t.clearVerses}" aria-label="${t.clearVerses}">×</button>`;
     for (const number of region?.querySelectorAll("[data-selection]") ?? [])
       number.setAttribute("aria-pressed", selected.has(number.dataset.selection));
@@ -73,13 +89,21 @@ export function createVerseSelection(onChange) {
       return;
     }
     const t = catalog[route.locale];
-    const value = button.hasAttribute("data-copy-link") ?
-      new URL(selectionUrl(url,selected),publicOrigin).href : markdown([...selected].map(id=>rows.get(id)).filter(Boolean));
-    const label = button.textContent;
+    let value;
+    if (button.hasAttribute("data-copy-link")) {
+      value = new URL(selectionUrl(url,selected),publicOrigin).href;
+    } else {
+      const verses = [...selected].map(id=>rows.get(id)).filter(Boolean);
+      if (button.hasAttribute("data-copy-whatsapp")) value = whatsapp(verses);
+      else value = markdown(verses);
+    }
+    const label = button.dataset.copyLabel ?? button.textContent;
     try {
       await navigator.clipboard.writeText(value);
+      button.dataset.copyLabel ??= label;
+      clearTimeout(button.copyTimer);
       button.textContent = t.copied;
-      setTimeout(() => { button.textContent = label; }, 1800);
+      button.copyTimer = setTimeout(() => { button.textContent = button.dataset.copyLabel; }, 1800);
     } catch {
       const dialog = document.createElement("dialog");
       dialog.className = "detail-panel";
@@ -93,7 +117,7 @@ export function createVerseSelection(onChange) {
     }
   });
 
-  function mount(nextRegion, nextRoute, nextUrl) {
+  function mount(nextRegion, nextRoute, nextUrl, preserveMissing=false) {
     region = nextRegion; route = nextRoute; url = nextUrl;
     selected = readSelection(url); rows = new Map();
     // The compact reader no longer renders breadcrumb links. The edition
@@ -127,7 +151,7 @@ export function createVerseSelection(onChange) {
       }
     }
     // Never share stale clipboard text from another route or fabricated IDs.
-    selected = new Set([...selected].filter(id=>rows.has(id)));
+    if(!preserveMissing)selected = new Set([...selected].filter(id=>rows.has(id)));
     refresh();
   }
   return {mount, tools, refresh};
