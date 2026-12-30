@@ -190,7 +190,7 @@ export async function view(route, read, layers = {}, continuous = false) {
         [analyzed?.translationKind==="dictionary" ? t.greekDictionaryMeaning : t.glossEn,analyzed?.english.join(" / "),"en"],
         [t.pronunciation,analyzed?.pronunciation.join(" / ")],[t.definition,word.definition,"en"]];
       const [rows,parts]=await Promise.all([read("senses",[word.form_key]),read("wordParts",[word.strong])]);
-      const wordStudy={reference:`TR · ${esc(ref)}`,context,lines,parts:wordParts(parts,locale,t.families),
+      const wordStudy={reference:`TR · ${esc(ref)}`,context,lines,parts:wordParts(parts,locale,t.families,word),
         dictionary:rows.length ? a("entry",t.dictionary,{key:word.form_key},{detail:true}) : "",
         back:back("TR"),englishDictionary:analyzed?.translationKind==="dictionary"};
       return {...model(word.greek,wordBody(wordStudy)),wordStudy};

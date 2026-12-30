@@ -206,3 +206,21 @@ test("Family 35 displays bounded alternatives without changing the existing TR d
   assert.equal(annotationDisplay(["a".repeat(28)],"english",true),"a".repeat(28));
   assert.deepEqual(variants,["in","among","within","throughout","with"]);
 });
+
+test("real corpus inflections reach the same localized word detail",async()=>{
+  const {view}=await import("../../app/src/views/reader.js");
+  const {inflectionParts}=await import("../../app/src/greek-inflection.js");
+  const sample=db.prepare("SELECT t.*,b.abbr AS book FROM strong_tokens t JOIN books b USING(book_id) WHERE t.strong=4690 AND t.grammar='N-GSN' LIMIT 1").get();
+  assert.ok(sample,"TR contains a genitive of σπέρμα");
+  const analysis=inflectionParts(sample);
+  assert.equal(analysis?.termination,"-ματος");
+  for (const locale of ["pl","en"]) {
+    const {body}=await view({kind:"word",locale,book:sample.book,chapter:sample.chapter,verse:sample.verse,ordinal:sample.position},read);
+    assert.ok(body.includes(catalog[locale].families.inflection.extension));
+    assert.match(body,/-ματος/);
+  }
+  const logos=read("word",["John",1,1,5])[0];
+  assert.equal(inflectionParts(logos)?.stem,"λογο-");
+  const compound=read("word",["John",1,5,13])[0];
+  assert.equal(inflectionParts(compound)?.stem,"καταλαβ-");
+});

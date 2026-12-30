@@ -282,7 +282,7 @@ dialog.magnifier { max-height:80dvh; height:var(--floating-height,fit-content); 
 .word-context { margin-bottom:.55rem; }
 .word-context span { display:inline-block; color:var(--ink); font-size:1.04rem; margin-inline-start:.35rem; }
 .word-context b { color:var(--accent); }
-:is(.word-parts, #word-table td:nth-child(13)):has(a) {
+:is(.word-parts, #word-table td:nth-child(13)):has(a,.word-inflection) {
   border-inline-start:3px solid #ac8050; background:var(--sand);
   padding:.32rem .75rem; font-size:.93rem; overflow-wrap:anywhere;
 }
@@ -290,6 +290,10 @@ dialog.magnifier { max-height:80dvh; height:var(--floating-height,fit-content); 
 :is(.word-parts, #word-table td:nth-child(13)) a, .family-forms a, .family-list a {
   display:inline-block; padding-block:.16rem; font:600 1.05rem/1.5 Georgia,"DejaVu Serif",serif;
 }
+.word-inflection { margin-block:.25rem; overflow-wrap:anywhere; }
+.word-inflection summary { cursor:pointer; font-weight:600; }
+.word-inflection b { font-weight:500; }
+.word-inflection small { display:block; }
 .family-summary b { color:var(--ink); }
 .family-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr)); gap:0 1.4rem; list-style:none; padding:0; margin:.6rem 0; overflow-wrap:anywhere; }
 .family-list li { padding:.35rem 0; border-top:1px solid var(--rule); }

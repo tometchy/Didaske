@@ -146,13 +146,27 @@
     "root": "Rdzeń",
     "roots": "Rdzenie",
     "prefix": "Przedrostek",
+    "inflection": {
+      "title": "Budowa formy",
+      "prefix": "Przedrostek",
+      "augment": "Augment",
+      "root": "Rdzeń formy",
+      "extension": "Rozszerzenie rdzenia (sufiks)",
+      "stem": "Temat",
+      "ending": "Końcówka",
+      "termination": "Zakończenie",
+      "surfaceEnding": "Grupa końcowa",
+      "declension": "Deklinacja",
+      "fused": "nierozdzielona",
+      "changed": "Zmiana tematu lub połączenie głosek; nie wyodrębniono niepewnej końcówki."
+    },
     "family": "Rodzina słów",
     "examples": "Słowa w TR",
     "noParts": "Brak danych o budowie tego słowa.",
     "familyForms": "Rodziny słów dla tej formy w TR",
     "rootCredit": "Wybrane rdzenie greckie w opracowaniu Didaske. Rdzeń może mieć kilka postaci. Jego znaczenie pomaga zrozumieć rodzinę słów. Tłumaczenie zależy od kontekstu.",
     "familyCredit": "Na podstawie słownika greckiego Stronga (1890). Wydanie XML przygotował Ulrik Sandborg-Petersen (CC0). Definicje i przykłady pochodzą z TR.",
-    "help": "Wybierz greckie słowo w TR. Kliknij rdzeń, wyraz podstawowy lub składową, aby zobaczyć powiązane słowa. Wybierz jedno z nich, aby przeczytać je w kontekście. Analiza dotyczy formy słownikowej. Rdzenie opracowano dla wybranych rodzin słów. Składowe pochodzą ze słownika Stronga."
+    "help": "Wybierz greckie słowo w TR. Kliknij rdzeń, wyraz podstawowy lub składową, aby zobaczyć powiązane słowa. Wybierz jedno z nich, aby przeczytać je w kontekście. Analiza dotyczy formy słownikowej. Rdzenie opracowano dla wybranych rodzin słów. Składowe pochodzą ze słownika Stronga. Budowa formy jest obliczana dla zgodnych form fleksyjnych; brakujące części nie są zgadywane. Znak ∅ oznacza brak morfemu. Części zapisano bez akcentów i przydechów."
   },
   "lemma": "Lemat",
   "pronunciation": "Wymowa",

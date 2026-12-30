@@ -78,6 +78,14 @@ module.exports = [
     await page.locator('#v1 .token').first().click();
     await page.locator('#dock [data-full]').waitFor({state:'visible'});
   }],
+  ['greek-inflection', '/Biblia/TR/J/1/', async page => {
+    await page.locator('#v1 .token').nth(4).click();
+    await page.locator('#dock [data-full]').waitFor({state:'visible'});
+  }],
+  ['greek-compound-inflection', '/Biblia/TR/J/1/', async page => {
+    await page.locator('#v5 .token').last().click();
+    await page.locator('#dock [data-full]').waitFor({state:'visible'});
+  }],
   ['verse-comparison', '/Biblia/Werset/J/1/1/', null],
   ['dictionary', '/Dictionary/', null],
   ['knowledge', '/', async page=>{const knowledge=page.locator('header a[href$="/Knowledge/"]');if(await knowledge.count())await knowledge.click();else await page.locator('header a[href$="/Teksty/"]').click();}],
