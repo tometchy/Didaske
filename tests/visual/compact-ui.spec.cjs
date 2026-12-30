@@ -5,6 +5,11 @@ for(const lang of ['pl','en']) {
     await page.goto(route+'1/');
     await expect(page.locator('[data-pane=main] .content-navigation')).toBeVisible();
     const nav=page.locator('.compact-nav');
+    const links=nav.locator('.nav-icon');
+    const labels=lang==='pl' ? ['Biblia','Wiedza','Notatki','Szukaj','Ustawienia'] : ['Bible','Knowledge','Notes','Search','Settings'];
+    await expect(links).toHaveText(labels);
+    await expect(nav.getByRole('link',{name:labels[3],exact:true})).toHaveAttribute('data-open-search','');
+    await expect(nav.getByRole('link',{name:labels[4],exact:true})).toHaveAttribute('data-open-settings','');
     const brand=nav.locator('.brand');
     await expect(brand).toHaveText('Didaske');
     await expect(nav.getByRole('link',{name:'Didaske',exact:true})).toHaveCount(0);
@@ -19,9 +24,20 @@ for(const lang of ['pl','en']) {
       expect(Math.max(...bounds.map(r=>r[0]))-Math.min(...bounds.map(r=>r[0]))).toBeLessThan(3);
       expect(Math.max(...bounds.map(r=>r[1]))).toBeLessThanOrEqual(width);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const gaps=bounds.slice(1).map((r,i)=>r[2]-bounds[i][1]);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(0);
+      // Each visible label must stay below its icon and inside its own link.
+      const labelBounds=await links.evaluateAll(nodes=>nodes.map(el=>{
+        const text=Array.from(el.childNodes).find(node=>node.nodeType===Node.TEXT_NODE && node.textContent.trim());
+        const range=document.createRange();
+        range.selectNodeContents(text);
+        const label=range.getBoundingClientRect();
+        const icon=el.querySelector('.ui-icon').getBoundingClientRect();
+        const link=el.getBoundingClientRect();
+        return { below:label.top>=icon.bottom-1, inside:label.left>=link.left-1 && label.right<=link.right+1 && label.bottom<=link.bottom+1, iconWidth:icon.width, iconHeight:icon.height };
+      }));
+      for(const label of labelBounds) expect(label).toEqual({below:true,inside:true,iconWidth:20,iconHeight:20});
       if(width>=640) {
-        const gaps=bounds.slice(1).map((r,i)=>r[2]-bounds[i][1]);
-        expect(Math.min(...gaps)).toBeGreaterThanOrEqual(0);
         expect(Math.max(...gaps)).toBeLessThanOrEqual(16);
         // Keep the complete group aligned to the left inset of the header,
         // even on displays wider than the former centered max-width.
