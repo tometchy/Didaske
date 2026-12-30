@@ -6,7 +6,7 @@ import { searchFormMarkup, esc } from "./views/html.js";
 const privateSearch=()=>import("./private-search.js");
 import { popup } from "./content-navigation.js";
 
-export function mountSearch(root, route, read) {
+export function mountSearch(root, route, read, openPrimary) {
   const {locale}=route, t=catalog[locale];
   const header=root.querySelector("#reader > header");
   const trigger=header?.querySelector("[data-open-search]");
@@ -29,7 +29,7 @@ export function mountSearch(root, route, read) {
     const observer=new MutationObserver(()=>{all.disabled=form.hasAttribute("data-search-pending");});
     observer.observe(form,{attributes:true,attributeFilter:["data-search-pending"]});
     const preview=content.querySelector(".search-preview");
-    preview.addEventListener("pointerdown",event=>{if(event.target.closest("a"))event.preventDefault();});
+    preview.addEventListener("pointerdown",event=>{if(event.target.closest("a,button.private-search-hit"))event.preventDefault();});
     const context=root.querySelector('[data-pane="main"] main') ?? root.querySelector("#reader > main") ?? root;
     let version=0,timer,working=false,queued=null,privateIndex=null,privateVersion=0,allPrivate=false,privateKind=null;
     const invalidatePrivate=()=>{privateVersion++;privateIndex=null;if(form.dataset.privateSearch==="true"){version++;preview.replaceChildren();}};
@@ -62,8 +62,8 @@ export function mountSearch(root, route, read) {
           const pane=root.querySelector('[data-pane="main"] .reading-pane-body');
           if(!pane)return;
           if(kind==="books")requestPrivateBook(hit,pane);else requestPrivateNote(hit,pane);
-          const anchor=document.createElement("a");anchor.href=pathFor({kind:kind==="books"?"literature":"personalNotes",locale});
-          preview.append(anchor);anchor.click();
+          dialog.close();
+          await openPrimary(pathFor({kind:kind==="books"?"literature":"personalNotes",locale}));
         };
         preview.append(button);
       }

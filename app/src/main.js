@@ -65,7 +65,7 @@ const workspace = createReadingPanes(app, {
         const alternate=document.querySelector('link[hreflang="'+lang+'"]');
         if(alternate)alternate.href=new URL(documentPath({...page,locale:lang==="x-default"?"pl":lang}),publicOrigin).href;
       }
-      mountSearch(app,page,read);
+      mountSearch(app,page,read,openSearchResult);
     }
   },
   mountDetail(root, route) {
@@ -247,7 +247,7 @@ function tagTools(root,route,page) {
   }).catch(errorBox);
 }
 function metadata(route, data, mount=true) {
-  mountSearch(app, route, read);
+  mountSearch(app, route, read,openSearchResult);
   document.documentElement.lang = route.locale;
   if(mount) workspace.mount(route,data);
   // A static document can receive its first detail activation while startup
@@ -283,6 +283,7 @@ function rememberNavigationOrigin(mode,options) {
 function restoreNavigationDetail(mode) {
   if(mode==="restore" && state.returnDetail)workspace.current().detail=state.returnDetail;
 }
+function openSearchResult(url){return navigate(url).catch(errorBox);}
 async function navigate(url, mode="push", options={}) {
   let target=parseRoute(url); if (!target) return;
   for(const dialog of document.querySelectorAll("dialog.compact-dialog[open]")) if(!dialog.classList.contains("search-dialog") || target.kind!=="search")dialog.close();
@@ -490,13 +491,13 @@ async function start() {
   else {
     // Direct search links must expose the same visible busy control before
     // awaiting the cold database, not after the results have arrived.
-    if (route.kind === "search") mountSearch(app, route, read);
+    if (route.kind === "search") mountSearch(app, route, read,openSearchResult);
     await navigate(location.href,"restore",{preferEdition:true});
   }
 }
 // Static chrome is already interactive before asynchronous preference restoration.
 const initialRoute=parseRoute(location.href);
-if(initialRoute)mountSearch(app,initialRoute,read);
+if(initialRoute)mountSearch(app,initialRoute,read,openSearchResult);
 start().then(() => {
   if (!native) scheduleSearchWarmup({literatureFirst: ["literature","literatureFilter","fathers","author","work","passage"].includes(page?.kind) || page?.kind?.startsWith("literary")});
 }).catch(errorBox);

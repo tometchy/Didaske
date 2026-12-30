@@ -150,8 +150,14 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
     return b;
   }
 
+  function hasUnsavedEditor() {
+    return Boolean(editedText?.isConnected && editedText.value!==savedText);
+  }
+  function confirmDiscardEditor() {
+    return !hasUnsavedEditor() || window.confirm(locale==="pl"?"Porzucić niezapisane zmiany?":"Discard unsaved changes?");
+  }
   async function openEditor(row,anonymous=false) {
-    if(editedText?.isConnected && editedText.value!==savedText && !window.confirm(locale==="pl"?"Porzucić niezapisane zmiany?":"Discard unsaved changes?"))return;
+    if(!confirmDiscardEditor())return;
     historyDialog?.close();
     currentNote=row.path;
     const known=noteChoices.find(item=>item.path===row.path);
@@ -216,13 +222,14 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
           isCurrent,canRestore:()=>isCurrent() && connected && !activeActions && row.state!=="conflict",
           restore:async markdown=>{
             if(!isCurrent() || !connected || activeActions || row.state==="conflict")throw Error("STALE_EDITOR");
-            const fresh=await invoke("github_status");
-            if(Number(fresh.user?.id)!==row.accountId || !isCurrent())throw Error("ACCOUNT_CHANGED");
-            // Do not rebase against current remote text: preserve the editor's
-            // original base SHA and revision so conflicts remain detectable.
             activeActions++;
-            try{text.value=markdown;await saveCurrent();}
-            finally{activeActions--;}
+            try {
+              const fresh=await invoke("github_status");
+              if(Number(fresh.user?.id)!==row.accountId || !isCurrent() || !connected)throw Error("ACCOUNT_CHANGED");
+              // Do not rebase against current remote text: preserve the editor's
+              // original base SHA and revision so conflicts remain detectable.
+              text.value=markdown;await saveCurrent();
+            } finally {activeActions--;}
           }});
       },editor);
       trigger.disabled=!session || !connected;
@@ -483,8 +490,26 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
   });
 
   async function login() {
+    // The sign-in button itself holds one action. Do not replace an editor
+    // while another save or import is still running.
+    if(activeActions>1 || !confirmDiscardEditor())return;
+    const original=editedText?.isConnected?editedText:null;
+    const approved=original?.value;
+    const wasReadOnly=original?.readOnly;
     const attempt = ++pollGeneration;
-    const start = await invoke("github_start");
+    let start;
+    if(original)original.readOnly=true;
+    try {
+      start=await invoke("github_start");
+      // A different editor or a new modification may have appeared while
+      // the native authorization window was opening. Never discard it.
+      if(attempt!==pollGeneration || !panel.isConnected || activeActions>1 ||
+         (hasUnsavedEditor() && (editedText!==original || editedText.value!==approved))) {
+        await invoke("github_logout");
+        return;
+      }
+    } finally {if(original)original.readOnly=wasReadOnly;}
+    renderGeneration++;
     content.replaceChildren(node("p",t.intro), node("p",t.code), node("strong",start.userCode));
     button(t.cancel,async () => { pollGeneration++; await invoke("github_logout"); await show(); });
     const expiry = Date.now()+start.expiresIn*1000;

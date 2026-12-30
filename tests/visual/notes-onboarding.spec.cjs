@@ -137,11 +137,18 @@ test('History preview does not edit the note; restoring uses the normal non-forc
   await page.addInitScript(()=>{
     const account={id:71,login:'reader-test'},path='kdzj/notes/12c82c6d-51c5-414a-b9f4-c40c20ac095c.md';
     let current={markdown:'# New version',blobSha:'a'.repeat(40)};
-    window.historyFixture={writes:[]};
+    window.historyFixture={writes:[],blockStatus:false,accountChecks:0};
     window.__TAURI__={core:{invoke:async(command,args)=>{
       if(command==='desktop_update_channel')return false;
       if(command==='read_public')return [];
-      if(command==='github_status')return {configured:true,user:account};
+      if(command==='github_status'){
+        if(window.historyFixture.blockStatus){
+          window.historyFixture.blockStatus=false;
+          window.historyFixture.accountChecks++;
+          await new Promise(resolve=>window.historyFixture.releaseStatus=resolve);
+        }
+        return {configured:true,user:account};
+      }
       if(command==='github_notes')return {id:91,ownerId:71,name:'Notes',defaultBranch:'master'};
       if(command==='github_list_notes')return [{path,blobSha:current.blobSha}];
       if(command==='github_get_note')return args.path===path?current:null;
@@ -171,9 +178,54 @@ test('History preview does not edit the note; restoring uses the normal non-forc
   await expect(panel.locator('textarea')).toHaveValue('# New version');
   await dialog.getByRole('button',{name:'Load older versions'}).click();
   await expect(dialog.getByRole('button',{name:/Earliest version/})).toBeVisible();
+  await page.evaluate(()=>window.historyFixture.blockStatus=true);
   page.once('dialog',d=>d.accept());
   await dialog.getByRole('button',{name:'Restore as a new version'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.historyFixture.accountChecks)).toBe(1);
+  await dialog.getByRole('button',{name:/Earliest version/}).click();
+  await expect(dialog.getByRole('button',{name:'Restore as a new version'})).toBeDisabled();
+  await page.evaluate(()=>window.historyFixture.releaseStatus());
   await expect(dialog).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>window.historyFixture.writes.length)).toBe(1);
   expect(await page.evaluate(()=>window.historyFixture.writes[0])).toMatchObject({markdown:'# Old version',baseSha:'a'.repeat(40)});
+});
+
+
+test('Cancelling sign-in preserves an unsaved account-bound offline note',async({page})=>{
+  await page.addInitScript(()=>{
+    const account={id:71,login:'reader-test'};
+    window.notesFixture={starts:0};
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==='desktop_update_channel')return false;
+      if(command==='read_public')return [];
+      if(command==='github_status')return {configured:true,user:sessionStorage.getItem('fixtureOffline')?null:account};
+      if(command==='github_notes')return {id:91,ownerId:71,name:'Notes',defaultBranch:'master'};
+      if(command==='github_list_notes')return [];
+      if(command==='github_get_note')return null;
+      if(command==='github_put_note')throw Error('NETWORK_ERROR');
+      if(command==='github_start'){window.notesFixture.starts++;return {userCode:'TEST-CODE',expiresIn:60,interval:1};}
+      if(command==='github_poll')return {state:'pending'};
+      if(command==='github_logout')return {};
+      throw Error('Unexpected '+command);
+    }}};
+  });
+  await page.goto('/en/Notes/');
+  const panel=page.locator('.private-notes');
+  await panel.getByRole('button',{name:'New note'}).click();
+  await panel.locator('textarea').fill('# Offline draft');
+  await panel.getByRole('button',{name:'Save on this device'}).click();
+  await expect(panel.getByText('Offline draft',{exact:true})).toBeVisible();
+  await page.evaluate(()=>sessionStorage.setItem('fixtureOffline','1'));
+  await page.reload();
+  const signIn=panel.getByRole('button',{name:'Sign in with GitHub'});
+  await expect(signIn).toBeVisible();
+  await panel.getByText('Offline draft',{exact:true}).locator('..').getByRole('button',{name:'Open',exact:true}).click();
+  await panel.locator('textarea').fill('# Keep unsaved edit');
+  page.once('dialog',d=>d.dismiss());
+  await signIn.click();
+  await expect(signIn).toBeEnabled();
+  await expect(panel.locator('textarea')).toHaveValue('# Keep unsaved edit');
+  expect(await page.evaluate(()=>window.notesFixture.starts)).toBe(0);
+  await panel.getByRole('button',{name:'Save on this device'}).click();
+  await expect(panel.getByText('Keep unsaved edit',{exact:true})).toBeVisible();
 });

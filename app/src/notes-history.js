@@ -36,11 +36,12 @@ export function showNoteHistory({locale,trigger,load,currentText,pending,canRest
   const status=element("p"),list=element("div"),preview=element("section"),more=element("button",t.more);
   status.setAttribute("role","status");more.type="button";more.hidden=true;
   content.append(status,list,more,preview);
-  let page=1,snapshot=null,busy=false;
+  let page=1,snapshot=null,busy=false,restoring=false,restoreButton;
   const live=()=>dialog.open && dialog.isConnected && isCurrent();
   const versionLabel=version=>version.unavailable===true?t.unavailable:version.markdown===null?t.deleted:t.saved;
   function select(version) {
     if(!live())return;
+    restoreButton=null;
     preview.replaceChildren(element("h3",versionLabel(version)));
     if(version.unavailable===true || version.markdown===null)return;
     const text=element("pre",version.markdown);
@@ -57,13 +58,14 @@ export function showNoteHistory({locale,trigger,load,currentText,pending,canRest
         element("h4",t.after),element("pre",diff.added.map(line=>"+ "+line).join("\n")));
     });
     preview.append(comparison);
-    const button=element("button",t.restore);button.type="button";button.disabled=!canRestore();
+    const button=element("button",t.restore);button.type="button";restoreButton=button;
+    button.disabled=restoring || !canRestore();
     button.onclick=async()=>{
-      if(!live() || !canRestore() || !window.confirm(t.confirm))return;
-      button.disabled=true;
+      if(!live() || restoring || !canRestore() || !window.confirm(t.confirm))return;
+      restoring=true;button.disabled=true;
       try{await restore(version.markdown);dialog.close();}
       catch{if(live())status.textContent=t.failed;}
-      finally{button.disabled=!canRestore();}
+      finally{restoring=false;if(restoreButton)restoreButton.disabled=!canRestore();}
     };
     preview.append(button);
   }
