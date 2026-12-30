@@ -34,6 +34,10 @@ RUN = {
 CHECKS = [{"name": g, "status": "completed", "conclusion": "success",
            "app": {"id": m.ACTIONS_APP}} for g in m.GATES.values()]
 
+# Exact report-only check identity observed on PR #128.
+CODERABBIT_SKIP = {"name": "CodeRabbit", "status": "completed", "conclusion": "skipped",
+                   "app": {"id": 347564, "slug": "coderabbitai"}}
+
 
 class FakeAPI:
     def __init__(self):
@@ -225,6 +229,87 @@ class DependencyAutomergeTests(unittest.TestCase):
             api.checks[0].update(change)
             m.run(api)
             self.assertFalse(api.writes)
+
+    def test_optional_coderabbit_skip_does_not_block_merge(self):
+        for api in (FakeAPI(), self.agent_api()):
+            with self.subTest(branch=api.pr["head"]["ref"]):
+                api.checks.append(deepcopy(CODERABBIT_SKIP))
+                m.run(api)
+                self.assertEqual(api.writes, [
+                    ("/pulls/61/merge", "PUT", {"sha": HEAD, "merge_method": "squash"})])
+
+    def test_required_check_skip_still_blocks_even_with_optional_skip(self):
+        for gate in range(len(CHECKS)):
+            with self.subTest(gate=gate):
+                api = FakeAPI()
+                api.checks[gate]["conclusion"] = "skipped"
+                api.checks.append(deepcopy(CODERABBIT_SKIP))
+                m.run(api)
+                self.assertFalse(api.writes)
+
+    def test_optional_skip_never_applies_to_a_protected_context(self):
+        for field in ("checks", "contexts"):
+            with self.subTest(field=field):
+                api = self.agent_api()
+                api.checks.append(deepcopy(CODERABBIT_SKIP))
+                required = api.protection["required_status_checks"]
+                if field == "checks":
+                    required["checks"].append({"context": "CodeRabbit", "app_id": 347564})
+                else:
+                    required["contexts"] = ["CodeRabbit"]
+                m.run(api)
+                self.assertFalse(api.writes)
+
+    def test_protection_change_before_merge_rechecks_optional_skip(self):
+        api = self.agent_api()
+        api.checks.append(deepcopy(CODERABBIT_SKIP))
+        request = api.request
+        reads = 0
+
+        def changed(path, method="GET", data=None):
+            nonlocal reads
+            result = request(path, method, data)
+            if path == "/branches/master/protection":
+                reads += 1
+                if reads > 1:
+                    result = deepcopy(result)
+                    result["required_status_checks"]["checks"].append(
+                        {"context": "CodeRabbit", "app_id": 347564})
+            return result
+
+        api.request = changed
+        m.run(api)
+        self.assertEqual(reads, 2)
+        self.assertFalse(api.writes)
+
+    def test_unknown_or_mismatched_skipped_checks_are_blocked(self):
+        for change in ({"name": "Other"}, {"app": {"id": m.ACTIONS_APP}},
+                       {"app": None}, {"name": "OSV Scanner"}):
+            with self.subTest(change=change):
+                api = self.agent_api()
+                api.checks.append({**CODERABBIT_SKIP, **change})
+                m.run(api)
+                self.assertFalse(api.writes)
+
+    def test_coderabbit_non_skip_unsuccessful_states_still_block(self):
+        for status, conclusion in (
+            ("completed", "failure"), ("completed", "cancelled"),
+            ("completed", "neutral"), ("completed", "timed_out"),
+            ("completed", "action_required"), ("in_progress", None),
+            ("queued", None), ("in_progress", "skipped"),
+        ):
+            with self.subTest(status=status, conclusion=conclusion):
+                api = self.agent_api()
+                api.checks.append({**CODERABBIT_SKIP, "status": status, "conclusion": conclusion})
+                m.run(api)
+                self.assertFalse(api.writes)
+
+    def test_optional_skip_cannot_substitute_for_a_missing_gate(self):
+        api = self.agent_api()
+        api.checks.pop()
+        api.checks.append(deepcopy(CODERABBIT_SKIP))
+        m.run(api)
+        self.assertFalse(api.writes)
 
     def test_master_changes_between_read_and_merge(self):
         request = self.api.request
@@ -443,6 +528,13 @@ class RebaseQueueTests(unittest.TestCase):
 
     def test_previously_green_stale_pr_jumps_older_failed_pr(self):
         self.older.runs["pr-verification.yml"][0]["conclusion"] = "failure"
+        m.run(self.api)
+        self.assertEqual(self.api.writes, [
+            ("/issues/62/comments", "POST", {"body": "@dependabot rebase"})])
+
+    def test_optional_report_skip_preserves_green_rebase_priority(self):
+        self.older.runs["pr-verification.yml"][0]["conclusion"] = "failure"
+        self.newer.checks.append(deepcopy(CODERABBIT_SKIP))
         m.run(self.api)
         self.assertEqual(self.api.writes, [
             ("/issues/62/comments", "POST", {"body": "@dependabot rebase"})])
