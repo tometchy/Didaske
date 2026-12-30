@@ -9,6 +9,7 @@ import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
 import { readWordStudy } from "./word-study.js";
 import { mountSearch } from "./search-ui.js";
+import { searchParts } from "./search-query.js";
 import { beginSearchActivity } from "./search-activity.js";
 import { beginContinuousActivity, observeChapterBounds, setAnnotationPlaceholders, clearAnnotations, renderAnnotations } from "./reader-loading.js";
 import { mountDownloads } from "./downloads.js";
@@ -28,6 +29,7 @@ const read = native ? nativeRead : webRead;
 const workspace = createReadingPanes(app, {
   load, read, onError:errorBox,
   native,
+  onChaptersLoaded:()=>applyLayers(),
   mountPage(root,route,active) {
     const main=root.querySelector("main");
     if (native) tagTools(main,route,true);
@@ -36,6 +38,7 @@ const workspace = createReadingPanes(app, {
         if (main?.isConnected) notes.mountNotes(main,route.locale,{native,application:route.kind==="application"});
       }).catch(errorBox);
     }
+    if (route.kind==="literature")void import("./private-library.js").then(module=>module.mountPrivateLibrary(main,route.locale)).catch(()=>{});
     if (!native && route.kind==="application") void mountDownloads(root,route.locale);
     if (native) void nativeUpdates.then(updater=>updater.mountDesktopUpdater(route.locale,route.kind==="application" && main?.isConnected ? main : null)).catch(errorBox);
     // Active pages are annotated after navigation/initial scroll restoration.
@@ -62,7 +65,7 @@ const workspace = createReadingPanes(app, {
         const alternate=document.querySelector('link[hreflang="'+lang+'"]');
         if(alternate)alternate.href=new URL(documentPath({...page,locale:lang==="x-default"?"pl":lang}),publicOrigin).href;
       }
-      mountSearch(app,page,read);
+      mountSearch(app,page,read,openSearchResult);
     }
   },
   mountDetail(root, route) {
@@ -106,9 +109,13 @@ function staticModel(doc,route) {
 }
 async function load(route,continuous=false,onBounds=()=>{}) {
   if (continuous && route.kind === "chapter") {
-    const {view} = await import("./views/reader.js");
-    const vm = await view(route,observeChapterBounds(read,route,onBounds),layers,true);
-    return {html:chrome(route,vm),...vm};
+    // Render the explicitly requested chapter first. Surroundings are read
+    // only after that chapter is mounted in its own reading pane.
+    const first = await load(route,false);
+    return {...first, surroundings: first.missing ? undefined : async bounds=>{
+      const {view} = await import("./views/reader.js");
+      return view(route,observeChapterBounds(read,route,bounds),layers,true);
+    }};
   }
   const url = localized(route,route.locale);
   if (cache.has(url) && route.kind!=="search" && !(route.kind==="chapter" && route.source==="TR")) return cache.get(url);
@@ -239,10 +246,10 @@ function tagTools(root,route,page) {
     }
   }).catch(errorBox);
 }
-function metadata(route, data) {
-  mountSearch(app, route, read);
+function metadata(route, data, mount=true) {
+  mountSearch(app, route, read,openSearchResult);
   document.documentElement.lang = route.locale;
-  workspace.mount(route,data);
+  if(mount) workspace.mount(route,data);
   // A static document can receive its first detail activation while startup
   // is still reading preferences. Replay only the latest request for this
   // document after the reading panes and initial scroll restoration exist.
@@ -267,6 +274,16 @@ function metadata(route, data) {
   set('meta[name="description"]',"meta",{name:"description",content:data.description ?? data.title});
   set('meta[name="robots"]',"meta",{name:"robots",content:["search","literatureFilter"].includes(route.kind) ? "noindex,follow" : "index,follow"});
 }
+function rememberNavigationOrigin(mode,options) {
+  if ((mode==="push" || options.historyIndex!==undefined) && !options.switching) {
+    saveScroll();
+    if(options.returnDetail){state.returnDetail=options.returnDetail;record();}
+  }
+}
+function restoreNavigationDetail(mode) {
+  if(mode==="restore" && state.returnDetail)workspace.current().detail=state.returnDetail;
+}
+function openSearchResult(url){return navigate(url).catch(errorBox);}
 async function navigate(url, mode="push", options={}) {
   let target=parseRoute(url); if (!target) return;
   for(const dialog of document.querySelectorAll("dialog.compact-dialog[open]")) if(!dialog.classList.contains("search-dialog") || target.kind!=="search")dialog.close();
@@ -279,6 +296,29 @@ async function navigate(url, mode="push", options={}) {
   const explicitContinuous=new URL(url,location.href).searchParams.get("continuous")==="1";
   if (explicitContinuous) workspace.current().continuous=true;
   const continuous = workspace.current().continuous;
+  if (continuous && !options.switching && !options.editionChoice && !options.keepScroll && workspace.canJump(target)) {
+    try {
+      const current=new URL(location.href), destination=new URL(url,location.href);
+      destination.searchParams.set("continuous","1");
+      if(mode==="push" && !destination.searchParams.has("sel") && current.searchParams.has("sel"))
+        destination.searchParams.set("sel",current.searchParams.get("sel"));
+      url=destination.pathname+destination.search+destination.hash;
+      rememberNavigationOrigin(mode,options);
+      workspace.visit(url,mode==="restore" ? "replace" : mode,options.historyIndex ?? (mode==="restore" ? state.historyIndex : undefined));
+      if(mode!=="restore")state={tab:workspace.current().id,historyIndex:workspace.historyIndex(),scroll:options.offset};
+      record(mode==="push"?"pushState":"replaceState",url);
+      restoreNavigationDetail(mode);
+      page=target;
+      workspace.jumpExisting(target,url,options.anchor ?? state.anchor,state.scroll);
+      const title=workspace.current().title;
+      const doc=new DOMParser().parseFromString(chrome(target,{title,group:"catalog",body:""}),"text/html");
+      app.querySelector("#reader > header")?.replaceWith(doc.querySelector("#reader > header"));
+      metadata(target,{title,description:title},false);
+      workspace.reopenSavedDetail(target);
+      saveScroll();
+      return;
+    }finally{finishSearch();pendingNavigation=0;}
+  }
   let activity = beginContinuousActivity(root,page ?? parseRoute(location.href),target,continuous,catalog[target.locale]);
   try {
   let next = await load(target,continuous,activity.bounds);
@@ -304,20 +344,14 @@ async function navigate(url, mode="push", options={}) {
     await setPreference("reader-edition", choice.key, choice.value).catch(()=>{});
     if (generation!==version) return;
   }
-  if ((mode==="push" || options.historyIndex!==undefined) && !options.switching) {
-    saveScroll();
-    if (options.returnDetail) {
-      state.returnDetail = options.returnDetail;
-      record();
-    }
-  }
+  rememberNavigationOrigin(mode,options);
   if (mode!== "restore") workspace.visit(url,mode,options.historyIndex);
   else workspace.visit(url,"replace",state.historyIndex);
   if (mode!=="restore") {
     state={tab:workspace.current().id,historyIndex:workspace.historyIndex(),scroll:options.keepScroll ? state.scroll : options.offset};
     record(mode==="push" ? "pushState" : "replaceState",url);
   }
-  if (mode === "restore" && state.returnDetail) workspace.current().detail = state.returnDetail;
+  restoreNavigationDetail(mode);
   page=target;
   for(const dialog of document.querySelectorAll("dialog.search-dialog[open]"))dialog.close();
   if (document.querySelector("#reader") && window.up) {
@@ -393,9 +427,13 @@ document.addEventListener("keydown",event=>{
 document.addEventListener("submit",event=>{
   if (!event.target.matches("form.search")) return;
   event.preventDefault();
-  if (event.target.hasAttribute("data-search-pending")) return;
+  const data=new FormData(event.target);
+  // Never rely only on a modal's asynchronous rendering state to decide
+  // whether a private search may become a public navigation URL.
+  if (event.target.hasAttribute("data-search-pending") || event.target.dataset.privateSearch==="true" ||
+      ["notes","books"].includes(searchParts(String(data.get("q")??"")).filters.in)) return;
   const url=new URL(event.target.action);
-  url.search=new URLSearchParams(new FormData(event.target));
+  url.search=new URLSearchParams(data);
   navigate(url).catch(errorBox);
 }, true);
 // The reader restores its own snapshot-backed history, including while offline.
@@ -453,13 +491,13 @@ async function start() {
   else {
     // Direct search links must expose the same visible busy control before
     // awaiting the cold database, not after the results have arrived.
-    if (route.kind === "search") mountSearch(app, route, read);
+    if (route.kind === "search") mountSearch(app, route, read,openSearchResult);
     await navigate(location.href,"restore",{preferEdition:true});
   }
 }
 // Static chrome is already interactive before asynchronous preference restoration.
 const initialRoute=parseRoute(location.href);
-if(initialRoute)mountSearch(app,initialRoute,read);
+if(initialRoute)mountSearch(app,initialRoute,read,openSearchResult);
 start().then(() => {
   if (!native) scheduleSearchWarmup({literatureFirst: ["literature","literatureFilter","fathers","author","work","passage"].includes(page?.kind) || page?.kind?.startsWith("literary")});
 }).catch(errorBox);

@@ -1,5 +1,5 @@
 export const maxSearchLength = 320;
-const qualifier = /^(translation|book|lang|in|author|work|edition):([\p{L}\p{N}_.-]+)(?=\s|$)/iu;
+const qualifier = /^(translation|book|chapter|lang|in|author|work|edition):([\p{L}\p{N}_.-]+)(?=\s|$)/iu;
 const operators = new Set(["AND", "OR", "NOT"]);
 
 export function searchParts(query, completedOnly = false) {
@@ -68,19 +68,22 @@ export function mergeSearchFilters(defaults, explicit, inheritedLanguage = false
   // Replacing a parent invalidates its old children. A qualifier supplied
   // in the same selection still wins, even for a reused edition identifier.
   const changed = key => explicit[key] && explicit[key] !== defaults[key];
+  if (changed("book")) delete filters.chapter;
   if (changed("author")) delete filters.work;
   if (changed("author") || changed("work")) delete filters.edition;
   if (inheritedLanguage && ["in","translation","author","work","edition"].some(changed)) {
     delete filters.lang;
   }
-  const bible = explicit.in === "bible" || explicit.translation || explicit.book;
+  if(["notes","books"].includes(explicit.in))return {in:explicit.in};
+  if(["notes","books"].includes(filters.in) && ["in","translation","book","chapter","lang","author","work","edition"].some(key=>explicit[key]))delete filters.in;
+  const bible = explicit.in === "bible" || explicit.translation || explicit.book || explicit.chapter;
   const literature = explicit.in === "literature" || explicit.author || explicit.work || explicit.edition;
   if (bible && !literature) {
     for (const key of ["author","work","edition"]) delete filters[key];
     if (filters.in === "literature") delete filters.in;
   }
   if (literature && !bible) {
-    for (const key of ["translation","book"]) delete filters[key];
+    for (const key of ["translation","book","chapter"]) delete filters[key];
     if (filters.in === "bible") delete filters.in;
   }
   return {...filters, ...explicit};

@@ -395,6 +395,8 @@ pub fn run() {
             github::github_open_installation,
             github::github_list_notes,
             github::github_get_note,
+            github::github_note_history,
+            github::github_note_search_page,
             github::github_put_note,
             github::tags::github_tag_access,
             github::tags::github_get_tag,

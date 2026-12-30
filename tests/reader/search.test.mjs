@@ -153,3 +153,14 @@ test("Strong identifiers and grammar codes search annotated Greek words", () => 
   const hasStrong = db.prepare("SELECT 1 FROM strong_tokens WHERE book_id=? AND chapter=? AND verse=? AND strong=26");
   assert.ok(exact.length && exact.every(hit => hasStrong.get(hit.target,hit.chapter,hit.verse)));
 });
+
+test("Chapter filter scopes both the exact result count and ranked page to one book chapter",async()=>{
+  const params=[searchExpression("mił",true),"TNP","J",null,3];
+  const scoped=await readSearchPage(read,[{id:"core",query:"chapterBibleSearch",params}]);
+  assert.ok(scoped.total>0);
+  assert.ok(scoped.hits.core.every(hit=>hit.target==="J" && hit.chapter===3 && hit.source_id==="TNP"));
+  assert.deepEqual(searchParts("book:J chapter:3 mił"),{filters:{book:"J",chapter:"3"},text:"mił"});
+  assert.deepEqual(mergeSearchFilters({book:"J",chapter:"3"},{book:"Mt"}),{book:"Mt"});
+  assert.deepEqual(mergeSearchFilters({in:"bible",book:"J",chapter:"3"},{in:"notes"}),{in:"notes"});
+  assert.ok(read("searchChapters",["TNP","J"]).some(row=>row.chapter===3));
+});

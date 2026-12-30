@@ -152,3 +152,25 @@ test('Contextual tools and adjacent literature and dictionary content',async ({p
   await expect.poll(()=>page.url()).not.toBe(initial);
   await expect(page).toHaveURL(/\/Dictionary\//);
 });
+
+for(const locale of ['pl','en']){
+  test('Bible catalog has the same always-visible edition and location toolbar '+locale,async({page})=>{
+    await page.goto('/'+locale+'/Biblia/');
+    const toolbar=page.locator('[data-pane=main] .content-navigation');
+    await expect(toolbar).toBeVisible();
+    await expect(toolbar.locator('.edition-switcher summary')).toBeVisible();
+    await expect(page.locator('main > .page > [data-body] > .edition-switcher')).toHaveCount(0);
+    await expect(toolbar.locator('[data-content-next]')).toBeDisabled();
+    await toolbar.locator('[data-choose-place]').click();
+    await expect(page.locator('dialog .location-options a[href*="/J/"]')).toBeVisible();
+  });
+}
+test('Notes import control and editor do not overflow even at 320 pixels',async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  await page.goto('/en/Notes/');
+  const panel=page.locator('.private-notes');
+  await panel.getByRole('button',{name:'My first note'}).click();
+  await panel.locator('textarea').fill('x'.repeat(2000));
+  const region=page.locator('[data-pane=main] .reading-pane-body');
+  await expect.poll(()=>region.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+});
