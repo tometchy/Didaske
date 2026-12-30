@@ -138,13 +138,21 @@ module.exports = [
     await page.locator('.passage[data-chapter="21"]').waitFor({state:'attached',timeout:45000});
     await page.locator('.passage[data-chapter="3"]').scrollIntoViewIfNeeded();
   }],
+  ['native-notes-direct', '/Notes/', async page => {
+    await page.locator('.private-notes button').first().waitFor({state:'visible'});
+  }, notesFixture(false)],
   ['native-note-history', '/Notes/', async page => {
     const panel=page.locator('.private-notes');
     await panel.getByRole('button',{name:/Synthetic study note/}).click();
-    const history=panel.getByRole('button',{name:/^History$|^Historia$/});
+    // Opening a note loads the editor asynchronously. Wait for it before
+    // testing whether the build has history; the base has no history control.
+    await panel.locator('textarea').waitFor();
+    const history=panel.getByRole('button',{name:/^History$|^Historia zmian$/});
     if(await history.count()) {
       await history.click();
-      await page.locator('dialog.note-history').getByRole('button',{name:/Earlier version/}).click();
+      const dialog=page.locator('dialog.note-history');
+      await dialog.getByRole('button',{name:/Earlier version/}).click();
+      await dialog.locator('pre').first().waitFor({state:'visible'});
     }
   }, notesFixture(true)],
   ['private-book-import', '/Teksty/', async page => {

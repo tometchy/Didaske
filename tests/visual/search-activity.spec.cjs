@@ -56,7 +56,11 @@ for (const locale of ['pl','en']) {
     await expect(page.locator('[data-open-search]')).toBeVisible();
     await expect(page.locator('main form.search')).toHaveCount(0);
     await expect(page.locator('.search-count')).toBeVisible();
-    const results = page.locator('main .hits li a');
+    // Count result rows and their one primary passage link, not the
+    // newly available comparison, word and footnote links within each row.
+    const rows = page.locator('main .hits > li');
+    const results = rows.locator(':scope > a');
+    await expect(rows).toHaveCount(50);
     await expect(results).toHaveCount(50);
     const first = await results.evaluateAll(links => links.map(a=>a.href));
     await page.screenshot({path:testInfo.outputPath(locale+'-search-results.png'),animations:'disabled'});
@@ -70,6 +74,7 @@ for (const locale of ['pl','en']) {
     await page.evaluate(() => window.__searchGate.release());
     await expect(page).toHaveURL(/[?&]page=2(?:&|$)/);
     await expect(activity).toHaveCount(0);
+    await expect(rows).toHaveCount(50);
     await expect(results).toHaveCount(50);
     const second = await results.evaluateAll(links => links.map(a=>a.href));
     expect(new Set([...first,...second]).size).toBe(100);
