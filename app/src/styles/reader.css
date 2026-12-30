@@ -291,6 +291,10 @@ dialog.magnifier { max-height:80dvh; height:var(--floating-height,fit-content); 
   display:inline-block; padding-block:.16rem; font:600 1.05rem/1.5 Georgia,"DejaVu Serif",serif;
 }
 .word-inflection { margin-block:.25rem; overflow-wrap:anywhere; }
+/* When collapsed, use the remaining space beside the last family row;
+   the expanded section still starts on its own line. On narrower views
+   the inline block wraps naturally instead of overflowing the dock. */
+.word-inflection:not([open]) { display:inline-block; margin:0; margin-inline-start:.35rem; vertical-align:baseline; max-width:100%; }
 .word-inflection summary { cursor:pointer; font-weight:600; }
 .word-inflection b { font-weight:500; }
 .word-inflection small { display:block; }
