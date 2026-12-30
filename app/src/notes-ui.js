@@ -226,6 +226,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
           }});
       },editor);
       trigger.disabled=!session || !connected;
+      if(trigger.disabled)trigger.title=locale==="pl"?"Historia jest niedostępna bez połączenia.":"History is unavailable offline.";
     }
     button(t.exportText, () => download(text.value,row.path.split("/").pop(),"text/markdown;charset=utf-8"),editor);
     if (anonymous) {
@@ -355,8 +356,8 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
       button(t.logout, async () => {
         renderGeneration++;
         await invoke("github_logout");
-        notifyAccountChange();
         await setPreference("notes","offlineAccount",null);
+        notifyAccountChange();
         connected=false; attemptedAccount=null; waitingConsent=false; await show();
       });
       if (!connected) {

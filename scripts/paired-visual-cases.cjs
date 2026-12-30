@@ -149,7 +149,7 @@ module.exports = [
   }, notesFixture(true)],
   ['private-book-import', '/Teksty/', async page => {
     const library=page.locator('.private-library');
-    if(await library.count()) {
+    if(await library.waitFor({state:"attached",timeout:2000}).then(()=>true).catch(()=>false)) {
       await library.locator('summary').click();
       await library.locator('input[type=file]').setInputFiles(require('node:path').resolve(__dirname,'../tests/fixtures/private-book.epub'));
       await library.locator('pre').waitFor();

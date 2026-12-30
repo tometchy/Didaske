@@ -34,13 +34,16 @@ export function mountSearch(root, route, read) {
     let version=0,timer,working=false,queued=null,privateIndex=null,privateVersion=0,allPrivate=false,privateKind=null;
     const invalidatePrivate=()=>{privateVersion++;privateIndex=null;if(form.dataset.privateSearch==="true"){version++;preview.replaceChildren();}};
     window.addEventListener("didaske-github-session",invalidatePrivate);
+    const sessionChannel=typeof BroadcastChannel==="function"?new BroadcastChannel("didaske-github-session"):null;
+    sessionChannel?.addEventListener("message",invalidatePrivate);
     async function showPrivate(task){
       const privateRequest=privateVersion;
-      const {privateNotesIndex,privateBooksIndex,searchPrivateIndex,requestPrivateNote,requestPrivateBook}=await privateSearch();
+      const {privateNotesIndex,privateBooksIndex,searchPrivateIndex,requestPrivateNote,requestPrivateBook,privateIndexCurrent}=await privateSearch();
       const kind=searchParts(task.query).filters.in;
       if(privateKind!==kind){privateKind=kind;privateIndex=null;}
-      if(!privateIndex)privateIndex=kind==="books"?await privateBooksIndex():await privateNotesIndex(()=>dialog.open && privateVersion===privateRequest);
-      if(!privateIndex || task.version!==version || !dialog.open || privateVersion!==privateRequest)return;
+      const index=privateIndex ?? (kind==="books"?await privateBooksIndex():await privateNotesIndex(()=>dialog.open && privateVersion===privateRequest));
+      if(!index || !await privateIndexCurrent(index,kind) || task.version!==version || !dialog.open || privateVersion!==privateRequest)return;
+      privateIndex=index;
       const result=searchPrivateIndex(privateIndex,searchParts(task.query).text,locale,allPrivate?Number.MAX_SAFE_INTEGER:8);
       preview.replaceChildren();
       const status=document.createElement("p");status.setAttribute("role","status");
@@ -50,7 +53,11 @@ export function mountSearch(root, route, read) {
         const button=document.createElement("button");button.type="button";button.className="private-search-hit";
         const title=document.createElement("strong"),snippet=document.createElement("span");
         title.textContent=hit.title;snippet.textContent=hit.preview;button.append(title,snippet);
-        button.onclick=()=>{
+        button.onclick=async()=>{
+          if(!dialog.open || task.version!==version || privateVersion!==privateRequest || !await privateIndexCurrent(index,kind)) {
+            invalidatePrivate();return;
+          }
+          if(!dialog.open || privateVersion!==privateRequest)return;
           if(kind==="books")requestPrivateBook(hit);else requestPrivateNote(hit);
           const anchor=document.createElement("a");anchor.href=pathFor({kind:kind==="books"?"literature":"personalNotes",locale});
           preview.append(anchor);anchor.click();
@@ -89,7 +96,7 @@ export function mountSearch(root, route, read) {
       version++;queued=null;clearTimeout(timer);
       if(all.disabled)preview.textContent=t.searchSearching;
     });
-    const close=()=>{version++;queued=null;clearTimeout(timer);observer.disconnect();cleanup();window.removeEventListener("didaske-github-session",invalidatePrivate);privateVersion++;privateIndex=null;};
+    const close=()=>{version++;queued=null;clearTimeout(timer);observer.disconnect();cleanup();sessionChannel?.close();window.removeEventListener("didaske-github-session",invalidatePrivate);privateVersion++;privateIndex=null;};
     dialog.addEventListener("close",close,{once:true});
     const viewport=window.visualViewport;
     const resize=()=>{

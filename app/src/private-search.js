@@ -56,22 +56,22 @@ export async function hasPrivateBooks(){return Boolean((await privateBooks(await
 export async function privateBooksIndex(){
   const scope=await bookScope(),books=await privateBooks(scope);
   if(await bookScope()!==scope)return null;
-  return {partial:false,documents:books.flatMap(book=>book.sections.map((part,section)=>indexPrivateNote({
+  return {scope,partial:false,documents:books.flatMap(book=>book.sections.map((part,section)=>indexPrivateNote({
     scope,id:book.id,section,bookTitle:book.title+(part.title?" · "+part.title:""),markdown:part.text
   })))};
 }
 export {requestPrivateBook};
 export async function privateNotesIndex(isCurrent=()=>true) {
   const {binding,online,authorized}=await context();
-  const result={documents:[],partial:false,binding};
+  const result={documents:[],partial:false,binding,authorized:Boolean(authorized),remote:false};
   if(!binding){
     if(!authorized)result.documents=(await getPreference("notes-local","v1")??[])
       .filter(row=>validPath(row.path)).map(row=>indexPrivateNote({path:row.path,markdown:row.markdown,binding:null}));
-    return result;
+    return isCurrent() && await privateIndexCurrent(result,"notes") ? result:null;
   }
   const pending=(await getPending(binding.accountId)).filter(row=>row.kind==="note-upsert" && row.repositoryId===binding.repositoryId && row.branch===binding.branch && validPath(row.path));
   result.documents=pending.map(row=>indexPrivateNote({path:row.path,markdown:row.markdown,binding}));
-  if(!online){result.partial=true;return result;}
+  if(!online){result.partial=true;return isCurrent() && await privateIndexCurrent(result,"notes") ? result:null;}
   const seen=new Set(pending.map(row=>row.path));
   try{
     let page=1,snapshot=null;
@@ -88,6 +88,7 @@ export async function privateNotesIndex(isCurrent=()=>true) {
     }while(true);
     const fresh=await context();
     if(!fresh.online || JSON.stringify(fresh.binding)!==JSON.stringify(binding))return null;
+    result.remote=true;
   }catch{
     // Do not display previously read remote documents after revocation or
     // an incomplete snapshot. Only the same account's local draft remains.
@@ -95,7 +96,15 @@ export async function privateNotesIndex(isCurrent=()=>true) {
     result.partial=true;
     try{const fresh=await context();if(JSON.stringify(fresh.binding)!==JSON.stringify(binding))return null;}catch{return null;}
   }
-  return isCurrent()?result:null;
+  return isCurrent() && await privateIndexCurrent(result,"notes") ? result:null;
+}
+export async function privateIndexCurrent(index,kind){
+  try{
+    if(kind==="books")return await bookScope()===index.scope;
+    const fresh=await context();
+    return JSON.stringify(fresh.binding)===JSON.stringify(index.binding) &&
+      Boolean(fresh.authorized)===Boolean(index.authorized) && (!index.remote||fresh.online);
+  }catch{return false;}
 }
 
 export function searchPrivateIndex(index,query,locale,limit=8){

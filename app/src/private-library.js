@@ -25,20 +25,20 @@ export async function mountPrivateLibrary(parent,locale){
   const input=el("input");input.type="file";input.accept=".epub,application/epub+zip";
   const label=el("label",t.add);label.append(input);
   panel.append(el("summary",t.title),el("p",t.local),label,status,list,reader);body.prepend(panel);
-  const active=async()=>body.isConnected&&await bookScope()===scope;
+  const active=async()=>await bookScope()===scope&&panel.isConnected;
   function show(book,index){
     const part=book.sections[index];if(!part)return;
     panel.open=true;reader.replaceChildren(el("h3",book.title),el("h4",part.title||t.section+" "+(index+1)));
     const select=el("select");select.setAttribute("aria-label",t.section);
     book.sections.forEach((section,i)=>{const option=el("option",section.title||t.section+" "+(i+1));option.value=String(i);select.append(option);});
-    select.value=String(index);select.onchange=()=>show(book,Number(select.value));reader.append(select,el("pre",part.text));
+    select.value=String(index);select.onchange=async()=>{if(await active())show(book,Number(select.value));};reader.append(select,el("pre",part.text));
   }
   async function render(){
     const books=await privateBooks(scope);if(!await active())return;
     list.replaceChildren();if(!books.length)list.append(el("p",t.empty));
     for(const book of books){
       const row=el("div"),open=el("button",book.title),remove=el("button",t.remove);
-      open.type=remove.type="button";open.onclick=()=>show(book,0);
+      open.type=remove.type="button";open.onclick=async()=>{if(await active())show(book,0);};
       remove.onclick=async()=>{if(window.confirm(t.confirm)&&await active()){await updatePrivateBooks(scope,book,true);reader.replaceChildren();await render();}};
       row.append(open,remove);list.append(row);
     }
@@ -50,13 +50,22 @@ export async function mountPrivateLibrary(parent,locale){
   }
   input.onchange=async()=>{
     const file=input.files[0];if(!file)return;input.disabled=true;status.textContent=t.loading;
-    try{const book=await importEpub(file);if(await active()){await updatePrivateBooks(scope,book);await render();show(book,0);status.textContent="";}}
+    try{const book=await importEpub(file);if(await active()){await updatePrivateBooks(scope,book);await render();if(await active()){show(book,0);status.textContent="";}}}
     catch{if(body.isConnected)status.textContent=t.failed;}
     finally{input.value="";input.disabled=false;}
   };
-  window.addEventListener("didaske-github-session",function changed(){
-    window.removeEventListener("didaske-github-session",changed);panel.remove();
+  const channel=typeof BroadcastChannel==="function"?new BroadcastChannel("didaske-github-session"):null;
+  const observer=new MutationObserver(()=>{if(!panel.isConnected)dispose();});
+  function dispose(){
+    window.removeEventListener("didaske-github-session",changed);channel?.close();observer.disconnect();
+  }
+  function changed(){
+    if(!panel.isConnected){dispose();return;}
+    dispose();panel.remove();
     if(body.isConnected)void mountPrivateLibrary(parent,locale).catch(()=>{});
-  });
+  }
+  window.addEventListener("didaske-github-session",changed);
+  channel?.addEventListener("message",changed);
+  observer.observe(document.body,{childList:true,subtree:true});
   await render();
 }
