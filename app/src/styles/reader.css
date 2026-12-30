@@ -428,8 +428,7 @@ body:has(#word-table tr:target) #app{display:none}
 .compact-nav { display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:clamp(0px,1vw,.75rem); padding:.25rem clamp(.25rem,2vw,1.5rem); max-width:76rem; }
 .compact-nav > :is(a,.brand) { display:flex; flex:none; align-items:center; justify-content:center; min-height:44px; margin:0; border-radius:.2rem; }
 .compact-nav .brand { font-size:clamp(1.25rem,5.1vw,2.1rem); padding:0 .15rem; color:#fcf8ed; border-bottom:2px solid transparent; }
-.compact-nav .nav-icon { flex:0 1 4.7rem; min-width:0; flex-direction:column; gap:1px; font-size:clamp(.62rem,2.45vw,.8rem); padding:.18rem .22rem; white-space:nowrap; }
-.compact-nav .nav-action { width:44px; padding:0; }
+.compact-nav .nav-icon { flex:0 1 4.7rem; min-width:max-content; flex-direction:column; gap:1px; font-size:clamp(.62rem,2.45vw,.8rem); padding:.18rem .22rem; white-space:nowrap; }
 /* Keep the primary actions adjacent and aligned to the header's left edge
    on roomy screens. The phone retains its space-distributed touch targets. */
 @media (min-width:40rem) {
@@ -476,7 +475,6 @@ body:has(#word-table tr:target) #app{display:none}
 .location-options a { padding:.55rem; background:#fffdf7; border:1px solid var(--rule); border-radius:.25rem; text-decoration:none; overflow-wrap:anywhere; }
 @media(max-width:360px) {
   .compact-nav .brand { font-size:1.2rem; }
-  .compact-nav .nav-action { width:40px; }
   .compact-nav .nav-icon { padding-inline:.1rem; }
 }
 .search-dialog { width:min(42rem,calc(100% - .8rem)); max-height:calc(var(--search-height,100dvh) - .8rem); padding:.5rem; overflow:auto; top:var(--search-center,50%); bottom:auto; margin-block:0; transform:translateY(-50%); }
