@@ -132,3 +132,45 @@ for (const existing of [false,true]) {
       ['# Edited example','# Another offline note',...(existing?['# Existing private note']:[])].sort());
   });
 }
+
+test('History preview does not edit the note; restoring uses the normal non-forced save',async({page})=>{
+  await page.addInitScript(()=>{
+    const account={id:71,login:'reader-test'},path='kdzj/notes/12c82c6d-51c5-414a-b9f4-c40c20ac095c.md';
+    let current={markdown:'# New version',blobSha:'a'.repeat(40)};
+    window.historyFixture={writes:[]};
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==='desktop_update_channel')return false;
+      if(command==='read_public')return [];
+      if(command==='github_status')return {configured:true,user:account};
+      if(command==='github_notes')return {id:91,ownerId:71,name:'Notes',defaultBranch:'master'};
+      if(command==='github_list_notes')return [{path,blobSha:current.blobSha}];
+      if(command==='github_get_note')return args.path===path?current:null;
+      if(command==='github_note_history'){
+        if(args.path!==path||args.accountId!==71||args.repositoryId!==91||args.branch!=='master')throw Error('wrong scope');
+        return {snapshot:'head',hasMore:args.page===1,versions:[{date:'2026-01-01T10:00:00Z',markdown:args.page===1?'# Old version':'# Earliest version'}]};
+      }
+      if(command==='github_put_note'){
+        if(args.path!==path)throw Error('unrelated note');
+        if(args.baseSha!==current.blobSha)throw Error('conflict');
+        window.historyFixture.writes.push(args);
+        current={markdown:args.markdown,blobSha:'b'.repeat(40)};return current;
+      }
+      throw Error('Unexpected '+command);
+    }}};
+  });
+  await page.goto('/en/Notes/');
+  const panel=page.locator('.private-notes');
+  await panel.getByRole('button',{name:'New version'}).click();
+  await panel.getByRole('button',{name:'History',exact:true}).click();
+  const dialog=page.locator('dialog.note-history');
+  await dialog.getByRole('button',{name:/Old version/}).click();
+  await expect(dialog.locator('pre').first()).toHaveText('# Old version');
+  await expect(panel.locator('textarea')).toHaveValue('# New version');
+  await dialog.getByRole('button',{name:'Load older versions'}).click();
+  await expect(dialog.getByRole('button',{name:/Earliest version/})).toBeVisible();
+  page.once('dialog',d=>d.accept());
+  await dialog.getByRole('button',{name:'Restore as a new version'}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(()=>page.evaluate(()=>window.historyFixture.writes.length)).toBe(1);
+  expect(await page.evaluate(()=>window.historyFixture.writes[0])).toMatchObject({markdown:'# Old version',baseSha:'a'.repeat(40)});
+});

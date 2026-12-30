@@ -28,6 +28,7 @@ const read = native ? nativeRead : webRead;
 const workspace = createReadingPanes(app, {
   load, read, onError:errorBox,
   native,
+  onChaptersLoaded:()=>applyLayers(),
   mountPage(root,route,active) {
     const main=root.querySelector("main");
     if (native) tagTools(main,route,true);
@@ -36,6 +37,7 @@ const workspace = createReadingPanes(app, {
         if (main?.isConnected) notes.mountNotes(main,route.locale,{native,application:route.kind==="application"});
       }).catch(errorBox);
     }
+    if (route.kind==="literature")void import("./private-library.js").then(module=>module.mountPrivateLibrary(main,route.locale)).catch(()=>{});
     if (!native && route.kind==="application") void mountDownloads(root,route.locale);
     if (native) void nativeUpdates.then(updater=>updater.mountDesktopUpdater(route.locale,route.kind==="application" && main?.isConnected ? main : null)).catch(errorBox);
     // Active pages are annotated after navigation/initial scroll restoration.
@@ -106,9 +108,13 @@ function staticModel(doc,route) {
 }
 async function load(route,continuous=false,onBounds=()=>{}) {
   if (continuous && route.kind === "chapter") {
-    const {view} = await import("./views/reader.js");
-    const vm = await view(route,observeChapterBounds(read,route,onBounds),layers,true);
-    return {html:chrome(route,vm),...vm};
+    // Render the explicitly requested chapter first. Surroundings are read
+    // only after that chapter is mounted in its own reading pane.
+    const first = await load(route,false);
+    return {...first, surroundings: first.missing ? undefined : async bounds=>{
+      const {view} = await import("./views/reader.js");
+      return view(route,observeChapterBounds(read,route,bounds),layers,true);
+    }};
   }
   const url = localized(route,route.locale);
   if (cache.has(url) && route.kind!=="search" && !(route.kind==="chapter" && route.source==="TR")) return cache.get(url);
@@ -239,10 +245,10 @@ function tagTools(root,route,page) {
     }
   }).catch(errorBox);
 }
-function metadata(route, data) {
+function metadata(route, data, mount=true) {
   mountSearch(app, route, read);
   document.documentElement.lang = route.locale;
-  workspace.mount(route,data);
+  if(mount) workspace.mount(route,data);
   // A static document can receive its first detail activation while startup
   // is still reading preferences. Replay only the latest request for this
   // document after the reading panes and initial scroll restoration exist.
@@ -279,6 +285,27 @@ async function navigate(url, mode="push", options={}) {
   const explicitContinuous=new URL(url,location.href).searchParams.get("continuous")==="1";
   if (explicitContinuous) workspace.current().continuous=true;
   const continuous = workspace.current().continuous;
+  if (continuous && !options.switching && !options.editionChoice && !options.keepScroll && workspace.canJump(target)) {
+    try {
+      const current=new URL(location.href), destination=new URL(url,location.href);
+      destination.searchParams.set("continuous","1");
+      if(mode==="push" && !destination.searchParams.has("sel") && current.searchParams.has("sel"))
+        destination.searchParams.set("sel",current.searchParams.get("sel"));
+      url=destination.pathname+destination.search+destination.hash;
+      if(mode!=="restore")saveScroll();
+      workspace.visit(url,mode==="restore" ? "replace" : mode,options.historyIndex ?? (mode==="restore" ? state.historyIndex : undefined));
+      if(mode!=="restore")state={tab:workspace.current().id,historyIndex:workspace.historyIndex(),scroll:options.offset};
+      record(mode==="push"?"pushState":"replaceState",url);
+      page=target;
+      workspace.jumpExisting(target,url,options.anchor ?? state.anchor,state.scroll);
+      const title=workspace.current().title;
+      const doc=new DOMParser().parseFromString(chrome(target,{title,group:"catalog",body:""}),"text/html");
+      app.querySelector("#reader > header")?.replaceWith(doc.querySelector("#reader > header"));
+      metadata(target,{title,description:title},false);
+      saveScroll();
+      return;
+    }finally{finishSearch();pendingNavigation=0;}
+  }
   let activity = beginContinuousActivity(root,page ?? parseRoute(location.href),target,continuous,catalog[target.locale]);
   try {
   let next = await load(target,continuous,activity.bounds);
@@ -393,7 +420,7 @@ document.addEventListener("keydown",event=>{
 document.addEventListener("submit",event=>{
   if (!event.target.matches("form.search")) return;
   event.preventDefault();
-  if (event.target.hasAttribute("data-search-pending")) return;
+  if (event.target.hasAttribute("data-search-pending") || event.target.dataset.privateSearch==="true") return;
   const url=new URL(event.target.action);
   url.search=new URLSearchParams(new FormData(event.target));
   navigate(url).catch(errorBox);

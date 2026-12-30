@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {indexPrivateNote,compilePrivateQuery,searchPrivateIndex,requestPrivateNote,takePrivateNote} from "../../app/src/private-search.js";
+import {compareVersions} from "../../app/src/notes-history.js";
+import {readZip} from "../../app/src/private-epub.js";
+const doc=indexPrivateNote({path:"test",markdown:"Łaska i miłość. Dobra wiadomość."});
+test("Private word index supports folding, prefixes, phrases and Boolean operators",()=>{
+  for(const query of ["lask","mił AND dobra",'"dobra wiadomość"','"łaska" NOT gniew','gniew OR mił'])assert.equal(compilePrivateQuery(query)(doc),true,query);
+  for(const query of ["gniew","mił NOT dobra",'"miłość cudowna wiadomość"','"mił"'])assert.equal(compilePrivateQuery(query)(doc),false,query);
+  const hits=searchPrivateIndex({documents:[doc],partial:true},"mił","pl");
+  assert.equal(hits.total,1);assert.equal(hits.partial,true);
+  assert.equal(Object.hasOwn(hits.notes[0],"words"),false);
+});
+test("Private note handoff is one-shot and tied to account, repository and branch",()=>{
+  const binding={accountId:1,repositoryId:2,branch:"main"};
+  requestPrivateNote({path:"test",binding});
+  assert.equal(takePrivateNote({...binding,accountId:2}),null);
+  assert.equal(takePrivateNote(binding),null);
+  requestPrivateNote({path:"test",binding});
+  assert.equal(takePrivateNote(binding),"test");assert.equal(takePrivateNote(binding),null);
+});
+test("History comparison exposes added and removed text without discarding changes",()=>{
+  assert.deepEqual(compareVersions("same\nold\nend","same\nnew\nmore\nend"),{removed:["old"],added:["new","more"],same:false});
+  assert.equal(compareVersions("same","same").same,true);
+  assert.deepEqual(compareVersions("a","a\nb").added,["b"]);
+});
+test("EPUB ZIP reader rejects truncated input and malformed archive metadata",()=>{
+  assert.throws(()=>readZip(new Uint8Array(10)),/INVALID_EPUB/);
+  const malformed=new Uint8Array(22);new DataView(malformed.buffer).setUint32(0,0x06054b50,true);
+  assert.throws(()=>readZip(malformed),/INVALID_EPUB/);
+});

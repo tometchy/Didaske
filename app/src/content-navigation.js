@@ -3,7 +3,7 @@ import { parseRoute, pathFor } from "./routes.js";
 import { esc } from "./views/html.js";
 
 const roots = {
-  chapter:"translation", book:"translation", verse:"catalog",
+  home:"translation", catalog:"translation", translation:"translation", chapter:"translation", book:"translation", verse:"catalog",
   passage:"literature", literaryDivision:"literature", literaryEdition:"literature",
   entry:"dictionary", family:"dictionary", dictionaryLetter:"dictionary", tag:"tags"
 };
@@ -39,6 +39,8 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
   const continuous=body.querySelector(":scope > .continuous");
   const layers=body.querySelector(":scope > .layer-selector");
   const rootKind=roots[kind];
+  const bibleIndex=["home","catalog","translation"].includes(kind);
+  const selectedSource=route.source ?? edition?.dataset.searchContext?.match(/(?:^| )translation:([^ ]+)/)?.[1];
   if (!rootKind && !continuous && !layers && kind!=="personalNotes") return;
   toolbar.hidden=false;
   const control=(name,label,content)=>{
@@ -46,7 +48,7 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
   };
   const prev=control("contentPrevious",t.previous,icon("chevron-left"));
   const next=control("contentNext",t.next,icon("chevron-right"));
-  const place=control("choosePlace",t.choosePlace,'<span>'+esc(region.querySelector("h1")?.textContent ?? entry.title)+'</span>'+icon("chevron-down"));
+  const place=control("choosePlace",t.choosePlace,'<span>'+esc(bibleIndex ? t.chooseBook : region.querySelector("h1")?.textContent ?? entry.title)+'</span>'+icon("chevron-down"));
   place.className="content-place";
   place.setAttribute("aria-label",place.querySelector("span").textContent+" · "+t.choosePlace);
   const tools=control("contextTools",t.contextTools,icon("sliders"));
@@ -81,10 +83,9 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
       const rows=await read("tags"),i=rows.findIndex(r=>r.slug===route.slug);
       if(i>=0)for(const [button,row] of [[prev,rows[i-1]],[next,rows[i+1]]])setNeighbor(button,row&&pathFor({...route,slug:row.slug}));
     } else if(kind==="chapter" && !neighbors && entry.continuous) {
-      const [book]=await read("lookupBook",[route.book]);
-      if(!book)return;
-      const rows=await read("chapters",[route.source,book.book_id]),i=rows.findIndex(r=>r.chapter===route.chapter);
-      if(i>=0)for(const [button,row] of [[prev,rows[i-1]],[next,rows[i+1]]])setNeighbor(button,row&&pathFor({...route,chapter:row.chapter}));
+      const chapters=[...body.querySelectorAll(".passage[data-chapter]")].map(node=>Number(node.dataset.chapter));
+      const i=chapters.indexOf(route.chapter);
+      if(i>=0)for(const [button,chapter] of [[prev,chapters[i-1]],[next,chapters[i+1]]])setNeighbor(button,chapter&&pathFor({...route,chapter}));
     }
   }
   void sameGroup().catch(()=>{});
@@ -92,7 +93,7 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
   place.onclick=()=>{
     if(!rootKind)return;
     const dialog=popup(t.choosePlace,place), content=dialog.querySelector(".dialog-content");
-    const start={...route,kind:rootKind};
+    const start={...route,kind:rootKind,...(rootKind==="translation" && selectedSource ? {source:selectedSource} : {})};
     let version=0;
     async function show(target,back) {
       const request=++version;
@@ -140,7 +141,7 @@ export function mountContentNavigation(toolbar, region, route, entry, {read,load
       const label=summary.textContent;
       const context=edition.dataset.searchContext ?? "";
       const language=context.match(/lang:([^ ]+)/)?.[1];
-      const shortLabel=route.source ?? (context.includes("translation:") ? label.split(" · ")[1] : (language==="grc" ? "GR" : language?.toUpperCase())) ?? label.split(" · ")[1] ?? label;
+      const shortLabel=selectedSource ?? (context.includes("translation:") ? label.split(" · ")[1] : (language==="grc" ? "GR" : language?.toUpperCase())) ?? label.split(" · ")[1] ?? label;
       summary.textContent=shortLabel;
       summary.setAttribute("aria-label",shortLabel+" · "+label);
     }

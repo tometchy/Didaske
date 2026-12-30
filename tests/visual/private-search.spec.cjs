@@ -1,0 +1,32 @@
+const {test,expect}=require('../../app/node_modules/@playwright/test');
+const path=require('node:path');
+test('Local notes search stays in the modal and opens the actual note',async({page})=>{
+  await page.goto('/en/Notes/');
+  const panel=page.locator('.private-notes');
+  await panel.getByRole('button',{name:'My first note'}).click();
+  await panel.locator('textarea').fill('# Unique note\nAn unmistakable local word');
+  await panel.getByRole('button',{name:'Save on this device'}).click();
+  await panel.getByRole('button',{name:'Unique note'}).waitFor();
+  await page.locator('[data-open-search]').click();
+  await page.locator('dialog input[name=q]').fill('in:notes unmistakable');
+  await expect(page.locator('.private-search-hit')).toContainText('Unique note');
+  await page.locator('.all-search-results').click();
+  await expect(page).toHaveURL('/en/Notes/');
+  await page.locator('.private-search-hit').click();
+  await expect(panel.locator('textarea')).toHaveValue('# Unique note\nAn unmistakable local word');
+  await expect(page).toHaveURL('/en/Notes/');
+});
+test('Private EPUB imports text without executing HTML and is searchable only on-device',async({page})=>{
+  await page.goto('/en/Teksty/');
+  const library=page.locator('.private-library');
+  await library.locator('summary').click();
+  await library.locator('input[type=file]').setInputFiles(path.resolve(__dirname,'../fixtures/private-book.epub'));
+  await expect(library.locator('pre')).toContainText('Unrepeatable test phrase');
+  expect(await page.evaluate(()=>window.__privateEpubExecuted)).toBeUndefined();
+  await page.locator('[data-open-search]').click();
+  await page.locator('dialog input[name=q]').fill('in:books zolw');
+  await expect(page.locator('.private-search-hit')).toContainText('Private fixture');
+  await page.locator('.private-search-hit').click();
+  await expect(library.locator('pre')).toContainText('Unrepeatable test phrase');
+  await expect(page).toHaveURL('/en/Teksty/');
+});

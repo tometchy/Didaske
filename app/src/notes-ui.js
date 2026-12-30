@@ -1,7 +1,9 @@
 import { getPreference, setPreference, getPending, saveNote, exportPending, resolveNote, localNotes, saveLocalNote, adoptLocalNotes, importLocalNotes } from "./outbox.js";
+import { takePrivateNote } from "./private-search.js";
 import { popup } from "./content-navigation.js";
 import { catalog } from "./i18n/index.js";
 import { pathFor } from "./routes.js";
+import { historyLabel, showNoteHistory } from "./notes-history.js";
 import { syncOne } from "./notes-sync.js";
 import { connectPrivateNotes, needsInstallation, noteTitle } from "./notes-onboarding.js";
 
@@ -93,7 +95,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
   else body.replaceChildren(panel);
   let session, binding, connected = false, pollGeneration = 0, editor;
   let attemptedAccount = null, connectionError = null, renderGeneration = 0, waitingConsent = false;
-  let editedText, savedText, activeActions = 0;
+  let editedText, savedText, activeActions = 0, historyDialog;
   let noteChoices=[], currentNote;
   const toolbar=!application && parent.closest(".reading-pane")?.querySelector(".content-navigation");
   const nav=catalog[locale];
@@ -150,6 +152,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
 
   async function openEditor(row,anonymous=false) {
     if(editedText?.isConnected && editedText.value!==savedText && !window.confirm(locale==="pl"?"Porzucić niezapisane zmiany?":"Discard unsaved changes?"))return;
+    historyDialog?.close();
     currentNote=row.path;
     const known=noteChoices.find(item=>item.path===row.path);
     if(known)known.label=noteTitle(row.markdown,t.untitled);
@@ -177,7 +180,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
       }
     }
     let writing=Promise.resolve();
-    button(row.state === "conflict" ? t.resolve : t.save, async () => {
+    async function saveCurrent() {
       text.readOnly = true;
       try {
         if (anonymous) {
@@ -200,7 +203,30 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
       } finally {
         text.readOnly = false;
       }
-    },editor);
+    }
+    button(row.state === "conflict" ? t.resolve : t.save,saveCurrent,editor);
+    if(!anonymous && (row.baseSha || row.state)) {
+      const trigger=button(historyLabel(locale),()=>{
+        const target={accountId:row.accountId,repositoryId:row.repositoryId,branch:row.branch,path:row.path};
+        const isCurrent=()=>panel.isConnected && editedText===text && text.isConnected && currentNote===row.path &&
+          Number(session?.id)===row.accountId && binding?.repositoryId===row.repositoryId && binding?.branch===row.branch;
+        historyDialog=showNoteHistory({locale,trigger,
+          load:args=>invoke("github_note_history",{...target,...args}),currentText:()=>text.value,
+          pending:Boolean(row.state) || text.value!==savedText,
+          isCurrent,canRestore:()=>isCurrent() && connected && !activeActions && row.state!=="conflict",
+          restore:async markdown=>{
+            if(!isCurrent() || !connected || activeActions || row.state==="conflict")throw Error("STALE_EDITOR");
+            const fresh=await invoke("github_status");
+            if(Number(fresh.user?.id)!==row.accountId || !isCurrent())throw Error("ACCOUNT_CHANGED");
+            // Do not rebase against current remote text: preserve the editor's
+            // original base SHA and revision so conflicts remain detectable.
+            activeActions++;
+            try{text.value=markdown;await saveCurrent();}
+            finally{activeActions--;}
+          }});
+      },editor);
+      trigger.disabled=!session || !connected;
+    }
     button(t.exportText, () => download(text.value,row.path.split("/").pop(),"text/markdown;charset=utf-8"),editor);
     if (anonymous) {
       text.addEventListener("input",()=>{
@@ -233,10 +259,12 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
       const row=await saveLocalNote({path:"kdzj/notes/"+crypto.randomUUID()+".md",revision:0},"");
       await openEditor(row,true);
     });
+    const requestedPath=takePrivateNote(null);
     for (const row of notes) {
       const title=noteTitle(row.markdown,t.untitled);
       const open=()=>openEditor(row,true);
       registerNote(row.path,title,open);button(title,open);
+      if(row.path===requestedPath)await open();
     }
     button(t.exportLocal,async()=>download(JSON.stringify({formatVersion:1,notes:await localNotes(t.example)},null,2),"didaske-local-notes.json","application/json"));
   }
@@ -289,7 +317,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
       if (application) {
         content.append(node("p",t.intro),node("p",t.steps),node("p",t.consent));
         button(t.signIn,login);
-      } else warning();
+      } else {warning();button(t.signIn,login);}
     } else {
       const account = session;
       if (!connected && (retry || attemptedAccount !== Number(account.id))) {
@@ -368,6 +396,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
     const rows = (await getPending(binding.accountId)).filter(row => row.kind === "note-upsert");
     if (!current()) return;
     const localRows = rows.filter(r => r.repositoryId === target.repositoryId && r.branch === target.branch);
+    const requestedPath=takePrivateNote(target);
     if (session && connected) {
       const list = node("section");
       content.append(list);
@@ -392,6 +421,7 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
           // Register the whole authorized list without downloading private content.
           // Titles for non-visible entries are resolved only when opened.
           for(const [index,path] of remote.entries())registerNote(path,t.untitled+" "+(index+1),openRemote(path));
+          if(remote.includes(requestedPath))await openRemote(requestedPath)();
           let offset = 0;
           async function page() {
             const end = Math.min(offset+8,remote.length);
@@ -432,12 +462,14 @@ export function mountNotes(parent, locale, {native=true,application=false}={}) {
         status.textContent = ({synced:t.synced, conflict:t.conflict,busy:t.busy,pending:t.retry})[result];
       },line);
       content.append(line);
+      if(row.path===requestedPath)await openEditor(row);
     }
     if (rows.length) button(t.export, async () => download(await exportPending(binding.accountId,"note-upsert"),"didaske-pending.json","application/json"));
   }
 
   window.addEventListener("didaske-github-session",function accountChanged() {
     if (!panel.isConnected) {window.removeEventListener("didaske-github-session",accountChanged);return;}
+    historyDialog?.close();
     if (!activeActions && (!editedText?.isConnected || editedText.value===savedText))
       void show().catch(()=>{status.textContent=t.failed;});
   });

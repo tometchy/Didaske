@@ -584,6 +584,12 @@ impl Access<'_> {
             .await?;
         let head = hash(&commit, "sha")?.to_owned();
         let root = hash(&commit["commit"]["tree"], "sha")?.to_owned();
+        self.tree_at(repo, head, root).await
+    }
+
+    // Only callers that obtained a commit/tree from the verified repository
+    // use this helper; no frontend-supplied commit or tree can be read.
+    async fn tree_at(&self, repo: &Repo, head: String, root: String) -> Result<CheckedTree> {
         let mut sha = root.clone();
         for next in [Some("kdzj"), Some("notes"), None] {
             let response = self
@@ -661,6 +667,10 @@ pub async fn github_get_note(
     let Some(sha) = file(&tree, name)? else {
         return Ok(Value::Null);
     };
+    read_note_blob(&access, &repo, sha).await
+}
+
+async fn read_note_blob(access: &Access<'_>, repo: &Repo, sha: &str) -> Result<Value> {
     let v = access
         .get(&["repos", &repo.login, "Notes", "git", "blobs", sha])
         .await?;
@@ -681,6 +691,102 @@ pub async fn github_get_note(
     let markdown = String::from_utf8(bytes).map_err(|_| "INVALID_NOTE_UTF8")?;
     Ok(json!({"markdown":markdown,"blobSha":sha}))
 }
+
+// Limit history to one managed Markdown path and a validated default-branch
+// snapshot. If the branch advances between pages, start over instead of
+// silently skipping versions. The supplied snapshot is a consistency check,
+// never a ref used to address arbitrary commits.
+const HISTORY_PAGE_SIZE: usize = 10;
+
+#[tauri::command]
+pub async fn github_note_history(
+    github: State<'_, GitHub>,
+    account_id: u64,
+    repository_id: u64,
+    branch: String,
+    path: String,
+    page: u32,
+    snapshot: Option<String>,
+) -> Result<Value> {
+    let name = filename(&path)?;
+    if page == 0 || page > 10000 || (page > 1 && snapshot.is_none()) {
+        return Err("INVALID_HISTORY_PAGE".into());
+    }
+    let access = Access::new(&github, account_id)?;
+    let repo = access.repository(Some(repository_id), false).await?;
+    let tree = access.tree(&repo, &branch).await?;
+    if snapshot.as_ref().is_some_and(|sha| sha != &tree.head) {
+        return Err("HISTORY_CHANGED".into());
+    }
+    let result = access.call(
+        Method::GET,
+        &["repos", &repo.login, "Notes", "commits"],
+        &[
+            ("sha", tree.head.clone()), ("path", path.clone()),
+            ("per_page", HISTORY_PAGE_SIZE.to_string()), ("page", page.to_string()),
+        ],
+        None,
+    ).await?;
+    let commits = result.as_array().ok_or("INVALID_GITHUB_RESPONSE")?;
+    if commits.len() > HISTORY_PAGE_SIZE { return Err("INVALID_GITHUB_RESPONSE".into()); }
+    let mut versions = Vec::new();
+    for row in commits {
+        let head = hash(row, "sha")?.to_owned();
+        let root = hash(&row["commit"]["tree"], "sha")?.to_owned();
+        let date = string(&row["commit"]["committer"], "date")?;
+        let historical = access.tree_at(&repo, head, root).await?;
+        // A deletion is a legitimate historical event, not restorable text.
+        let markdown = match file(&historical, name)? {
+            Some(sha) => read_note_blob(&access, &repo, sha).await?["markdown"].clone(),
+            None => Value::Null,
+        };
+        versions.push(json!({"date": date, "markdown": markdown}));
+    }
+    // Fail closed on revocation, account/repository replacement or a changed
+    // default branch before returning any private content to the frontend.
+    let verified = access.repository(Some(repository_id), false).await?;
+    if verified.branch != branch || verified.login != repo.login {
+        return Err("REPOSITORY_CHANGED".into());
+    }
+    Ok(json!({"snapshot":tree.head,"versions":versions,"hasMore":commits.len()==HISTORY_PAGE_SIZE}))
+}
+
+// Read a bounded set from one verified, private default-branch tree for the
+// local notes-only search index. No query is transmitted to the provider.
+#[tauri::command]
+pub async fn github_note_search_page(
+    github: State<'_, GitHub>,
+    account_id: u64,
+    repository_id: u64,
+    branch: String,
+    page: u32,
+    snapshot: Option<String>,
+) -> Result<Value> {
+    const SIZE: usize = 20;
+    if page == 0 || page > 10000 || (page > 1 && snapshot.is_none()) {
+        return Err("INVALID_SEARCH_PAGE".into());
+    }
+    let access = Access::new(&github, account_id)?;
+    let repo = access.repository(Some(repository_id), false).await?;
+    let tree = access.tree(&repo, &branch).await?;
+    if snapshot.as_ref().is_some_and(|sha| sha != &tree.head) {
+        return Err("HISTORY_CHANGED".into());
+    }
+    let mut files = tree.entries.iter().filter(|row| row["path"].as_str().is_some_and(valid_note)
+        && row["type"] == "blob" && row["mode"] == "100644").collect::<Vec<_>>();
+    files.sort_by(|a,b| a["path"].as_str().cmp(&b["path"].as_str()));
+    let start = (page as usize - 1) * SIZE;
+    let mut notes = Vec::new();
+    for row in files.iter().skip(start).take(SIZE) {
+        let path = format!("kdzj/notes/{}", string(row,"path")?);
+        let note = read_note_blob(&access, &repo, hash(row,"sha")?).await?;
+        notes.push(json!({"path":path,"markdown":note["markdown"]}));
+    }
+    let verified = access.repository(Some(repository_id), false).await?;
+    if verified.branch != branch || verified.login != repo.login { return Err("REPOSITORY_CHANGED".into()); }
+    Ok(json!({"snapshot":tree.head,"notes":notes,"hasMore":start+SIZE<files.len()}))
+}
+
 #[tauri::command]
 pub async fn github_put_note(
     github: State<'_, GitHub>,

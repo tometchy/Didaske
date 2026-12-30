@@ -20,6 +20,7 @@ const notesFixture = signedIn => page => page.addInitScript(active => {
     if (command==="github_list_notes") return [{path,blobSha:"a".repeat(40)}];
     if (command==="github_get_note" && args.path===path)
       return {markdown:"# Synthetic study note\nTest text.",blobSha:"a".repeat(40)};
+    if (command==="github_note_history") return {snapshot:"synthetic",hasMore:false,versions:[{date:"2026-01-01T10:00:00Z",markdown:"# Earlier version\nSynthetic history."}]};
     throw Error("Unexpected native command "+command);
   }}};
 }, signedIn);
@@ -126,5 +127,32 @@ module.exports = [
     if (await oldLoad.count()) await oldLoad.click();
     await panel.getByRole("button",{name:/Synthetic study note|12c82c6d-51c5-414a-b9f4-c40c20ac095c/}).waitFor();
     await notesHeader(page);
-  }, notesFixture(true)]
+  }, notesFixture(true)],
+  ['verse-sharing', chapter, async page => {
+    await page.locator('#v16 [data-verse-select], #v16 [data-selection], #v16 .verse-number').first().click();
+    await page.locator('.share-verses summary').click();
+  }],
+  ['continuous-reading', chapter, async page => {
+    await page.locator('[data-context-tools]').click();
+    await page.locator('[data-continuous]').check();
+    await page.locator('.passage[data-chapter="21"]').waitFor({state:'attached',timeout:45000});
+    await page.locator('.passage[data-chapter="3"]').scrollIntoViewIfNeeded();
+  }],
+  ['native-note-history', '/Notes/', async page => {
+    const panel=page.locator('.private-notes');
+    await panel.getByRole('button',{name:/Synthetic study note/}).click();
+    const history=panel.getByRole('button',{name:/^History$|^Historia$/});
+    if(await history.count()) {
+      await history.click();
+      await page.locator('dialog.note-history').getByRole('button',{name:/Earlier version/}).click();
+    }
+  }, notesFixture(true)],
+  ['private-book-import', '/Teksty/', async page => {
+    const library=page.locator('.private-library');
+    if(await library.count()) {
+      await library.locator('summary').click();
+      await library.locator('input[type=file]').setInputFiles(require('node:path').resolve(__dirname,'../tests/fixtures/private-book.epub'));
+      await library.locator('pre').waitFor();
+    }
+  }]
 ];

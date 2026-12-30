@@ -326,3 +326,19 @@ export async function adoptLocalNotes(binding) {
     return adopted;
   });
 }
+
+// Imported books are local account/device data, independent of public
+// corpus snapshots and the pending-only synchronized Notes store.
+export function privateBooks(scope) {
+  return getPreference("private-books",scope).then(value=>value??[]);
+}
+export function updatePrivateBooks(scope,book,remove=false) {
+  return transact("preferences","readwrite",async tx=>{
+    const store=tx.objectStore("preferences");
+    const row=await resultOf(store.get(["private-books",scope]));
+    const books=(row?.value??[]).filter(item=>item.id!==book.id);
+    if(!remove)books.push(book);
+    await resultOf(store.put({scope:"private-books",key:scope,value:books}));
+    return books;
+  });
+}

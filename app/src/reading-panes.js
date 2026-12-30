@@ -2,12 +2,13 @@ import { catalog } from "./i18n/index.js";
 import { localized, parseRoute, pathFor } from "./routes.js";
 import { esc } from "./views/html.js";
 import { createDetails } from "./details.js";
+import { beginContinuousActivity } from "./reader-loading.js";
 import { createVerseSelection } from "./verse-selection.js";
 import { mountContentNavigation } from "./content-navigation.js";
 import { currentHistory, visitHistory, historyTarget, restoreHistory } from "./tab-history.js";
 import { newTab, readWorkspace, writeWorkspace } from "./workspace-state.js";
 
-export function createReadingPanes(app, {load, mountDetail, mountPage, openPrimary, onActivate, onError, read, native=false}) {
+export function createReadingPanes(app, {load, mountDetail, mountPage, openPrimary, onActivate, onError, read, onChaptersLoaded=()=>{}, native=false}) {
   let storage, legacyStorage;
   try { legacyStorage = sessionStorage; } catch {}
   try { storage = native ? localStorage : legacyStorage; } catch {}
@@ -64,7 +65,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       save();
       if (entry===tab()) onActivate(entry,{replace:true});
     });
-    let mountedUrl, pending, timer, namespaced;
+    let mountedUrl, pending, timer, namespaced, continuousTask, chapterEditions;
     function rememberCurrent() {
       if (!mountedUrl || !region.isConnected) return;
       entry.anchor=remember();
@@ -94,7 +95,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       const route=parseRoute(url);
       let anchor="";
       try {anchor=decodeURIComponent(new URL(url,location.href).hash.slice(1));} catch {}
-      const target=anchor ? find(anchor) : entry.continuous && route.kind==="chapter" && route.chapter>1 ?
+      const target=anchor ? find(anchor) : entry.continuous && route.kind==="chapter" ?
         region.querySelector('.passage[data-chapter="'+route.chapter+'"]') : null;
       if (anchor && target && !new URL(url,location.href).searchParams.has("sel")) target.classList.add("pane-fragment");
       if (offset==null && target) region.scrollBy(0,target.getBoundingClientRect().top-viewport().top);
@@ -106,8 +107,80 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
         if (target) void detail.show(entry,{...target,locale:route.locale}).catch(error=>{detail.remove();onError(error);});
       }
     }
+    const toolbar=pane.querySelector(".content-navigation");
+    function refreshNavigation(route) {
+      const body=region.querySelector("[data-body]");
+      const picker=toolbar.querySelector(".edition-switcher");
+      if(picker) {
+        // Restore the original long edition label before mounting it again.
+        const summary=picker.querySelector("summary");
+        const selected=chapterEditions?.find(row=>row.source_id===route.source);
+        if(selected)summary.textContent=catalog[route.locale].translation+" · "+route.source;
+        body.querySelector(":scope > span[hidden][data-search-context]")?.remove();
+        body.prepend(picker);
+        if(chapterEditions)for(const link of picker.querySelectorAll("a[href]")){
+          const old=parseRoute(link.getAttribute("href"));
+          const edition=chapterEditions.find(row=>row.source_id===old?.source);
+          if(!edition)continue;
+          const kind=edition.chapters.includes(route.chapter)?"chapter":edition.chapters.length?"book":"translation";
+          link.href=pathFor({...route,kind,source:edition.source_id});
+        }
+      }
+      mountContentNavigation(toolbar,region,route,entry,{read,load,openPrimary});
+    }
+    function canJump(route) {
+      const existing=mountedUrl && parseRoute(mountedUrl);
+      return Boolean(chapterEditions && entry.continuous && route.kind==="chapter" && existing?.kind==="chapter" &&
+        ["locale","source","book"].every(key=>existing[key]===route[key]) &&
+        region.querySelector('.passage[data-chapter="'+route.chapter+'"]'));
+    }
+    function jumpExisting(route,url,anchor,offset) {
+      mountedUrl=entry.url=url;
+      for(const passage of region.querySelectorAll(".passage[data-chapter]")) {
+        const chapter=Number(passage.dataset.chapter);
+        for(const verse of passage.querySelectorAll(".verse[id]")){
+          const suffix=(verse.dataset.paneId ?? verse.id).match(/v(\d+)$/)?.[1];
+          if(!suffix)continue;
+          verse.classList.remove("pane-fragment");
+          const original=(chapter===route.chapter?"":"c"+chapter+"-")+"v"+suffix;
+          verse.dataset.paneId=original;verse.id=namespaced?entry.id+"-"+original:original;
+        }
+      }
+      selection.mount(region,route,url);
+      refreshNavigation(route);
+      if(anchor)restore(anchor);else jump(url,offset);
+      rememberCurrent();
+    }
+    async function addSurroundings(route,data,token) {
+      const activity=beginContinuousActivity(region,route,route,true,catalog[route.locale]);
+      try {
+        const full=await data.surroundings(activity.bounds);
+        if(continuousTask!==token || !panes.has(entry.id) || !region.isConnected)return;
+        const body=region.querySelector("[data-body]"), requested=body.querySelector('.passage[data-chapter="'+route.chapter+'"]');
+        if(!requested || full.missing)return;
+        const anchor=remember();
+        const doc=new DOMParser().parseFromString(full.body,"text/html");
+        const before=[],after=[];
+        for(const chapter of doc.querySelectorAll(".passage[data-chapter]")){
+          const number=Number(chapter.dataset.chapter);
+          if(number<route.chapter)before.push(chapter);
+          if(number>route.chapter)after.push(chapter);
+        }
+        activity.finish();
+        requested.before(...before);requested.after(...after);
+        for(const pager of body.querySelectorAll(":scope > .pager"))pager.remove();
+        chapterEditions=full.chapterEditions;
+        region.querySelector("h1").textContent=entry.title=full.title;
+        // New IDs must be namespaced even when the pane is already inactive.
+        namespaced=undefined;identifiers(entry===tab());
+        selection.mount(region,route,entry.url);
+        refreshNavigation(route);restore(anchor);
+        tools();onChaptersLoaded();save();
+      }catch(error){if(continuousTask===token && region.isConnected)onError(error);}
+      finally{activity.finish();}
+    }
     function mount(route,data,content,url) {
-      pending=null;
+      pending=null;continuousTask=null;chapterEditions=undefined;
       const oldRoute=mountedUrl && parseRoute(mountedUrl);
       if (oldRoute && oldRoute.locale!==route.locale) detail.remove();
       mountedUrl=url;
@@ -115,7 +188,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       entry.url=url;
       region.replaceChildren(...content);
       namespaced=false;
-      selection.mount(region,route,url);
+      selection.mount(region,route,url,Boolean(data.surroundings));
       if (route.kind==="chapter" && region.querySelector(".passage")) {
         const toggle=document.createElement("label");
         toggle.className="continuous";
@@ -124,10 +197,11 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
         toggle.onchange=event=>{
           activate(entry);
           const anchor=remember(), verse=anchor.id && find(anchor.id);
-          const chapter=Number(verse?.closest(".passage")?.dataset.chapter) || route.chapter;
+          const currentRoute=parseRoute(entry.url) ?? route;
+          const chapter=Number(verse?.closest(".passage")?.dataset.chapter) || currentRoute.chapter;
           entry.continuous=event.target.checked;
           anchor.id=anchor.id?.replace(/c\d+-v(\d+)$/,"v$1");
-          const target=new URL(pathFor({...route,chapter}),location.href);
+          const target=new URL(pathFor({...currentRoute,chapter}),location.href);
           if (entry.continuous) target.searchParams.set("continuous","1");
           // Preserve selections in the chosen chapter; continuous URLs also
           // restore selections from other chapters in the same book.
@@ -145,6 +219,11 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       openSavedDetail(route);
       mountPage(region,route,entry===tab());
       save();
+      if(data.surroundings){
+        const token=continuousTask={};
+        // Give the requested chapter a paint before background reads.
+        requestAnimationFrame(()=>{if(continuousTask===token && region.isConnected)void addSurroundings(route,data,token);});
+      }
     }
     async function hydrate() {
       if (mountedUrl || pending || !entry.url) return;
@@ -166,7 +245,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       if (detail.panel?.tagName==="DIALOG") detail.remove();
       identifiers(false);
     }
-    return {entry,pane,region,selection,detail,position,remember,restore,jump,rememberCurrent,identifiers,openSavedDetail,mount,hydrate,deactivate};
+    return {entry,pane,region,selection,detail,position,remember,restore,jump,rememberCurrent,identifiers,openSavedDetail,mount,hydrate,deactivate,canJump,jumpExisting};
   }
 
   function ensure() {
@@ -261,6 +340,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
 
   return {
     position:()=>active()?.position() ?? 0, current:tab,
+    canJump:route=>active()?.canJump(route), jumpExisting:(...args)=>{active()?.jumpExisting(...args);tools();},
     visit(url,mode,index) {
       const entry=tab();
       if(index!==undefined)restoreHistory(entry,index);

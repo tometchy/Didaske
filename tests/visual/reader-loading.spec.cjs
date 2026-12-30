@@ -120,3 +120,20 @@ test('Failed Greek requests clear waiting markers without changing the source te
   await expect(page.locator('.annotation-placeholder')).toHaveCount(0);
   expect(await verse.textContent()).toBe(original);
 });
+
+test('Continuous reading jumps to an already-mounted chapter without replacing chapter nodes',async({page})=>{
+  await page.goto('/en/Biblia/TNP/J/3/');
+  await page.locator('[data-context-tools]').click();
+  await page.locator('[data-continuous]').check();
+  await expect(page.locator('.passage[data-chapter="21"]')).toBeAttached({timeout:45000});
+  const chapter=page.locator('.passage[data-chapter="3"]');
+  await chapter.evaluate(el=>el.dataset.keepNode="yes");
+  await page.locator('[data-content-next]').click();
+  await expect(page).toHaveURL(/\/J\/4\/\?continuous=1/);
+  await expect(chapter).toHaveAttribute('data-keep-node','yes');
+  await expect(page.locator('.passage[data-chapter="4"] #v1')).toBeAttached();
+  await page.locator('[data-content-previous]').click();
+  await expect(page).toHaveURL(/\/J\/3\/\?continuous=1/);
+  await expect(chapter).toHaveAttribute('data-keep-node','yes');
+  await expect(chapter.locator('#v1')).toBeAttached();
+});
