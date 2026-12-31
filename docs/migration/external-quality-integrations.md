@@ -2,6 +2,10 @@
 
 Owner request (29 December 2026): keep every current check and automation, add all of the useful free integrations previously proposed, and permit overlapping feedback. This is an additive rollout, not a migration or a replacement for Dependabot, OSV, the reader/corpus, native, Pages, mobile, musl, signing, Lighthouse, visual evidence or the trusted merge reconciler. The source code is GPL-3.0-only; the separate content licences and redistribution restrictions still apply.
 
+## Additional free AI reviewers (31 December 2026)
+
+Continue with [the expanded hosted AI review installation guide](free-ai-code-review.md) for Mergestorm Vortex and fourteen other offers, including plan eligibility, source links, per-app setup, permissions and compatibility checks. Keep every integration below; no provider replaces another.
+
 ## Installation status and rollout
 
 **Prepared is not installed.** The repository contains initial configuration, a separate diagnostic workflow and this owner runbook. Installation and account-side settings cannot be inferred from committed files. At the preparation date the GitHub App installation interface required sign-in; no third-party access was granted and no paid plan/trial was activated. The owner should verify the actual services at [GitHub Settings → Applications → Installed GitHub Apps](https://github.com/settings/installations) and in each vendor dashboard. The GitHub connector cannot enumerate arbitrary third-party app installations.
