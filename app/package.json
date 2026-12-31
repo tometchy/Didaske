@@ -24,7 +24,7 @@
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@tauri-apps/cli": "^2.13.1",
-    "html-minifier-terser": "7.2.0",
+    "html-minifier-terser": "8.0.0",
     "parse5": "8.1.1",
     "vite": "8.4.6"
   },
