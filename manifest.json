@@ -1,7 +1,8 @@
 {
   "attempts": {
     "52826473570": 1,
-    "52836358757": 1
+    "52836358757": 1,
+    "52907029739": 1
   },
   "paired_runs": {
     "52826473570-1": {
@@ -21,11 +22,21 @@
       "head": "ca490c4782ed0a639f5464c5436fd6ae519f277e",
       "integrated": "4bd49d4de1db7e6e5e8fb4fe9d9d448a2e9ec263",
       "run": 52836358757
+    },
+    "52907029739-1": {
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "changed": 12,
+      "checked": 160,
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "run": 52907029739
     }
   },
   "processed": [
     52826473570,
-    52836358757
+    52836358757,
+    52907029739
   ],
   "records": [
     {
@@ -351,6 +362,150 @@
       "kind": "paired",
       "path": "paired-views/phone/en-help.png",
       "run": 52836358757
+    },
+    {
+      "after": "0c85342ea00fe86e3c4a84a72b8d2944de642d80",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "7092123c957dccefcb5bdba68624fdac59821a9f",
+      "diff": "65dac734ee606293fc253e4cd6cd2a14feee904d",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/desktop/pl-greek-inflection.png",
+      "run": 52907029739
+    },
+    {
+      "after": "c23d5ad2d7ea90710153ce8846dcabcdf9091667",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "e0a7e7b6f95322ddff971a6ee72223defe70ea9b",
+      "diff": "324f8a8b3ec334bf4d154c877a2a5ae83cfc972f",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/desktop/pl-greek-compound-inflection.png",
+      "run": 52907029739
+    },
+    {
+      "after": "b546b212a9dabd45549c748f30775ceae5b91cac",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "ac75849df142c31648b02999559b51fc73a513f4",
+      "diff": "8a8e3ec9661e5af4d25628a84856b67267252820",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/desktop/pl-help.png",
+      "run": 52907029739
+    },
+    {
+      "after": "32e59b0e9ef1a61bb4bc7afd965802e64a2c8b2a",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "311e5548af4c28a0150410c17ca323262add3147",
+      "diff": "7c5318c799e2fcbf6b0cd87abf75c8fbc76c1d41",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/desktop/en-greek-inflection.png",
+      "run": 52907029739
+    },
+    {
+      "after": "7ccbad089fd31ac7fa5ba7d3e71673a3b2b45abc",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "fc048e636706b9278ac5a9356be77565868f187d",
+      "diff": "8a905d0452b1e38906ffd7544dd738bd3e2b19bf",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/desktop/en-greek-compound-inflection.png",
+      "run": 52907029739
+    },
+    {
+      "after": "732d43952d5300bea715688f985646117695f1a4",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "8bfceefde964bba259a998b6ec8838f6ccbf3a57",
+      "diff": "643307061a945cef0b45c59a3c2bf093bae0d6da",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/desktop/en-help.png",
+      "run": 52907029739
+    },
+    {
+      "after": "2e545588f4c6867224d7ff1342fee5db155e1d57",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "09333367c0d400e181a4d114071f75badd319a53",
+      "diff": "93fd76adc7829c5eb7e3f6feb1d212e1569ed3ba",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/phone/pl-greek-inflection.png",
+      "run": 52907029739
+    },
+    {
+      "after": "c88fbe2b3eaee380f1f3acd47685f2bb9b13f45c",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "3640b01f2f931c5124a329182f81a717ee59091d",
+      "diff": "7aa0e7d8c402ea43de25c1f085036d5a84e7c4cf",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/phone/pl-greek-compound-inflection.png",
+      "run": 52907029739
+    },
+    {
+      "after": "04869300f4d491f3e5c4951d08f5f35753677a6c",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "b3ef6b13ce7b9cfe1b379d70e33cb9f8d23a8395",
+      "diff": "bb0af7095a09e96dfd929874840ace83c1694afc",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/phone/pl-help.png",
+      "run": 52907029739
+    },
+    {
+      "after": "9b284375c7540652221431051d7355d75c60136e",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "89c520ebd5e8e473fdfda19db502c4434912c0d8",
+      "diff": "bcfd540e2d690d48c3786c966f3a5a96881bb78c",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/phone/en-greek-inflection.png",
+      "run": 52907029739
+    },
+    {
+      "after": "588f0ec1155456a66503cdadbc145c2f60167414",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "58ff2a256b0fbc2860ea3d50c723439fafd50413",
+      "diff": "5bd3c22525c0038c5c31c0906940c1d08508ebdb",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/phone/en-greek-compound-inflection.png",
+      "run": 52907029739
+    },
+    {
+      "after": "723f4093f6a75c89d21ad50648c99fa93545e9c9",
+      "attempt": 1,
+      "base": "4485fb4e71fcc27bb556f956d9fee63e1d75f594",
+      "before": "7159ab1ed68fb739100ddeb54291212aaa37f10d",
+      "diff": "9ea15a626f95c525cb39dd76f1d9c341ddf8b9b0",
+      "head": "4e569ff8d3f85b38fed3680f562e5adf08018be5",
+      "integrated": "b0149122811de81db97184997af63163fbf2a207",
+      "kind": "paired",
+      "path": "paired-views/phone/en-help.png",
+      "run": 52907029739
     }
   ],
   "version": 1
