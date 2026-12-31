@@ -13,6 +13,8 @@ import urllib.request
 BOT = "dependabot[bot]"
 BOT_ID = 49699333
 ACTIONS_APP = 15368
+# Explicitly reviewed report-only checks. Never exempt an unknown app or CI job.
+OPTIONAL_SKIPS = {("CodeRabbit", 347564)}  # coderabbitai GitHub App
 AGENT_PREFIXES = ("codex/", "chatgpt/")
 REBASE_RETRY_SECONDS = 2 * 60 * 60
 MAX_REBASE_REQUESTS = 2
@@ -144,12 +146,25 @@ def run_status(latest, number, base):
     return "success" if latest["conclusion"] == "success" else "failed"
 
 
-def checks_pass(checks):
-    return bool(checks) and all(
-        c.get("status") == "completed" and c.get("conclusion") == "success"
-        for c in checks
-    ) and all(
+def checks_pass(checks, protection):
+    status = protection.get("required_status_checks") or {}
+    required_names = set(GATES.values()) | set(status.get("contexts") or ())
+    required_names.update(c["context"] for c in status.get("checks") or ())
+
+    def acceptable(c):
+        if c.get("status") != "completed":
+            return False
+        if c.get("conclusion") == "success":
+            return True
+        return (
+            c.get("conclusion") == "skipped"
+            and c.get("name") not in required_names
+            and (c.get("name"), (c.get("app") or {}).get("id")) in OPTIONAL_SKIPS
+        )
+
+    return bool(checks) and all(acceptable(c) for c in checks) and all(
         any(c["name"] == name and (c.get("app") or {}).get("id") == ACTIONS_APP
+            and c.get("status") == "completed" and c.get("conclusion") == "success"
             for c in checks)
         for name in GATES.values()
     )
@@ -198,7 +213,8 @@ def run(api):
     repo = api.request("")
     repo_id = repo["id"]
     owner = repo["owner"]
-    if not strict_protection(api.request("/branches/master/protection")):
+    protection = api.request("/branches/master/protection")
+    if not strict_protection(protection):
         raise RuntimeError("Configure strict master protection and both GitHub Actions checks; no merges attempted")
     base_info = api.request("/branches/master")["commit"]
     base = base_info["sha"]
@@ -246,7 +262,7 @@ def run(api):
                 # workflows must still pass against the actual master to merge.
                 old_green = (workflows_succeeded(latest_runs)
                              and checks_pass(api.list(
-                                 f"/commits/{head}/check-runs?filter=latest", "check_runs")))
+                                 f"/commits/{head}/check-runs?filter=latest", "check_runs"), protection))
                 stale.append((old_green, n, head, kind, head_time))
             print(f"#{n}: outdated verification or branch")
             continue
@@ -256,15 +272,18 @@ def run(api):
         if statuses != ["success"] * len(GATES):
             print(f"#{n}: verification missing or failed: {statuses}")
             continue
-        if not checks_pass(api.list(f"/commits/{head}/check-runs?filter=latest", "check_runs")):
+        checks = api.list(f"/commits/{head}/check-runs?filter=latest", "check_runs")
+        if not checks_pass(checks, protection):
             print(f"#{n}: current checks not all successful")
             continue
         # The protection rule also closes the race between these reads and the merge.
         fresh = get_pr(api, path)
+        fresh_protection = api.request("/branches/master/protection")
         if (pr_kind(fresh, repo_id, owner) != kind or fresh["head"]["sha"] != head
                 or fresh.get("mergeable_state") != "clean"
                 or master(api) != base
-                or not strict_protection(api.request("/branches/master/protection"))):
+                or not strict_protection(fresh_protection)
+                or not checks_pass(checks, fresh_protection)):
             print(f"#{n}: changed or blocked by repository policy")
             continue
         try:
