@@ -55,6 +55,14 @@ module.exports = [
       await page.locator('main .hits li').first().waitFor({state:'visible', timeout:45000});
     }
   }],
+  ['search-word-fragment', '/Biblia/TNP/', async page => {
+    await page.locator('[data-open-search]').click();
+    await page.locator('dialog input[name=q]').fill('wyczaju');
+    // Capture the same completed search intent: the base has no matches,
+    // the fixed build has matching verses. Do not capture the loading state.
+    await page.locator('.search-preview .hits li, .search-preview [role=status]').first()
+      .waitFor({state:'visible', timeout:45000});
+  }],
   ['search-results', '/Search/?q=translation%3ATNP%20book%3AJ%20mi%C5%82', async page => {
     await page.locator('.hits li').first().waitFor({state:'visible', timeout:45000});
   }],
