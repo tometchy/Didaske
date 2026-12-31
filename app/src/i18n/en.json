@@ -146,13 +146,27 @@
     "root": "Root",
     "roots": "Roots",
     "prefix": "Prefix",
+    "inflection": {
+      "title": "Form structure",
+      "prefix": "Prefix",
+      "augment": "Augment",
+      "root": "Root of form",
+      "extension": "Root extension (suffix)",
+      "stem": "Stem",
+      "ending": "Ending",
+      "termination": "Termination",
+      "surfaceEnding": "Surface ending group",
+      "declension": "Declension",
+      "fused": "not separable",
+      "changed": "Stem alternation or sound merger; uncertain endings are not segmented."
+    },
     "family": "Word family",
     "examples": "Words in TR",
     "noParts": "No word formation data for this lemma.",
     "familyForms": "Word families for this form in TR",
     "rootCredit": "Selected Greek roots grouped by Didaske. A root can have several forms. Its meaning helps explain the family. Read each word in context.",
     "familyCredit": "Based on derivations in Strong’s Greek Dictionary (1890), XML by Ulrik Sandborg-Petersen, CC0. Definitions and examples come from TR.",
-    "help": "Select a Greek word in TR. Choose a root, base word or component to see related words, then select a word to read it in context. The analysis applies to the dictionary form. Roots are available for selected families. Components follow Strong’s dictionary."
+    "help": "Select a Greek word in TR. Choose a root, base word or component to see related words, then select a word to read it in context. The analysis applies to the dictionary form. Roots are available for selected families. Components follow Strong’s dictionary. Form structure is calculated for matching inflections; missing parts are not guessed. ∅ denotes a zero morpheme. Parts omit accents and breathings."
   },
   "lemma": "Lemma",
   "pronunciation": "Pronunciation",

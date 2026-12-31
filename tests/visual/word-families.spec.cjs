@@ -16,9 +16,18 @@ for (const locale of ['pl','en']) {
     await expect(panel.getByRole('link',{name:'κατά',exact:true})).toBeVisible();
     const base = panel.getByRole('link',{name:'λαμβάνω',exact:true});
     await expect(base).toBeVisible();
+    const inflection=panel.locator('.word-inflection');
+    await expect(inflection).toContainText('καταλαβ-');
+    await expect(inflection).toContainText(locale==='pl'?'Końcówka':'Ending');
+    await expect(inflection.getByText('-εν',{exact:true}).first()).toBeVisible();
+    await expect.soft(panel).toHaveScreenshot(locale+'-greek-word.png');
+    // The expanded analysis takes more space; collapsing it restores the
+    // compact word-family/grammar view on narrow magnifiers.
+    await inflection.locator('summary').click();
+    await expect(inflection).toHaveJSProperty('open',false);
+    await expect(inflection.locator('summary')).toBeInViewport({ratio:1});
     await expect(panel.locator('.word-parts')).toBeInViewport({ratio:1});
     await expect(panel.locator('dd').first()).toBeInViewport({ratio:0.5});
-    await expect.soft(panel).toHaveScreenshot(locale+'-greek-word.png');
     await panel.getByRole('link',{name:'λαβ-',exact:true}).press('Enter');
     await expect(full).toHaveAttribute('href',rootURL);
     const example = panel.getByRole('link',{name:'παραλαμβάνω',exact:true});
@@ -42,6 +51,8 @@ for (const locale of ['pl','en']) {
     const page = await browser.newPage({javaScriptEnabled:false,baseURL});
     try {
       await page.goto(wordURL);
+      await expect(page.locator('#word-13:target .word-inflection')).toContainText('καταλαβ-');
+      await expect(page.locator('#word-13:target .word-inflection')).toBeVisible();
       await page.locator('#word-13:target').getByRole('link',{name:'λαβ-'}).click();
       await expect(page).toHaveURL(rootURL);
       const example = page.getByRole('link',{name:'παραλαμβάνω',exact:true});
@@ -58,6 +69,7 @@ test('Browser SQLite can follow a root when static details are unavailable',asyn
   await page.goto('/en/Biblia/TR/J/1/');
   await page.locator('#v1 .token').nth(4).click();
   const panel = page.locator('#dock');
+  await expect(panel.locator('.word-inflection')).toContainText('λογο-');
   await panel.getByRole('link',{name:'λεγ- / λογ-'}).click();
   await expect(panel.getByRole('link',{name:'λέγω',exact:true})).toBeVisible();
   await expect(panel.getByRole('link',{name:'λόγος',exact:true})).toBeVisible();
