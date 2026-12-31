@@ -1,5 +1,7 @@
 {
-  "attempts": {},
+  "attempts": {
+    "52935024302": 1
+  },
   "paired_runs": {
     "52902431220-1": {
       "attempt": 1,
@@ -9,9 +11,48 @@
       "head": "9923b1f87ae1c0bc31defc0a82b55e7befc917c3",
       "integrated": "cde2052f0fd5a43260afe0532bddc82861af7dfd",
       "run": 52902431220
+    },
+    "52935024302-1": {
+      "attempt": 1,
+      "base": "121644c3dd5d3b804597fcedeeaf26c82802c7db",
+      "changed": 0,
+      "checked": 152,
+      "head": "a4b33d8761d107077fc5c713969cf4fa9ea44759",
+      "integrated": "46d3e6cb3dc8beb110be4730be7bbc6c6c24f3ab",
+      "run": 52935024302
     }
   },
-  "processed": [],
-  "records": [],
+  "processed": [
+    52935024302
+  ],
+  "records": [
+    {
+      "after": "3630e03d180a6cd20f1cff34ed0d28839a95c2d0",
+      "attempt": 1,
+      "before": "25c602211eceb8fd0380fe17c4ee7e92f9ad5ff3",
+      "diff": "d6ffa9887d1d7f13d6eb8a82eb5bb59178c62af0",
+      "head": "a4b33d8761d107077fc5c713969cf4fa9ea44759",
+      "path": "tests/visual/baseline/phone/pl-bottom.png",
+      "run": 52935024302
+    },
+    {
+      "after": "5f1141317cb9fc2fe365be6b598f53ebe6ee59ce",
+      "attempt": 1,
+      "before": "3e2b5ca2469ad6b210ef9c4ac4b21ff41c3a9010",
+      "diff": "604ad33ec397e8ed63dbef845cb7a89ee388e0d2",
+      "head": "a4b33d8761d107077fc5c713969cf4fa9ea44759",
+      "path": "tests/visual/baseline/phone/pl-dock.png",
+      "run": 52935024302
+    },
+    {
+      "after": "b2c0783fc6c19a7a38c6861ca2b89ad1c9c3d9be",
+      "attempt": 1,
+      "before": "35297b5a24659c5e8faad6f488c67000cca0c094",
+      "diff": "7d813744fa529b3a0b6b1e2eab47995b60a79c3e",
+      "head": "a4b33d8761d107077fc5c713969cf4fa9ea44759",
+      "path": "tests/visual/baseline/phone/pl-note.png",
+      "run": 52935024302
+    }
+  ],
   "version": 1
 }
