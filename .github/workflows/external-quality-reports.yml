@@ -95,7 +95,7 @@ jobs:
       - name: Report JUnit to Mergify Test Engine
         id: mergify
         if: (success() || failure()) && vars.DIDASKE_MERGIFY_ENABLED == 'true' && hashFiles('build/quality-reports/reader-junit.xml') != '' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.actor != 'dependabot[bot]') || (github.event_name != 'pull_request' && github.ref == 'refs/heads/master'))
-        uses: mergifyio/gha-mergify-ci@a743d4dd7ce1bb98f1aec64aa8a2ecce3f1d93f0 # v45
+        uses: mergifyio/gha-mergify-ci@3e27803e755f0cc9755dca391c0aefe8c08bfaea # v53
         with:
           action: junit-process
           token: ${{ secrets.MERGIFY_TOKEN }}
