@@ -69,7 +69,7 @@ jobs:
       # Same-repository owner PRs / master only for credentials, not fork/Dependabot PRs.
       - name: Send LCOV to Codecov
         if: vars.DIDASKE_CODECOV_ENABLED == 'true' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.actor != 'dependabot[bot]') || (github.event_name != 'pull_request' && github.ref == 'refs/heads/master'))
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: build/quality-reports/javascript.info
