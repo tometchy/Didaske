@@ -568,8 +568,31 @@ class RebaseQueueTests(unittest.TestCase):
         self.assertEqual(self.api.writes, [
             ("/pulls/62/merge", "PUT", {"sha": "e" * 40, "merge_method": "squash"})])
 
-    def test_pending_candidate_defers_rebases(self):
+    def test_pending_candidate_defers_non_green_rebases(self):
         self.older.runs["pr-verification.yml"][0]["status"] = "in_progress"
+        self.newer.runs["pr-verification.yml"][0]["conclusion"] = "failure"
+        m.run(self.api)
+        self.assertFalse(self.api.writes)
+
+    def test_pending_candidate_does_not_block_previously_green_dependency(self):
+        self.older.runs["pr-verification.yml"][0]["status"] = "in_progress"
+        m.run(self.api)
+        self.assertEqual(self.api.writes, [
+            ("/issues/62/comments", "POST", {"body": "@dependabot rebase"})])
+
+    def test_pending_dependency_does_not_block_previously_green_agent(self):
+        self.older.runs["pr-verification.yml"][0]["status"] = "in_progress"
+        self.newer.pr["user"] = deepcopy(OWNER)
+        self.newer.pr["head"]["ref"] = "codex/finished-change"
+        m.run(self.api)
+        self.assertEqual(self.api.writes, [
+            ("/pulls/62/update-branch", "PUT", {"expected_head_sha": "e" * 40})])
+
+    def test_pending_dependency_does_not_allow_failed_agent_update(self):
+        self.older.runs["pr-verification.yml"][0]["status"] = "in_progress"
+        self.newer.pr["user"] = deepcopy(OWNER)
+        self.newer.pr["head"]["ref"] = "codex/finished-change"
+        self.newer.checks[0]["conclusion"] = "failure"
         m.run(self.api)
         self.assertFalse(self.api.writes)
 
@@ -626,6 +649,26 @@ class RebaseRequestTests(unittest.TestCase):
                 "2026-12-18T07:00:00Z").timestamp()):
             m.run(api)
         self.assertEqual(api.writes, [("/issues/61/comments", "POST", {"body": "@dependabot rebase"})])
+
+
+class CoordinationScheduleTests(unittest.TestCase):
+    def test_coordination_sweeps_are_staggered_and_at_most_fifteen_minutes_apart(self):
+        root = pathlib.Path(__file__).resolve().parents[1] / ".github/workflows"
+        schedules = []
+        for file in ("dependency-automerge.yml", "retry-unstarted-ios.yml"):
+            with self.subTest(workflow=file):
+                cron_lines = [line.strip() for line in (root / file).read_text().splitlines()
+                              if line.strip().startswith("- cron:")]
+                self.assertEqual(len(cron_lines), 1)
+                minute_field, *rest = cron_lines[0].split(":", 1)[1].strip().strip("'\"").split()
+                self.assertEqual(rest, ["*", "*", "*", "*"])
+                minutes = sorted({int(x) for x in minute_field.split(",")})
+                self.assertTrue(all(0 <= minute <= 59 for minute in minutes))
+                gaps = [b - a for a, b in zip(minutes, minutes[1:] + [minutes[0] + 60])]
+                self.assertGreaterEqual(min(gaps), 5)
+                self.assertLessEqual(max(gaps), 15)
+                schedules.append(set(minutes))
+        self.assertFalse(schedules[0] & schedules[1])
 
 
 if __name__ == "__main__":
