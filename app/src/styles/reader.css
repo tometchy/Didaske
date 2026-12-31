@@ -296,6 +296,15 @@ dialog.magnifier { max-height:80dvh; height:var(--floating-height,fit-content); 
    the inline block wraps naturally instead of overflowing the dock. */
 .word-inflection:not([open]) { display:inline-block; margin:0; margin-inline-start:.35rem; vertical-align:baseline; max-width:100%; }
 .word-inflection summary { cursor:pointer; font-weight:600; }
+/* Keep the ordinary grammar visible even if a localized collapsed summary
+   needs another line. Only the closed word card changes: expanded details,
+   other panels, and link hit areas retain their original spacing. */
+:is(.word-parts, #word-table td:nth-child(13)):has(> .word-inflection:not([open])) {
+  padding-block:.16rem; padding-inline:.5rem;
+}
+:is(.word-parts, #word-table td:nth-child(13)) > .word-inflection:not([open]) { margin-inline-start:.25rem; }
+:is(.word-parts, #word-table td:nth-child(13)) > .word-inflection:not([open]) > summary { font-size:.88rem; }
+.word-parts:has(> .word-inflection:not([open])) + dl { margin-block-start:.25rem; }
 .word-inflection b { font-weight:500; }
 .word-inflection small { display:block; }
 .family-summary b { color:var(--ink); }

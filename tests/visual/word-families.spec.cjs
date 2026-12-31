@@ -24,6 +24,8 @@ for (const locale of ['pl','en']) {
     // The expanded analysis takes more space; collapsing it restores the
     // compact word-family/grammar view on narrow magnifiers.
     await inflection.locator('summary').click();
+    await expect(inflection).toHaveJSProperty('open',false);
+    await expect(inflection.locator('summary')).toBeInViewport({ratio:1});
     await expect(panel.locator('.word-parts')).toBeInViewport({ratio:1});
     await expect(panel.locator('dd').first()).toBeInViewport({ratio:0.5});
     await panel.getByRole('link',{name:'λαβ-',exact:true}).press('Enter');
