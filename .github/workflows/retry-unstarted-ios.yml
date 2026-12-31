@@ -1,7 +1,10 @@
 name: Retry unstarted iOS jobs
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '4,9,14,19,24,29,34,39,44,49,54,59 * * * *'
+  workflow_run:
+    workflows: [Verify pull request, Verify mobile development packages]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -13,14 +16,26 @@ concurrency:
 
 jobs:
   retry:
-    if: github.ref == 'refs/heads/master'
+    # Only trusted master code; PR workflow content and artifacts are never executed here.
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["cancelled","failure","startup_failure","timed_out","abandoned"]'), github.event.workflow_run.conclusion) &&
+      (github.event.workflow_run.event == 'pull_request' ||
+      (github.event.workflow_run.head_branch == 'master' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))))
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: read
       actions: write
     steps:
+      # Keep the existing five-minute terminal-attempt guard even for immediate completion events.
+      - name: Allow the terminal run metadata to settle
+        if: github.event_name == 'workflow_run'
+        run: sleep 300
       - name: Fetch trusted retry script
         env:
           GH_TOKEN: ${{ github.token }}

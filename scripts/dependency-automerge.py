@@ -299,10 +299,15 @@ def run(api):
         return
 
     # Update ready agent branches; let Dependabot update its own branches.
-    # Avoid an update storm while another candidate is still verifying.
-    if not waiting and master(api) == base:
+    # A previously green stale branch must not starve behind unrelated CI.
+    # Keep one write per sweep and defer lower-priority (red/missing) candidates
+    # while eligible PR verification is running. Own pending CI is still skipped above.
+    if master(api) == base:
         # Stable sort keeps creation order within each priority class.
-        for _, n, head, kind, head_time in sorted(stale, key=lambda item: not item[0]):
+        for old_green, n, head, kind, head_time in sorted(stale, key=lambda item: not item[0]):
+            if waiting and not old_green:
+                print(f"#{n}: deferring non-green branch update while another candidate verifies")
+                continue
             path = f"/pulls/{n}"
             fresh = get_pr(api, path)
             if (pr_kind(fresh, repo_id, owner) != kind or fresh["head"]["sha"] != head
