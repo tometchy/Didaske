@@ -1,8 +1,8 @@
 import { esc, link } from "./html.js";
+import { inflectionParts } from "../greek-inflection.js";
 
 // A lexeme can be a component of other words as well as have its own parts.
-export function wordParts(parts, locale, t) {
-  if (!parts.length) return '<small class="no-parts">'+esc(t.noParts)+'</small>';
+export function wordParts(parts, locale, t, word) {
   const items = role => parts.filter(row => row.role === role).map(row => {
     const target = {kind:"family", locale, family:row.family};
     const gloss = row[locale] ? " · " + esc(row[locale]) : "";
@@ -16,7 +16,20 @@ export function wordParts(parts, locale, t) {
     lines.push("<span>"+esc(label)+"</span> "+values.join(role === "component" ? " + " : " · "));
   }
   // The packed table cell and the live panel each provide their own container.
-  return lines.join("<br>");
+  const analysis=inflectionParts(word);
+  if (analysis) {
+    // All values are plain text. The same compact markup is used in the
+    // native reader, packed public row and its restored magnifier.
+    const labels=t.inflection;
+    const values=["prefix","augment","root","extension","stem","ending","termination","surfaceEnding","declension"]
+      .filter(key=>analysis[key]!=null || (key==="ending" && analysis.changed))
+      .map(key=>"<span>"+esc(labels[key])+"</span> "+(analysis[key]==null?esc(labels.fused):
+        key==="declension"?esc(analysis[key]):"<b lang=grc>"+esc(analysis[key])+"</b>"));
+    if (analysis.changed) values.push("<small>"+esc(labels.changed)+"</small>");
+    // A block disclosure already starts on its own line.
+    return lines.join("<br>")+'<details class="word-inflection" open><summary>'+esc(labels.title)+'</summary>'+values.join(" · ")+'</details>';
+  }
+  return lines.length ? lines.join("<br>") : '<small class="no-parts">'+esc(t.noParts)+'</small>';
 }
 
 function example(row, locale, label) {

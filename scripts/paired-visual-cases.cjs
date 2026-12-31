@@ -86,6 +86,22 @@ module.exports = [
     await page.locator('#v1 .token').first().click();
     await page.locator('#dock [data-full]').waitFor({state:'visible'});
   }],
+  ['greek-inflection', '/Biblia/TR/J/1/', async page => {
+    await page.locator('#v1 .token').nth(4).click();
+    await page.locator('#dock [data-full]').waitFor({state:'visible'});
+  }],
+  ['greek-compound-inflection', '/Biblia/TR/J/1/', async page => {
+    await page.locator('#v5 .token').last().click();
+    await page.locator('#dock [data-full]').waitFor({state:'visible'});
+  }],
+  // Compare the compact reading state: older builds already show only the
+  // family and grammar; newer builds also have the collapsible form analysis.
+  ['greek-compound-collapsed', '/Biblia/TR/J/1/', async page => {
+    await page.locator('#v5 .token').last().click();
+    await page.locator('#dock [data-full]').waitFor({state:'visible'});
+    const summary=page.locator('#dock .word-inflection[open] > summary');
+    if(await summary.count()) await summary.click();
+  }],
   ['verse-comparison', '/Biblia/Werset/J/1/1/', null],
   ['dictionary', '/Dictionary/', null],
   ['knowledge', '/', async page=>{const knowledge=page.locator('header a[href$="/Knowledge/"]');if(await knowledge.count())await knowledge.click();else await page.locator('header a[href$="/Teksty/"]').click();}],
