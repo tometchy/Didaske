@@ -148,7 +148,8 @@ test("Strong identifiers and grammar codes search annotated Greek words", () => 
     assert.ok(hits.some(hit => hit.kind === "entry" && hit.target === "ἀγάπη"));
     assert.ok(hits.some(hit => hit.source_id === "TR" && hit.kind === "verse"));
     assert.ok(hits.some(hit => hit.source_id === "F35-GRC" && hit.kind === "verse"));
-    if (query === "N-NSF") assert.ok(!hits.some(hit => ["TNP","KJV","UBG","F35-ENG"].includes(hit.source_id)));
+    assert.ok(!hits.some(hit => ["TNP","KJV","UBG"].includes(hit.source_id)));
+    if (query === "N-NSF") assert.ok(!hits.some(hit => hit.source_id === "F35-ENG"));
   }
   const exact = db.prepare("SELECT d.source,d.target,d.chapter,d.verse FROM corpus_fts JOIN search_documents d ON d.doc_id=corpus_fts.rowid WHERE corpus_fts MATCH ? AND d.kind='verse' AND d.source='TR'").all(searchExpression("G26"));
   const hasStrong = db.prepare("SELECT 1 FROM strong_tokens WHERE book_id=? AND chapter=? AND verse=? AND strong=26");
@@ -223,6 +224,27 @@ test("Strong concordance qualifier is separate from literal search and context",
   assert.equal(globalStrongQuery("G4983"),true);
   assert.equal(globalStrongQuery("concordance:only G4983"),false);
   assert.equal(globalStrongQuery("translation:TR G4983"),false);
+});
+
+test("Strong concordance distinguishes conflicting filters from malformed identifiers", async () => {
+  const unexpectedRead = () => assert.fail("Invalid searches must not query the corpus");
+  for (const locale of ["en","pl"]) {
+    const scopeMessage = locale === "pl" ? /Konkordancję Stronga można przeszukiwać tylko w Biblii/ : /Strong concordance searches only Bible texts/;
+    const syntaxMessage = locale === "pl" ? /Wpisz kod Stronga/ : /Enter a Strong code/;
+    const filterMessage = locale === "pl" ? /Sprawdź filtry wyszukiwania/ : /Check the search filters/;
+    for (const preview of [true,false]) {
+      for (const q of ["concordance:only in:literature G4983","concordance:only author:x G4983"]) {
+        const {body} = await searchView({kind:"search", locale, q},unexpectedRead,{preview});
+        assert.match(body,scopeMessage);
+        assert.doesNotMatch(body,syntaxMessage);
+      }
+      const invalid = await searchView({kind:"search",locale,q:"concordance:only chapter:3 G4983"},unexpectedRead,{preview});
+      assert.match(invalid.body,filterMessage);
+      assert.doesNotMatch(invalid.body,syntaxMessage);
+      const malformed = await searchView({kind:"search",locale,q:"concordance:only agape"},unexpectedRead,{preview});
+      assert.match(malformed.body,syntaxMessage);
+    }
+  }
 });
 
 test("Strong-only returns every independently tagged verse exactly once across editions", async () => {

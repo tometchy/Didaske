@@ -368,6 +368,8 @@
   "searchEnglishPhrase": "English phrase",
   "searchConcordance": "Strong concordance only",
   "searchStrongSyntax": "Enter a Strong code (e.g. G4983 or H7225). You can combine codes using AND, OR and NOT.",
+  "searchStrongScope": "Strong concordance searches only Bible texts. Remove the literature filters or choose a Bible translation.",
+  "searchInvalidFilters": "Check the search filters and choose a valid scope.",
   "searchPublicTotal": "Public results",
   "searchNoPublicHits": "No public matches found",
   "searchOperators": "Unquoted words match prefixes; quote exact words and phrases. Combine with AND, OR, NOT and parentheses.",

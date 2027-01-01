@@ -27,13 +27,19 @@ export async function searchView(route, read, {preview=false,layers={}} = {}) {
   const literature = validCollection && !wantsBibleOnly;
   const coreOnly = wantsBibleOnly || Boolean(language);
   let expression, coreExpression;
-  try {
-    expression = searchExpression(text, false, {literalStrong:true});
-    coreExpression = searchExpression(text, true, {concordanceOnly});
-    if ((filters.concordance && !concordanceOnly) || (concordanceOnly && wantsLiteratureOnly) || !validCollection || (chapter !== null && (!book || !/^[1-9]\d{0,4}$/.test(filters.chapter)))) throw new SyntaxError();
-  } catch {
-    expression = undefined;
-    body += `<p role="status">${esc(concordanceOnly ? t.searchStrongSyntax : t.searchSyntax)}</p>`;
+  const conflictingScope = concordanceOnly && wantsLiteratureOnly;
+  const invalidFilters = (filters.concordance && !concordanceOnly) || !validCollection ||
+    (chapter !== null && (!book || !/^[1-9]\d{0,4}$/.test(filters.chapter)));
+  if (conflictingScope || invalidFilters) {
+    body += `<p role="status">${esc(conflictingScope ? t.searchStrongScope : t.searchInvalidFilters)}</p>`;
+  } else {
+    try {
+      expression = searchExpression(text, false, {literalStrong:true});
+      coreExpression = searchExpression(text, true, {concordanceOnly});
+    } catch {
+      expression = undefined;
+      body += `<p role="status">${esc(concordanceOnly ? t.searchStrongSyntax : t.searchSyntax)}</p>`;
+    }
   }
   if (expression === "" && q.trim()) body += `<p role="status">${esc(t.searchEnterText)}</p>`;
   if (expression) {

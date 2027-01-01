@@ -370,6 +370,8 @@
   "searchEnglishPhrase": "Angielska fraza",
   "searchConcordance": "Tylko konkordancja Stronga",
   "searchStrongSyntax": "Wpisz kod Stronga (np. G4983 lub H7225). Kody możesz łączyć przez AND, OR i NOT.",
+  "searchStrongScope": "Konkordancję Stronga można przeszukiwać tylko w Biblii. Usuń filtry literatury lub wybierz przekład Biblii.",
+  "searchInvalidFilters": "Sprawdź filtry wyszukiwania i wybierz poprawny zakres.",
   "searchPublicTotal": "Wyniki publiczne",
   "searchNoPublicHits": "Nie znaleziono wyników publicznych",
   "searchOperators": "Początki słów bez cudzysłowów; dokładne słowa i frazy w cudzysłowach. Łącz przez AND, OR, NOT i nawiasy.",
