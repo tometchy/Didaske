@@ -167,3 +167,43 @@ test('Keyboard activation, edge changes, passage navigation and independent tabs
   await expect(tab).toHaveURL(/\/pl\/Biblia\/TNP\/J\/1\/$/);
 });
 
+
+for (const locale of ['pl','en']) {
+  test(`Reading tabs meet the bottom edge of the toolbar in ${locale}`, async ({ page }) => {
+    await page.goto('/' + locale + '/Biblia/TNP/J/3/');
+    const pane = page.locator('[data-pane=main]');
+    const toolbar = pane.locator('.reading-pane-tools');
+    const tabs = toolbar.locator('[role=tab]');
+    const close = toolbar.locator('[data-close-tab]');
+
+    async function checkAlignment(count, activeIndex) {
+      await expect(tabs).toHaveCount(count);
+      const active = tabs.nth(activeIndex);
+      await expect(active).toHaveAttribute('aria-selected', 'true');
+      await expect(active).toBeVisible();
+      if (count === 2) await expect(close).toBeVisible();
+      await expect.poll(() => toolbar.evaluate(bar => {
+        const bottom = bar.getBoundingClientRect().bottom - parseFloat(getComputedStyle(bar).borderBottomWidth);
+        const differences = Array.from(bar.querySelectorAll('[role=tab]'), tab =>
+          Math.abs(bottom - tab.getBoundingClientRect().bottom)
+        );
+        return Math.max(...differences);
+      })).toBeLessThanOrEqual(1);
+    }
+
+    await checkAlignment(1, 0);
+    await toolbar.locator('[data-new-tab]').click();
+    await checkAlignment(2, 1);
+    await toolbar.locator('[data-tab="0"]').click();
+    await checkAlignment(2, 0);
+    await close.click();
+    await checkAlignment(1, 0);
+
+    const body = pane.locator('.reading-pane-body:visible');
+    await body.evaluate(element => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(body.locator('.pager a').last()).toBeInViewport();
+    await checkAlignment(1, 0);
+  });
+}
