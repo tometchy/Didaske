@@ -1,9 +1,14 @@
-# Start with measurements. Existing Didaske test gates remain authoritative.
+# Match the initial mandatory reader unit-test line coverage floor.
+# The required reader CI check enforces the floor independently of the upload.
 coverage:
   status:
     project:
       default:
-        informational: true
+        target: 60%
+        threshold: 0%
+        informational: false
+        flags:
+          - javascript
     patch:
       default:
         informational: true
