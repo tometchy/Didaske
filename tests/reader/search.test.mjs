@@ -238,6 +238,7 @@ test("Strong-only returns every independently tagged verse exactly once across e
   assert.deepEqual(new Set(actual.map(row=>JSON.stringify([row.source,row.book_id,row.chapter,row.verse]))),expected);
   assert.ok(actual.some(row=>row.source==="TR"));
   assert.ok(actual.some(row=>row.source==="F35-GRC"));
+  assert.ok(actual.some(row=>row.source==="F35-ENG"));
   const normal=read("searchPage",[searchExpression("G4983",true),10000,0]);
   const normalKeys=new Set(normal.filter(row=>row.kind==="verse").map(row=>JSON.stringify([row.source_id,row.target,row.chapter,row.verse])));
   for(const hit of read("filteredBibleSearchPage",[expression,null,null,null,total,0]))

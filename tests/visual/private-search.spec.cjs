@@ -108,12 +108,12 @@ test('Global Strong lookup includes literal notes and EPUB sections, then exclud
   await page.locator('[data-open-search]').click();
   await dialog.locator('.search-suggestions').getByRole('button',{name:/Strong concordance only/}).click();
   await expect(dialog.locator('[data-filter=concordance]')).toHaveAttribute('data-value','only');
-  await expect(dialog.locator('.search-preview .hits a').first()).toHaveAttribute('href',/\/Biblia\/(?:TR|F35-GRC)\//);
+  await expect(dialog.locator('.search-preview .hits a').first()).toHaveAttribute('href',/\/Biblia\/(?:TR|F35-GRC|F35-ENG)\//);
   await expect(dialog.locator('.private-search-hit')).toHaveCount(0);
   await input.press('Enter');
   await expect.poll(()=>new URL(page.url()).searchParams.get('q')).toBe('concordance:only G4983');
   await expect(page.locator('main [data-strong-private-results]')).toHaveCount(0);
-  await expect(page.locator('main .hits a').first()).toHaveAttribute('href',/\/Biblia\/(?:TR|F35-GRC)\//);
+  await expect(page.locator('main .hits a').first()).toHaveAttribute('href',/\/Biblia\/(?:TR|F35-GRC|F35-ENG)\//);
   await page.goBack();
   const hit=page.locator('main [data-strong-private-results] .private-search-hit').filter({hasText:'Strong note'});
   await hit.click();
