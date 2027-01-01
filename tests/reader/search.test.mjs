@@ -219,6 +219,7 @@ test("Strong concordance qualifier is separate from literal search and context",
   assert.deepEqual(mergeSearchFilters({in:"literature",author:"philo",work:"x"},{concordance:"only"}),{concordance:"only"});
   assert.deepEqual(mergeSearchFilters({concordance:"only"},{in:"books"}),{in:"books"});
   assert.deepEqual(mergeSearchFilters({concordance:"only"},{translation:"TR"}),{concordance:"only",translation:"TR"});
+  assert.deepEqual(mergeSearchFilters({translation:"TR"},{concordance:"only"}),{translation:"TR",concordance:"only"});
   assert.equal(globalStrongQuery("G4983"),true);
   assert.equal(globalStrongQuery("concordance:only G4983"),false);
   assert.equal(globalStrongQuery("translation:TR G4983"),false);
@@ -243,11 +244,33 @@ test("Strong-only returns every independently tagged verse exactly once across e
   const normalKeys=new Set(normal.filter(row=>row.kind==="verse").map(row=>JSON.stringify([row.source_id,row.target,row.chapter,row.verse])));
   for(const hit of read("filteredBibleSearchPage",[expression,null,null,null,total,0]))
     assert.ok(normalKeys.has(JSON.stringify([hit.source_id,hit.target,hit.chapter,hit.verse])));
-  const route={kind:"search",locale:"en",q:"concordance:only translation:TR G4983"};
-  for(const preview of [true,false]){
-    const result=await searchView(route,read,{preview});
-    assert.match(result.body,/TR ·/);
-    assert.doesNotMatch(result.body,/F35-GRC ·|data-strong-private-results|\/Dictionary\//);
+  // Combining the two filters must return exactly the selected edition's
+  // concordance references, not literal matches or another tagged edition.
+  const bookIds=new Map(db.prepare("SELECT abbr,book_id FROM books").all().map(row=>[row.abbr,row.book_id]));
+  const key=hit=>JSON.stringify([hit.source_id,bookIds.get(hit.target),hit.chapter,hit.verse]);
+  const trExpected=new Set([...expected].filter(ref=>JSON.parse(ref)[0]==="TR"));
+  const groups=[{id:"core",query:"filteredBibleSearch",params:[expression,"TR",null,null]}];
+  const first=await readSearchPage(read,groups);
+  assert.equal(first.total,trExpected.size);
+  assert.ok(first.pages>1);
+  const hits=[];
+  for(let page=1;page<=first.pages;page++){
+    const result=await readSearchPage(read,groups,page);
+    assert.equal(result.total,trExpected.size);
+    assert.deepEqual(result.unavailable,[]);
+    assert.ok(result.hits.core.every(hit=>hit.kind==="verse"&&hit.source_id==="TR"));
+    hits.push(...result.hits.core.map(key));
+  }
+  assert.equal(hits.length,trExpected.size);
+  assert.deepEqual(new Set(hits),trExpected);
+  for(const q of ["concordance:only translation:TR G4983","translation:TR concordance:only G4983"]){
+    const route={kind:"search",locale:"en",q};
+    for(const preview of [true,false]){
+      const result=await searchView(route,read,{preview});
+      assert.match(result.body,/TR ·/);
+      assert.doesNotMatch(result.body,/F35-(?:GRC|ENG) ·|data-strong-private-results|\/Dictionary\//);
+      if(!preview)assert.match(result.body,new RegExp('class="search-count"[^>]*>[^<]*: '+trExpected.size+'<'));
+    }
   }
   assert.match((await searchView({kind:"search",locale:"en",q:"G4983"},read)).body,/data-strong-private-results/);
 });
