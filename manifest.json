@@ -1,6 +1,7 @@
 {
   "attempts": {
-    "53147896218": 1
+    "53147896218": 1,
+    "53145264880": 1
   },
   "paired_runs": {
     "53147896218-1": {
@@ -14,6 +15,7 @@
     }
   },
   "processed": [
+    53145264880,
     53147896218
   ],
   "records": [
@@ -226,6 +228,24 @@
       "kind": "paired",
       "path": "paired-views/phone/en-search-strong-concordance.png",
       "run": 53147896218
+    },
+    {
+      "path": "tests/visual/baseline/desktop/en-search-suggestions.png",
+      "run": 53145264880,
+      "head": "2c3baf717ca01023f0fb5c7e7a82c8bd72a160a5",
+      "attempt": 1,
+      "before": "1d85435aba6227a52778da683a642829d8f93ef8",
+      "after": "426a82eb912c5e1ef51bf3bb0702fd1bae28dbd0",
+      "diff": "84c48cc5b7f6d1482d701d121f3fe152a191bb64"
+    },
+    {
+      "path": "tests/visual/baseline/desktop/pl-search-suggestions.png",
+      "run": 53145264880,
+      "head": "2c3baf717ca01023f0fb5c7e7a82c8bd72a160a5",
+      "attempt": 1,
+      "before": "a19988af5eb22ec1bac3e5dde3c86afa35a1f184",
+      "after": "53f91923b5105a91a43fb9a11154b79728885833",
+      "diff": "9f308395f6b9ce8d0aa627c10147b192e83a88df"
     }
   ],
   "version": 1
