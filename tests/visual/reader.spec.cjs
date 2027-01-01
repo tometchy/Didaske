@@ -172,7 +172,7 @@ for (const locale of ['pl','en']) {
   test(`Reading tabs meet the bottom edge of the toolbar in ${locale}`, async ({ page }) => {
     await page.goto('/' + locale + '/Biblia/TNP/J/3/');
     const pane = page.locator('[data-pane=main]');
-    const toolbar = pane.locator('.reading-pane-tools');
+    const toolbar = page.locator('.reading-pane-tools');
     const tabs = toolbar.locator('[role=tab]');
     const close = toolbar.locator('[data-close-tab]');
 
