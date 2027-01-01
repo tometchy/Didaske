@@ -38,6 +38,14 @@ const workspace = createReadingPanes(app, {
         if (main?.isConnected) notes.mountNotes(main,route.locale,{native,application:route.kind==="application"});
       }).catch(errorBox);
     }
+    const privateStrong=main?.querySelector("[data-strong-private-results]");
+    if(privateStrong) void import("./private-search.js").then(module=>{
+      if(!privateStrong.isConnected)return;
+      module.mountStrongPrivateResults(privateStrong,searchParts(route.q).text,route.locale,(kind,hit)=>{
+        if(kind==="books")module.requestPrivateBook(hit,root);else module.requestPrivateNote(hit,root);
+        void openSearchResult(pathFor({kind:kind==="books"?"literature":"personalNotes",locale:route.locale}));
+      });
+    }).catch(errorBox);
     if (route.kind==="literature")void import("./private-library.js").then(module=>module.mountPrivateLibrary(main,route.locale)).catch(()=>{});
     if (!native && route.kind==="application") void mountDownloads(root,route.locale);
     if (native) void nativeUpdates.then(updater=>updater.mountDesktopUpdater(route.locale,route.kind==="application" && main?.isConnected ? main : null)).catch(errorBox);

@@ -75,3 +75,48 @@ test('Private search retains readable results from a partial remote index and re
   await expect(page.locator('.search-preview [role=status]')).toContainText(/partial|incomplete/i);
   expect(await page.evaluate(()=>window.privateSearchFixture.calls)).toBe(1);
 });
+
+test('Global Strong lookup includes literal notes and EPUB sections, then excludes them in concordance-only mode',async({page})=>{
+  await page.goto('/en/Notes/');
+  const panel=page.locator('.private-notes');
+  await panel.getByRole('button',{name:'My first note'}).click();
+  await panel.locator('textarea').fill('# Strong note\nLiteral G4983');
+  await panel.getByRole('button',{name:'Save on this device'}).click();
+  await panel.getByRole('button',{name:'Strong note'}).waitFor();
+  await page.goto('/en/Teksty/');
+  const library=page.locator('.private-library');
+  await library.locator('summary').click();
+  await library.locator('input[type=file]').setInputFiles(path.resolve(__dirname,'../fixtures/private-book.epub'));
+  await expect(library.locator('pre')).toContainText('G4983');
+  // A standalone Strong lookup from a Polish Bible chapter is global by default.
+  await page.goto('/en/Biblia/TNP/J/3/');
+  await page.locator('[data-open-search]').click();
+  const dialog=page.locator('dialog.search-dialog');
+  await expect(dialog.locator('.search-preview')).toBeHidden();
+  const input=dialog.locator('input[name=q]');
+  await input.fill('G4983');
+  await expect(dialog.locator('.search-filter-chip')).toHaveCount(0);
+  await expect(dialog.locator('.private-search-hit')).toHaveCount(2);
+  await expect(dialog.locator('.private-search-hit').filter({hasText:'Strong note'})).toContainText('Literal G4983');
+  await expect(dialog.locator('.private-search-hit').filter({hasText:'Private fixture'})).toContainText('G4983');
+  await expect(dialog.locator('.search-preview .hits a[href*="/Biblia/"]').first()).toBeVisible({timeout:45000});
+  await dialog.locator('.all-search-results').click();
+  await expect.poll(()=>new URL(page.url()).searchParams.get('q')).toBe('G4983');
+  await expect(page.locator('main [data-strong-private-results] .private-search-hit')).toHaveCount(2);
+  await expect(page.locator('main .hits a[href*="/Biblia/"]').first()).toBeVisible();
+  expect(page.url()).not.toContain('Strong+note');
+  await page.locator('[data-open-search]').click();
+  await dialog.locator('.search-suggestions').getByRole('button',{name:/Strong concordance only/}).click();
+  await expect(dialog.locator('[data-filter=concordance]')).toHaveAttribute('data-value','only');
+  await expect(dialog.locator('.search-preview .hits a').first()).toHaveAttribute('href',/\/Biblia\/(?:TR|F35-GRC|F35-ENG)\//);
+  await expect(dialog.locator('.private-search-hit')).toHaveCount(0);
+  await input.press('Enter');
+  await expect.poll(()=>new URL(page.url()).searchParams.get('q')).toBe('concordance:only G4983');
+  await expect(page.locator('main [data-strong-private-results]')).toHaveCount(0);
+  await expect(page.locator('main .hits a').first()).toHaveAttribute('href',/\/Biblia\/(?:TR|F35-GRC|F35-ENG)\//);
+  await page.goBack();
+  const hit=page.locator('main [data-strong-private-results] .private-search-hit').filter({hasText:'Strong note'});
+  await hit.click();
+  await expect(page.locator('.private-notes textarea')).toHaveValue('# Strong note\nLiteral G4983');
+  await expect(page).toHaveURL('/en/Notes/');
+});
