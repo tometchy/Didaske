@@ -61,7 +61,7 @@ export function searchExpression(text, core = false, {concordanceOnly=false,lite
       // Strong identifiers are exact, not prefixes (G26 must not match G260).
       const code = strongIdentifier(token);
       const literal = fold(token);
-      emit(literalStrong ? '"' + literal + '"' : core
+      emit(literalStrong ? '"' + code + '"' : core
         ? '(normalized : "'+literal+'" OR annotations : "strong'+code+'" OR annotations : "entrystrong'+code+'")'
         : '"' + code + '"');
     } else if (/^(?:[NATPRDFI]-[NGDAV][SP][MFN]|P-[123][NGDAV][SP]|V-[12]?[PIFARLX][AMPDNE][ISOMNP](?:-(?:[123][SP]|[NGDAV][SP][MFN]))?)(?:-[A-Z]{1,2})?$/i.test(token)) {

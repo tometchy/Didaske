@@ -213,7 +213,7 @@ test("Strong concordance qualifier is separate from literal search and context",
   assert.equal(strongIdentifier("G4983x"), null);
   assert.equal(searchExpression("G4983",true,{concordanceOnly:true}), 'annotations : "strongg4983"');
   assert.equal(searchExpression("H07225 AND G26",true,{concordanceOnly:true}), 'annotations : "strongh7225" AND annotations : "strongg26"');
-  assert.equal(searchExpression("G04983",false,{literalStrong:true}), '"g04983"');
+  assert.equal(searchExpression("G04983",false,{literalStrong:true}), '"g4983"');
   assert.equal(searchExpression("G4983",true), '(normalized : "g4983" OR annotations : "strongg4983" OR annotations : "entrystrongg4983")');
   assert.throws(()=>searchExpression("body",true,{concordanceOnly:true}),SyntaxError);
   assert.deepEqual(searchParts("concordance:ONLY G4983"),{filters:{concordance:"only"},text:"G4983"});
