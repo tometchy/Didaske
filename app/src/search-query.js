@@ -58,12 +58,18 @@ export function searchExpression(text, core = false, {concordanceOnly=false,lite
       if (token === ")") depth--;
       else expectsText = true;
     } else if (strongIdentifier(token)) {
-      // Strong identifiers are exact, not prefixes (G26 must not match G260).
-      const code = strongIdentifier(token);
+      // Literal text (including notes, books and literature) preserves the
+      // entered spelling: G04983 matches G04983, not G4983 or G049830.
+      // Only concordance/dictionary identifiers remove leading zeros.
       const literal = fold(token);
-      emit(literalStrong ? '"' + code + '"' : core
-        ? '(normalized : "'+literal+'" OR annotations : "strong'+code+'" OR annotations : "entrystrong'+code+'")'
-        : '"' + code + '"');
+      if (literalStrong) {
+        emit('"' + literal + '"');
+      } else {
+        const code = strongIdentifier(token);
+        emit(core
+          ? '(normalized : "'+literal+'" OR annotations : "strong'+code+'" OR annotations : "entrystrong'+code+'")'
+          : '"' + code + '"');
+      }
     } else if (/^(?:[NATPRDFI]-[NGDAV][SP][MFN]|P-[123][NGDAV][SP]|V-[12]?[PIFARLX][AMPDNE][ISOMNP](?:-(?:[123][SP]|[NGDAV][SP][MFN]))?)(?:-[A-Z]{1,2})?$/i.test(token)) {
       // Keep morphology codes atomic rather than matching unrelated fragments.
       emit('"morph' + token.toLowerCase().replaceAll("-", "") + '"');

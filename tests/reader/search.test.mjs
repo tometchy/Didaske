@@ -213,7 +213,7 @@ test("Strong concordance qualifier is separate from literal search and context",
   assert.equal(strongIdentifier("G4983x"), null);
   assert.equal(searchExpression("G4983",true,{concordanceOnly:true}), 'annotations : "strongg4983"');
   assert.equal(searchExpression("H07225 AND G26",true,{concordanceOnly:true}), 'annotations : "strongh7225" AND annotations : "strongg26"');
-  assert.equal(searchExpression("G04983",false,{literalStrong:true}), '"g4983"');
+  assert.equal(searchExpression("G04983",false,{literalStrong:true}), '"g04983"');
   assert.equal(searchExpression("G4983",true), '(normalized : "g4983" OR annotations : "strongg4983" OR annotations : "entrystrongg4983")');
   assert.throws(()=>searchExpression("body",true,{concordanceOnly:true}),SyntaxError);
   assert.deepEqual(searchParts("concordance:ONLY G4983"),{filters:{concordance:"only"},text:"G4983"});
@@ -224,6 +224,38 @@ test("Strong concordance qualifier is separate from literal search and context",
   assert.equal(globalStrongQuery("G4983"),true);
   assert.equal(globalStrongQuery("concordance:only G4983"),false);
   assert.equal(globalStrongQuery("translation:TR G4983"),false);
+});
+
+test("Literal Strong spellings stay distinct from canonical concordance identities", async () => {
+  const fixture = new DatabaseSync(":memory:");
+  try {
+    fixture.exec("CREATE VIRTUAL TABLE sample USING fts5(normalized,annotations)");
+    const add = fixture.prepare("INSERT INTO sample(rowid,normalized,annotations) VALUES (?,?,?)");
+    add.run(1,"G4983","");
+    add.run(2,"G04983","");
+    add.run(3,"G049830","");
+    add.run(4,"σῶμα","strongg4983");
+    add.run(5,"σῶμα","entrystrongg4983");
+    const find = expression => fixture.prepare("SELECT rowid FROM sample WHERE sample MATCH ? ORDER BY rowid").all(expression).map(row=>row.rowid);
+    assert.deepEqual(find(searchExpression("G04983",false,{literalStrong:true})),[2]);
+    assert.deepEqual(find(searchExpression("G4983",false,{literalStrong:true})),[1]);
+    assert.deepEqual(find(searchExpression("G04983",true)),[2,4,5]);
+    assert.deepEqual(find(searchExpression("G4983",true)),[1,4,5]);
+    assert.deepEqual(find(searchExpression("G04983",true,{concordanceOnly:true})),[4]);
+    assert.deepEqual(find(searchExpression("G4983",true,{concordanceOnly:true})),[4]);
+    // The real public literature view must use the exact spelling rather
+    // than silently substituting the canonical concordance identifier.
+    for (const preview of [true,false]) {
+      const calls = [];
+      const reader = (query,params) => {
+        calls.push([query,params[0]]);
+        return query.endsWith("Count") ? [{total:0}] : [];
+      };
+      await searchView({kind:"search",locale:"en",q:"in:literature G04983"},reader,{preview});
+      assert.ok(calls.length);
+      assert.ok(calls.every(([query,expression])=>query.startsWith("literatureSearch") && expression==='"g04983"'));
+    }
+  } finally { fixture.close(); }
 });
 
 test("Strong concordance distinguishes conflicting filters from malformed identifiers", async () => {

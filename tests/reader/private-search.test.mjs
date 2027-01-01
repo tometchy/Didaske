@@ -74,5 +74,6 @@ test("Private Strong search is literal, exact and exposes the occurrence in its 
   const result=searchPrivateIndex({documents:docs,partial:false},"G4983","en");
   assert.deepEqual(result.notes.map(hit=>hit.path),["a","c"]);
   assert.match(result.notes[0].preview,/G4983: literal note/);
-  assert.equal(searchPrivateIndex({documents:docs},"G04983","en").notes[0].path,"d");
+  assert.deepEqual(searchPrivateIndex({documents:docs},"G04983","en").notes.map(hit=>hit.path),["d"]);
+  assert.deepEqual(searchPrivateIndex({documents:docs},"g04983","en").notes.map(hit=>hit.path),["d"]);
 });
