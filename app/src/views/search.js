@@ -1,6 +1,6 @@
 import { catalog, bookName } from "../i18n/index.js";
 import { localized } from "../routes.js";
-import { searchExpression, searchParts, routeSearchFilters } from "../search-query.js";
+import { searchExpression, searchParts, routeSearchFilters, globalStrongQuery } from "../search-query.js";
 import { readSearchPage, searchPageSize } from "../search-results.js";
 import { editionLanguage } from "./literature.js";
 import { verseText, trText, alignment, layerSelector } from "./verse-markup.js";
@@ -11,28 +11,33 @@ export async function searchView(route, read, {preview=false,layers={}} = {}) {
   const t = catalog[locale], to = (kind, properties = {}) => ({kind, locale, ...properties});
   const filters = routeSearchFilters(route), {text} = searchParts(q);
   let body = `<noscript><p>${t.searchDisabled}</p>${link(to("catalog"), t.catalog)} · ${link(to("literature"), t.literature)}</noscript>`;
+  const concordanceOnly = filters.concordance === "only";
+  const globalStrong = globalStrongQuery(q, filters);
+  // Only public counts belong to the snapshot results. Private hits are
+  // mounted on-device separately, never stored in the HTML or search URLs.
   const language = filters.lang?.toLowerCase() ?? null, book = filters.book ?? null;
   const source = filters.translation ?? null;
   const chapter = filters.chapter === undefined ? null : Number(filters.chapter);
   const {author,work,edition} = filters;
   const collection = filters.in?.toLowerCase();
   const validCollection = !collection || ["bible", "literature"].includes(collection);
-  const wantsBibleOnly = Boolean(source || book || chapter || collection === "bible");
+  const wantsBibleOnly = Boolean(concordanceOnly || source || book || chapter || collection === "bible");
   const wantsLiteratureOnly = Boolean(author || work || edition || collection === "literature");
   const bible = validCollection && !wantsLiteratureOnly;
   const literature = validCollection && !wantsBibleOnly;
   const coreOnly = wantsBibleOnly || Boolean(language);
   let expression, coreExpression;
   try {
-    expression = searchExpression(text);
-    coreExpression = searchExpression(text, true);
-    if (!validCollection || (chapter !== null && (!book || !/^[1-9]\d{0,4}$/.test(filters.chapter)))) throw new SyntaxError();
+    expression = searchExpression(text, false, {literalStrong:true});
+    coreExpression = searchExpression(text, true, {concordanceOnly});
+    if ((filters.concordance && !concordanceOnly) || (concordanceOnly && wantsLiteratureOnly) || !validCollection || (chapter !== null && (!book || !/^[1-9]\d{0,4}$/.test(filters.chapter)))) throw new SyntaxError();
   } catch {
     expression = undefined;
-    body += `<p role="status">${esc(t.searchSyntax)}</p>`;
+    body += `<p role="status">${esc(concordanceOnly ? t.searchStrongSyntax : t.searchSyntax)}</p>`;
   }
   if (expression === "" && q.trim()) body += `<p role="status">${esc(t.searchEnterText)}</p>`;
   if (expression) {
+    if (globalStrong && !preview) body += '<div data-strong-private-results></div>';
     const groups = [];
     if (bible) groups.push({id:"core", query:chapter !== null ? "chapterBibleSearch" : coreOnly ? "filteredBibleSearch" : "search",
       params:coreOnly ? [coreExpression, source, book, language,...(chapter !== null ? [chapter] : [])] : [coreExpression]});
@@ -62,7 +67,7 @@ export async function searchView(route, read, {preview=false,layers={}} = {}) {
       const labels = unavailable.map(id => id === "literature" ? t.literature : coreOnly ? t.catalog : t.catalog + " · " + t.dictionary);
       body += `<p role="status">${esc(labels.join(" · "))} — ${esc(t.searchUnavailable)}</p>`;
     } else if (total && !preview) {
-      body += `<p role="status" class="search-count">${esc(t.searchTotal)}: ${total.toLocaleString(locale)}</p>`;
+      body += `<p role="status" class="search-count">${esc(globalStrong ? t.searchPublicTotal : t.searchTotal)}: ${total.toLocaleString(locale)}</p>`;
     }
     const result = (anchor, text, language) =>
       `<li>${anchor}<p lang="${esc(language ?? "und")}">${esc(text.slice(0,preview ? 180 : 400))}</p></li>`;
@@ -111,12 +116,12 @@ export async function searchView(route, read, {preview=false,layers={}} = {}) {
     const offset = (page - 1) * searchPageSize;
     if (preview) {
       body += list([...coreItems,...litItems],0);
-      if (!coreItems.length && !litItems.length && !unavailable.length) body += `<p role="status">${esc(t.noHits)}</p>`;
+      if (!coreItems.length && !litItems.length && !unavailable.length) body += `<p role="status">${esc(globalStrong ? t.searchNoPublicHits : t.noHits)}</p>`;
       return {body};
     }
     if (coreItems.length) body += scope === "all" ? section(coreOnly ? t.catalog : t.catalog + " · " + t.dictionary, list(coreItems, offset)) : list(coreItems, offset);
     if (litItems.length) body += scope === "all" ? section(t.literature, list(litItems, offset + coreItems.length)) : list(litItems, offset + coreItems.length);
-    if (!coreItems.length && !litItems.length && !unavailable.length) body += `<p role="status">${esc(t.noHits)} · ${esc(t.searchTotal)}: 0</p>`;
+    if (!coreItems.length && !litItems.length && !unavailable.length) body += `<p role="status">${esc(globalStrong ? t.searchNoPublicHits : t.noHits)} · ${esc(globalStrong ? t.searchPublicTotal : t.searchTotal)}: 0</p>`;
     if (pages > 1) {
       const pageLink = (number, label) => `<a data-search-page href="${esc(localized({...route, page:number}, locale))}">${esc(label)}</a>`;
       body += `<div class="pager search-pager" aria-label="${esc(t.searchPages)}">` +

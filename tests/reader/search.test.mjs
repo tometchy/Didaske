@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import queries from "../../app/src/queries.json" with {type:"json"};
 import literatureQueries from "../../app/src/literature-queries.json" with {type:"json"};
-import { searchExpression, searchParts, initialContextFilters, composeSearch, routeSearchFilters, mergeSearchFilters } from "../../app/src/search-query.js";
+import { searchExpression, searchParts, initialContextFilters, composeSearch, routeSearchFilters, mergeSearchFilters, strongIdentifier, globalStrongQuery } from "../../app/src/search-query.js";
 import { readSearchPage } from "../../app/src/search-results.js";
 import { searchView } from "../../app/src/views/search.js";
 
@@ -148,7 +148,7 @@ test("Strong identifiers and grammar codes search annotated Greek words", () => 
     assert.ok(hits.some(hit => hit.kind === "entry" && hit.target === "ἀγάπη"));
     assert.ok(hits.some(hit => hit.source_id === "TR" && hit.kind === "verse"));
     assert.ok(hits.some(hit => hit.source_id === "F35-GRC" && hit.kind === "verse"));
-    assert.ok(!hits.some(hit => ["TNP","KJV","UBG","F35-ENG"].includes(hit.source_id)));
+    if (query === "N-NSF") assert.ok(!hits.some(hit => ["TNP","KJV","UBG","F35-ENG"].includes(hit.source_id)));
   }
   const exact = db.prepare("SELECT d.source,d.target,d.chapter,d.verse FROM corpus_fts JOIN search_documents d ON d.doc_id=corpus_fts.rowid WHERE corpus_fts MATCH ? AND d.kind='verse' AND d.source='TR'").all(searchExpression("G26"));
   const hasStrong = db.prepare("SELECT 1 FROM strong_tokens WHERE book_id=? AND chapter=? AND verse=? AND strong=26");
@@ -204,4 +204,49 @@ test("Existing indexed results never trigger the substring fallback", async () =
     assert.match(result.body,/zwyczaju/i);
   }
   assert.ok(!queries.some(name => name.includes("Substring")));
+});
+
+test("Strong concordance qualifier is separate from literal search and context", () => {
+  assert.equal(strongIdentifier(" G04983 "), "g4983");
+  assert.equal(strongIdentifier("h7225"), "h7225");
+  assert.equal(strongIdentifier("G4983x"), null);
+  assert.equal(searchExpression("G4983",true,{concordanceOnly:true}), 'annotations : "strongg4983"');
+  assert.equal(searchExpression("H07225 AND G26",true,{concordanceOnly:true}), 'annotations : "strongh7225" AND annotations : "strongg26"');
+  assert.equal(searchExpression("G04983",false,{literalStrong:true}), '"g04983"');
+  assert.equal(searchExpression("G4983",true), '(normalized : "g4983" OR annotations : "strongg4983" OR annotations : "entrystrongg4983")');
+  assert.throws(()=>searchExpression("body",true,{concordanceOnly:true}),SyntaxError);
+  assert.deepEqual(searchParts("concordance:ONLY G4983"),{filters:{concordance:"only"},text:"G4983"});
+  assert.deepEqual(mergeSearchFilters({in:"literature",author:"philo",work:"x"},{concordance:"only"}),{concordance:"only"});
+  assert.deepEqual(mergeSearchFilters({concordance:"only"},{in:"books"}),{in:"books"});
+  assert.deepEqual(mergeSearchFilters({concordance:"only"},{translation:"TR"}),{concordance:"only",translation:"TR"});
+  assert.equal(globalStrongQuery("G4983"),true);
+  assert.equal(globalStrongQuery("concordance:only G4983"),false);
+  assert.equal(globalStrongQuery("translation:TR G4983"),false);
+});
+
+test("Strong-only returns every independently tagged verse exactly once across editions", async () => {
+  const expression=searchExpression("G4983",true,{concordanceOnly:true});
+  const tr=db.prepare("SELECT DISTINCT 'TR' AS source,book_id,chapter,verse FROM strong_tokens WHERE strong=4983").all();
+  const tagged=db.prepare("SELECT DISTINCT source_id AS source,book_id,chapter,verse,locator FROM verse_runs WHERE kind='text' AND locator LIKE 'usfx:strong:%'").all()
+    .filter(row=>row.locator.split(":")[2].trim().split(/[\s,;]+/).some(code=>strongIdentifier(code)==="g4983"));
+  const rows=[...tr,...tagged];
+  const expected=new Set(rows.map(row=>JSON.stringify([row.source,row.book_id,row.chapter,row.verse])));
+  const total=read("filteredBibleSearchCount",[expression,null,null,null])[0].total;
+  assert.ok(total>50);
+  const actual=db.prepare("SELECT d.source,d.target AS book_id,d.chapter,d.verse FROM corpus_fts JOIN search_documents d ON d.doc_id=corpus_fts.rowid WHERE corpus_fts MATCH ? AND d.kind='verse'").all(expression);
+  assert.equal(actual.length,total);
+  assert.deepEqual(new Set(actual.map(row=>JSON.stringify([row.source,row.book_id,row.chapter,row.verse]))),expected);
+  assert.ok(actual.some(row=>row.source==="TR"));
+  assert.ok(actual.some(row=>row.source==="F35-GRC"));
+  const normal=read("searchPage",[searchExpression("G4983",true),10000,0]);
+  const normalKeys=new Set(normal.filter(row=>row.kind==="verse").map(row=>JSON.stringify([row.source_id,row.target,row.chapter,row.verse])));
+  for(const hit of read("filteredBibleSearchPage",[expression,null,null,null,total,0]))
+    assert.ok(normalKeys.has(JSON.stringify([hit.source_id,hit.target,hit.chapter,hit.verse])));
+  const route={kind:"search",locale:"en",q:"concordance:only translation:TR G4983"};
+  for(const preview of [true,false]){
+    const result=await searchView(route,read,{preview});
+    assert.match(result.body,/TR ·/);
+    assert.doesNotMatch(result.body,/F35-GRC ·|data-strong-private-results|\/Dictionary\//);
+  }
+  assert.match((await searchView({kind:"search",locale:"en",q:"G4983"},read)).body,/data-strong-private-results/);
 });

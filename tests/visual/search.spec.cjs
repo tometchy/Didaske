@@ -230,3 +230,26 @@ test('Chapter-scoped search renders selectable, comparable Bible verses',async({
   await verse.locator('.verse-compare').click();
   await expect(page.locator('#dock [data-full]')).toBeVisible();
 });
+
+for (const locale of ['pl','en']) {
+  test('Strong filter is readable above the field and the idle modal has no empty results area ('+locale+')', async ({page})=>{
+    await page.goto('/'+locale+'/Search/');
+    await page.locator('[data-open-search]').click();
+    const dialog=page.locator('dialog.search-dialog');
+    const input=dialog.locator('input[name=q]');
+    const filter=dialog.locator('.search-suggestions').getByRole('button',{name:/concordance:only/});
+    await expect(filter).toBeInViewport();
+    await expect(dialog.locator('.search-preview')).toBeHidden();
+    const filterBox=await filter.boundingBox(), inputBox=await input.boundingBox();
+    expect(filterBox.y+filterBox.height).toBeLessThan(inputBox.y);
+    await filter.click();
+    await expect(dialog.locator('[data-filter=concordance]')).toHaveAttribute('data-value','only');
+    await input.fill('G4983');
+    await expect(dialog.locator('.search-preview .hits a').first()).toBeVisible({timeout:45000});
+    await expect(dialog.locator('.search-preview .hits a').first()).toHaveAttribute('href',/\/Biblia\/(?:TR|F35-GRC)\//);
+    await input.fill('body');
+    await expect(dialog.locator('.search-preview')).toContainText(locale==='pl'?'Wpisz kod Stronga':'Enter a Strong code');
+    await input.fill('');
+    await expect(dialog.locator('.search-preview')).toBeHidden();
+  });
+}
