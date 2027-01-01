@@ -1,6 +1,7 @@
 import { getPreference, getPending, privateBooks } from "./outbox.js";
 import { noteTitle } from "./notes-onboarding.js";
-import { searchExpression } from "./search-query.js";
+import { searchExpression, strongIdentifier } from "./search-query.js";
+import { catalog } from "./i18n/index.js";
 
 import {bookScope,requestPrivateBook} from "./private-library.js";
 
@@ -31,7 +32,7 @@ export async function hasPrivateNotes(){
 // Build only a transient normalized word index from the already authorized
 // notes. No query or note contents enter the public SQLite/Pages search.
 export function compilePrivateQuery(query) {
-  const expression=searchExpression(query);
+  const expression=searchExpression(query, false, {literalStrong:true});
   if(!expression)return ()=>false;
   const parts=expression.match(/"[^"]*"\*?|AND|OR|NOT|[()]/g)??[];
   let cursor=0;
@@ -108,12 +109,20 @@ export async function privateIndexCurrent(index,kind){
   }catch{return false;}
 }
 
+function privatePreview(text,query){
+  if (!strongIdentifier(query)) return text.slice(0,180);
+  // Keep the actual literal occurrence in the snippet even in a long note.
+  const match=new RegExp("(^|[^\\p{L}\\p{N}])"+query.trim()+"(?![\\p{L}\\p{N}])","iu").exec(text);
+  if (!match) return text.slice(0,180);
+  const start=Math.max(0,match.index-65),end=Math.min(text.length,start+180);
+  return (start?"…":"")+text.slice(start,end)+(end<text.length?"…":"");
+}
 export function searchPrivateIndex(index,query,locale,limit=8){
   const match=compilePrivateQuery(query);
   const hits=index.documents.filter(match);
   return {total:hits.length,partial:index.partial,notes:hits.slice(0,limit).map(row=>({
     path:row.path,binding:row.binding,scope:row.scope,id:row.id,section:row.section,title:row.bookTitle??noteTitle(row.markdown,locale==="pl"?"Notatka":"Note"),
-    preview:row.markdown.slice(0,180)
+    preview:privatePreview(row.markdown,query)
   }))};
 }
 
@@ -126,4 +135,70 @@ export function takePrivateNote(binding,pane){
   if(!next)return null;
   requested.delete(pane);
   return JSON.stringify(next.binding)===JSON.stringify(binding)?next.path:null;
+}
+
+// Global, exact Strong-code searches can include private literal occurrences.
+// Keep indexes and hit identity in this mounted region, separate from the
+// public corpus, URLs and persisted tab data. Revoke displayed data on account
+// changes, including changes in another window.
+export function mountStrongPrivateResults(container, query, locale, openHit, {preview=false,isCurrent=()=>true}={}) {
+  const t=catalog[locale];
+  let generation=0,stopped=false;
+  const current=request=>!stopped && container.isConnected && isCurrent() && request===generation;
+  async function render(kind,request) {
+    const notes=kind==="notes";
+    let index;
+    try {
+      if (!await (notes ? hasPrivateNotes() : hasPrivateBooks()) || !current(request)) return;
+      index=notes ? await privateNotesIndex(()=>current(request)) : await privateBooksIndex();
+      if (!index || !current(request) || !await privateIndexCurrent(index,kind) || !current(request)) return;
+      const result=searchPrivateIndex(index,query,locale,preview?3:Number.MAX_SAFE_INTEGER);
+      if (!result.total && !result.partial) return;
+      const group=document.createElement("section");
+      group.className="strong-private-group";
+      const heading=document.createElement(preview?"h3":"h2");
+      heading.textContent=(notes?t.personalNotes:t.privateBooks)+" · "+result.total.toLocaleString(locale);
+      group.append(heading);
+      if (result.partial) {
+        const status=document.createElement("p");status.setAttribute("role","status");
+        status.textContent=t.privateSearchPartial;group.append(status);
+      }
+      for (const hit of result.notes) {
+        const button=document.createElement("button");button.type="button";button.className="private-search-hit";
+        const title=document.createElement("strong"),snippet=document.createElement("span");
+        title.textContent=hit.title;snippet.textContent=hit.preview;button.append(title,snippet);
+        button.onclick=async()=>{
+          if (!current(request) || !await privateIndexCurrent(index,kind) || !current(request)) {
+            refresh();return;
+          }
+          openHit(kind,hit);
+        };
+        group.append(button);
+      }
+      // Preserve source order regardless of index completion order.
+      if (notes) container.prepend(group);else container.append(group);
+    } catch {
+      if (!current(request)) return;
+      const status=document.createElement("p");status.setAttribute("role","status");
+      status.textContent=(notes?t.personalNotes:t.privateBooks)+" — "+t.searchUnavailable;
+      container.append(status);
+    }
+  }
+  function refresh() {
+    const request=++generation;
+    container.replaceChildren();
+    if (current(request)) for (const kind of ["notes","books"]) void render(kind,request);
+  }
+  const sessionChannel=typeof BroadcastChannel==="function"?new BroadcastChannel("didaske-github-session"):null;
+  sessionChannel?.addEventListener("message",refresh);
+  window.addEventListener("didaske-github-session",refresh);
+  const observer=new MutationObserver(()=>{if(!container.isConnected)stop();});
+  function stop(){
+    if(stopped)return;
+    stopped=true;generation++;observer.disconnect();sessionChannel?.close();
+    window.removeEventListener("didaske-github-session",refresh);container.replaceChildren();
+  }
+  observer.observe(document.body,{childList:true,subtree:true});
+  refresh();
+  return stop;
 }

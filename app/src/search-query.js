@@ -1,5 +1,5 @@
 export const maxSearchLength = 320;
-const qualifier = /^(translation|book|chapter|lang|in|author|work|edition):([\p{L}\p{N}_.-]+)(?=\s|$)/iu;
+const qualifier = /^(translation|book|chapter|lang|in|author|work|edition|concordance):([\p{L}\p{N}_.-]+)(?=\s|$)/iu;
 const operators = new Set(["AND", "OR", "NOT"]);
 
 export function searchParts(query, completedOnly = false) {
@@ -8,14 +8,24 @@ export function searchParts(query, completedOnly = false) {
   for (let match; (match = qualifier.exec(text));) {
     if (completedOnly && match[0].length === text.length) break;
     const key = match[1].toLowerCase();
-    filters[key] = key === "in" || key === "lang" ? match[2].toLowerCase() : match[2];
+    filters[key] = ["in","lang","concordance"].includes(key) ? match[2].toLowerCase() : match[2];
     text = text.slice(match[0].length).trimStart();
   }
   return {filters, text};
 }
 
+// A Strong code is a complete identifier, not a prefix or arbitrary FTS syntax.
+export function strongIdentifier(text) {
+  const match = /^([gh])0*([1-9][0-9]*)$/i.exec(text.trim());
+  return match ? match[1].toLowerCase() + match[2] : null;
+}
+
+export function globalStrongQuery(query, filters = searchParts(query).filters) {
+  return Object.keys(filters).length === 0 && Boolean(strongIdentifier(searchParts(query).text));
+}
+
 // Compile text and operators separately. Only this function generates FTS syntax.
-export function searchExpression(text, core = false) {
+export function searchExpression(text, core = false, {concordanceOnly=false,literalStrong=false} = {}) {
   const tokens = text.match(/"[^"]*"|"|[()]|[^\s"()]+/gu) ?? [];
   const output = [];
   let depth = 0, expectsText = true;
@@ -28,7 +38,11 @@ export function searchExpression(text, core = false) {
     .replaceAll("ł", "l").replaceAll("ς", "σ");
   for (const token of tokens) {
     if (token === '"') throw new SyntaxError();
-    if (token.startsWith('"')) {
+    if (concordanceOnly && token !== "(" && token !== ")" && !operators.has(token)) {
+      const code = strongIdentifier(token.startsWith('"') ? token.slice(1,-1) : token);
+      if (!code) throw new SyntaxError();
+      emit('annotations : "strong' + code + '"');
+    } else if (token.startsWith('"')) {
       const folded = fold(token.slice(1, -1));
       if (!/[\p{L}\p{N}]/u.test(folded)) throw new SyntaxError();
       // Annotation keywords are a set, not continuous source prose. Only
@@ -43,9 +57,19 @@ export function searchExpression(text, core = false) {
       output.push(token);
       if (token === ")") depth--;
       else expectsText = true;
-    } else if (/^g0*[1-9][0-9]*$/i.test(token)) {
-      // Strong identifiers are exact, not prefixes (G26 must not match G260).
-      emit('"g' + token.slice(1).replace(/^0+/, "") + '"');
+    } else if (strongIdentifier(token)) {
+      // Literal text (including notes, books and literature) preserves the
+      // entered spelling: G04983 matches G04983, not G4983 or G049830.
+      // Only concordance/dictionary identifiers remove leading zeros.
+      const literal = fold(token);
+      if (literalStrong) {
+        emit('"' + literal + '"');
+      } else {
+        const code = strongIdentifier(token);
+        emit(core
+          ? '(normalized : "'+literal+'" OR annotations : "strong'+code+'" OR annotations : "entrystrong'+code+'")'
+          : '"' + code + '"');
+      }
     } else if (/^(?:[NATPRDFI]-[NGDAV][SP][MFN]|P-[123][NGDAV][SP]|V-[12]?[PIFARLX][AMPDNE][ISOMNP](?:-(?:[123][SP]|[NGDAV][SP][MFN]))?)(?:-[A-Z]{1,2})?$/i.test(token)) {
       // Keep morphology codes atomic rather than matching unrelated fragments.
       emit('"morph' + token.toLowerCase().replaceAll("-", "") + '"');
@@ -74,7 +98,12 @@ export function mergeSearchFilters(defaults, explicit, inheritedLanguage = false
   if (inheritedLanguage && ["in","translation","author","work","edition"].some(changed)) {
     delete filters.lang;
   }
-  if(["notes","books"].includes(explicit.in))return {in:explicit.in};
+  if (explicit.concordance === "only") {
+    for (const key of ["author","work","edition"]) delete filters[key];
+    if (["notes","books","literature"].includes(filters.in)) delete filters.in;
+  }
+  if (["notes","books"].includes(explicit.in)) return {in:explicit.in};
+  if (explicit.in === "literature" || explicit.author || explicit.work || explicit.edition) delete filters.concordance;
   if(["notes","books"].includes(filters.in) && ["in","translation","book","chapter","lang","author","work","edition"].some(key=>explicit[key]))delete filters.in;
   const bible = explicit.in === "bible" || explicit.translation || explicit.book || explicit.chapter;
   const literature = explicit.in === "literature" || explicit.author || explicit.work || explicit.edition;

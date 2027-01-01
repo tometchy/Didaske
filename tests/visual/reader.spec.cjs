@@ -20,7 +20,11 @@ for (const locale of ['pl','en']) {
 
   test(`TNP note and dock in ${locale}`, async ({ page }) => {
     await page.goto('/' + locale + '/Biblia/TNP/J/3/');
-    const markers = page.locator('#v16 sup a');
+    // Compare the normal mounted reader, not the static startup document.
+    // Early detail replay uses nearest-edge scrolling; a regular click in
+    // the mounted pane uses Playwright's centered scroll. The separate
+    // delayed-preferences test below covers the early-startup behavior.
+    const markers = page.locator('[data-pane="main"] #v16 sup a');
     await expect(markers).toHaveCount(2);
     expect(await markers.allTextContents()).toEqual(['*','**']);
     const target = await markers.nth(1).getAttribute('href');

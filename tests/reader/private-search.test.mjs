@@ -63,3 +63,17 @@ test("EPUB plain text retains CDATA and ignores executable nodes",()=>{
   assert.equal(bodyText(el("body",el("p",text("Ordinary "),text("CDATA",4)),
     el("script",text("not reader text",4)))),"Ordinary CDATA");
 });
+
+test("Private Strong search is literal, exact and exposes the occurrence in its snippet",()=>{
+  const docs=[
+    indexPrivateNote({path:"a",markdown:"Earlier text ".repeat(35)+"G4983: literal note"}),
+    indexPrivateNote({path:"b",markdown:"G49830 and XG4983 and G4983extra"}),
+    indexPrivateNote({path:"c",bookTitle:"Private book",markdown:"(g4983)"}),
+    indexPrivateNote({path:"d",markdown:"G04983"})
+  ];
+  const result=searchPrivateIndex({documents:docs,partial:false},"G4983","en");
+  assert.deepEqual(result.notes.map(hit=>hit.path),["a","c"]);
+  assert.match(result.notes[0].preview,/G4983: literal note/);
+  assert.deepEqual(searchPrivateIndex({documents:docs},"G04983","en").notes.map(hit=>hit.path),["d"]);
+  assert.deepEqual(searchPrivateIndex({documents:docs},"g04983","en").notes.map(hit=>hit.path),["d"]);
+});

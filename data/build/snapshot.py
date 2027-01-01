@@ -278,6 +278,8 @@ def linguistic_search_terms(db):
             add_search_terms(entries[key], transliteration)
             add_grammar(entries[key], grammar, human)
             add_strong(entries[key], number)
+            if number and number > 0:
+                add_search_terms(entries[key], f'entrystrongg{number}')
         ref = (book, chapter, verse)
         selected = tr.setdefault(ref, set())
         add_search_terms(selected, search_fold(key).translate(GREEK_LATIN), transliteration)
@@ -323,6 +325,31 @@ def linguistic_search_terms(db):
     return entries, verses
 
 
+def concordance_search_terms(db):
+    """Only explicit edition-specific identifiers are concordance evidence.
+
+    Keep the Strong-only namespace separate from dictionary and linguistic
+    aliases. Include all tagged editions, not just Greek or the TR reference.
+    """
+    refs = {}
+
+    def add(ref, code):
+        match = re.fullmatch(r'([GH])0*([1-9][0-9]*)', code, re.I)
+        if match:
+            canonical = (match[1] + match[2]).lower()
+            refs.setdefault(ref, set()).update((canonical, 'strong' + canonical))
+
+    for book, chapter, verse, number in db.execute(
+            'SELECT DISTINCT book_id,chapter,verse,strong FROM strong_tokens WHERE strong>0'):
+        add(('TR', book, chapter, verse), f'G{number}')
+    for source, book, chapter, verse, locator in db.execute(
+            "SELECT DISTINCT source_id,book_id,chapter,verse,locator FROM verse_runs "
+            "WHERE kind='text' AND locator LIKE 'usfx:strong:%'"):
+        for code in re.split(r'[\s,;]+', locator.split(':', 2)[2].strip()):
+            add((source, book, chapter, verse), code)
+    return refs
+
+
 def load_search(db):
     docs = list(db.execute("SELECT 'verse',source_id,book_id,chapter,verse,text FROM verses"))
     docs.extend(db.execute("SELECT 'fathers','Ignatius',work_id,chapter,ordinal,text FROM fathers_passages"))
@@ -335,6 +362,7 @@ def load_search(db):
     for key, phrases in entries.items():
         docs.append(('entry', 'Dictionary', key, 0, 0, ' · '.join(phrases)))
     entry_terms, verse_terms = linguistic_search_terms(db)
+    concordance_terms = concordance_search_terms(db)
     # Keep frozen original document IDs stable when appending new editions.
     legacy = sorted(doc for doc in docs if doc[1] not in EDITIONS)
     added = sorted(doc for doc in docs if doc[1] in EDITIONS)
@@ -345,6 +373,8 @@ def load_search(db):
                    (index, *doc, normalized.replace('ł', 'l').replace('ς', 'σ')))
         kind, source, target, chapter, verse, _ = doc
         aliases = entry_terms.get(target) if kind == 'entry' else verse_terms.get((source, target, chapter, verse)) if kind == 'verse' else None
+        if kind == 'verse':
+            aliases = set(aliases or ()) | concordance_terms.get((source, target, chapter, verse), set())
         if aliases:
             db.execute('INSERT INTO search_annotations VALUES (?,?)', (index, ' '.join(sorted(aliases))))
     db.execute("INSERT INTO corpus_fts(corpus_fts) VALUES('rebuild')")

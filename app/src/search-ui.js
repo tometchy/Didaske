@@ -1,6 +1,6 @@
 import { bookName, catalog } from "./i18n/index.js";
 import { pathFor, localized } from "./routes.js";
-import { maxSearchLength, searchParts, initialContextFilters, mergeSearchFilters, composeSearch } from "./search-query.js";
+import { maxSearchLength, searchParts, initialContextFilters, mergeSearchFilters, composeSearch, strongIdentifier, globalStrongQuery } from "./search-query.js";
 import { searchFormMarkup, esc } from "./views/html.js";
 
 const privateSearch=()=>import("./private-search.js");
@@ -31,11 +31,22 @@ export function mountSearch(root, route, read, openPrimary) {
     const preview=content.querySelector(".search-preview");
     preview.addEventListener("pointerdown",event=>{if(event.target.closest("a,button.private-search-hit"))event.preventDefault();});
     const context=root.querySelector('[data-pane="main"] main') ?? root.querySelector("#reader > main") ?? root;
-    let version=0,timer,working=false,queued=null,privateIndex=null,privateVersion=0,allPrivate=false,privateKind=null;
+    let version=0,timer,working=false,queued=null,privateIndex=null,privateVersion=0,allPrivate=false,privateKind=null,stopGlobalPrivate=null;
     const invalidatePrivate=()=>{privateVersion++;privateIndex=null;if(form.dataset.privateSearch==="true"){version++;preview.replaceChildren();}};
     window.addEventListener("didaske-github-session",invalidatePrivate);
     const sessionChannel=typeof BroadcastChannel==="function"?new BroadcastChannel("didaske-github-session"):null;
     sessionChannel?.addEventListener("message",invalidatePrivate);
+    async function showGlobalPrivate(task,container){
+      const module=await privateSearch();
+      if(task.version!==version || !dialog.open || !container.isConnected)return;
+      stopGlobalPrivate=module.mountStrongPrivateResults(container,searchParts(task.query).text,locale,(kind,hit)=>{
+        const pane=root.querySelector('[data-pane="main"] .reading-pane-body');
+        if(!pane)return;
+        if(kind==="books")module.requestPrivateBook(hit,pane);else module.requestPrivateNote(hit,pane);
+        dialog.close();
+        void openPrimary(pathFor({kind:kind==="books"?"literature":"personalNotes",locale}));
+      },{preview:true,isCurrent:()=>task.version===version && dialog.open});
+    }
     async function showPrivate(task){
       const privateRequest=privateVersion;
       const {privateNotesIndex,privateBooksIndex,searchPrivateIndex,requestPrivateNote,requestPrivateBook,privateIndexCurrent}=await privateSearch();
@@ -71,19 +82,29 @@ export function mountSearch(root, route, read, openPrimary) {
     const run=async()=>{
       if(working||!queued||!dialog.open)return;
       const task=queued;queued=null;working=true;
+      let publicPreview=preview;
       try{
         if(["notes","books"].includes(searchParts(task.query).filters.in)){await showPrivate(task);return;}
+        if(globalStrongQuery(task.query) && task.version===version && dialog.open){
+          publicPreview=document.createElement("div");
+          const local=document.createElement("div");local.className="strong-private-preview";
+          publicPreview.textContent=t.searchSearching;
+          preview.replaceChildren(local,publicPreview);
+          void showGlobalPrivate(task,local).catch(()=>{
+            if(task.version===version && dialog.open)local.textContent=t.searchUnavailable;
+          });
+        }
         const {searchView}=await import("./views/search.js");
         const result=await searchView({locale,kind:"search",q:task.query},read,{preview:true});
-        if(task.version===version && dialog.open)preview.innerHTML=result.body;
-      }catch{if(task.version===version && dialog.open)preview.textContent=t.searchUnavailable;}
+        if(task.version===version && dialog.open)publicPreview.innerHTML=result.body;
+      }catch{if(task.version===version && dialog.open)publicPreview.textContent=t.searchUnavailable;}
       finally {working=false;if(queued)void run();}
     };
     const update=query=>{
       const current=++version;
       form.dataset.privateSearch=String(["notes","books"].includes(searchParts(query).filters.in));
       allPrivate=false;
-      clearTimeout(timer);queued=null;preview.replaceChildren();
+      clearTimeout(timer);queued=null;stopGlobalPrivate?.();stopGlobalPrivate=null;preview.replaceChildren();
       if(form.hasAttribute("data-search-pending") || !searchParts(query).text.trim())return;
       preview.textContent=t.searchSearching;
       timer=setTimeout(()=>{queued={query,version:current};void run();},180);
@@ -100,7 +121,7 @@ export function mountSearch(root, route, read, openPrimary) {
       version++;queued=null;clearTimeout(timer);
       if(all.disabled)preview.textContent=t.searchSearching;
     });
-    const close=()=>{version++;queued=null;clearTimeout(timer);observer.disconnect();cleanup();sessionChannel?.close();window.removeEventListener("didaske-github-session",invalidatePrivate);privateVersion++;privateIndex=null;};
+    const close=()=>{version++;queued=null;clearTimeout(timer);stopGlobalPrivate?.();observer.disconnect();cleanup();sessionChannel?.close();window.removeEventListener("didaske-github-session",invalidatePrivate);privateVersion++;privateIndex=null;};
     dialog.addEventListener("close",close,{once:true});
     const viewport=window.visualViewport;
     const resize=()=>{
@@ -153,7 +174,13 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
     privateAvailable=notes;booksAvailable=books;if((notes||books) && form.isConnected && document.activeElement===input)show();
   }).catch(()=>{});
   let inheritedLanguage = Boolean(displayed.lang && route.kind !== "search");
+  let implicitContext = route.kind !== "search";
+  function releaseImplicitContext() {
+    filters={};inheritedLanguage=false;implicitContext=false;
+  }
   function applyFilters(selection) {
+    if (implicitContext && (selection.concordance==="only" || strongIdentifier(searchParts(input.value).text))) releaseImplicitContext();
+    implicitContext=false;
     filters = mergeSearchFilters(filters, selection, inheritedLanguage);
     if (selection.lang || !filters.lang) inheritedLanguage = false;
   }
@@ -221,7 +248,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   const filterObserver = new ResizeObserver(fitChips);
   filterObserver.observe(row);
   const names = {in:t.searchScope, translation:t.translation, book:t.searchBook, chapter:t.chapter, lang:t.language,
-    author:t.searchAuthor, work:t.searchWork, edition:t.edition};
+    author:t.searchAuthor, work:t.searchWork, edition:t.edition, concordance:t.searchConcordance};
   // Static pages already contain their reading context. Do not initialize the
   // SQLite worker (and download an entire corpus) just to render a filter.
   const labels = new Map();
@@ -238,6 +265,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   function labelFor(key,value) {
     if (key === "in") return value === "bible" ? t.catalog : value === "literature" ? t.literature : value === "notes" ? t.personalNotes : value === "books" ? t.privateBooks : value;
     if (key === "lang") return t.languageNames[value] ?? value;
+    if (key === "concordance" && value === "only") return t.searchConcordance;
     return labels.get(key + ":" + value) ?? value;
   }
   function renderChips() {
@@ -260,6 +288,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
       chip.addEventListener("mousedown", event => event.preventDefault());
       chip.addEventListener("click", event => {
         if (form.hasAttribute("data-search-pending")) return;
+        implicitContext=false;
         delete filters[key];
         if (key === "book") delete filters.chapter;
         renderChips();
@@ -367,7 +396,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   }
   function choose(key, value, phrase = false, parents = {}) {
     const typed = searchParts(input.value);
-    const partial = /^(translation|book|chapter|lang|in|author|work|edition):[^\s]*$/i.test(typed.text);
+    const partial = /^(translation|book|chapter|lang|in|author|work|edition|concordance):[^\s]*$/i.test(typed.text);
     applyFilters({...typed.filters, ...parents, [key]:value});
     renderChips();
     void resolveLabels();
@@ -387,15 +416,23 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   }
   function show() {
     const typed = searchParts(input.value);
+    // A standalone identifier is a cross-edition lookup, not a lookup
+    // restricted to the chapter from which the reader opened the dialog.
+    // Keep filters the user explicitly selected or restored from a search URL.
+    if (implicitContext && strongIdentifier(typed.text) && !Object.keys(typed.filters).length) {
+      releaseImplicitContext();renderChips();
+    }
     onQuery?.(composeSearch(mergeSearchFilters(filters,typed.filters,inheritedLanguage),typed.text));
     if (form.hasAttribute("data-search-pending")) return;
     version++;
     expand(true);
     suggestions.replaceChildren();
+    suggestions.classList.remove("search-option-list");
     suggestions.hidden = false;
-    const partial = /^(translation|book|chapter|lang|in|author|work|edition):([^\s]*)$/i.exec(input.value);
+    const partial = /^(translation|book|chapter|lang|in|author|work|edition|concordance):([^\s]*)$/i.exec(input.value);
     if (partial) { void options(partial[1].toLowerCase(), partial[2], false); return; }
     const choices = [
+      button(t.searchConcordance, () => choose("concordance", "only"), "concordance:only"),
       button(t.translation, () => options("translation"), "translation:"),
       button(t.searchBook, () => options("book"), "book:"),
       ...(filters.book ? [button(t.chapter, () => options("chapter"), "chapter:")] : []),
@@ -420,13 +457,14 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   async function options(key, prefix = "", focusBack = true) {
     const request = ++version;
     const back = button(t.searchBack, () => {
-      if (/^(translation|book|chapter|lang|in|author|work|edition):[^\s]*$/i.test(input.value)) input.value = "";
+      if (/^(translation|book|chapter|lang|in|author|work|edition|concordance):[^\s]*$/i.test(input.value)) input.value = "";
       show();
       suggestions.querySelector("button")?.focus();
     });
     const status = document.createElement("p");
     status.setAttribute("role", "status");
     status.textContent = t.searchLoading;
+    suggestions.classList.add("search-option-list");
     suggestions.replaceChildren(back, status);
     if (focusBack) back.focus();
     try {
@@ -436,6 +474,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
       if (key === "translation") rows = (await read("translations")).map(item => ({value:item.source_id,label:item.name}));
       else if (key === "book") rows = (await (source ? read("books", [source]) : read("searchBooks"))).map(item => ({value:item.abbr,label:bookName(locale,item)}));
       else if (key === "chapter") rows = context.book ? (await read("searchChapters",[source ?? null,context.book])).map(item=>({value:String(item.chapter),label:t.chapter+" "+item.chapter})) : [];
+      else if (key === "concordance") rows = [{value:"only",label:t.searchConcordance}];
       else if (key === "lang") rows = Object.entries(t.languageNames).map(([value,label]) => ({value,label}));
       else if (key === "in") rows = [{value:"bible",label:t.catalog},{value:"literature",label:t.literature},...(privateAvailable?[{value:"notes",label:t.personalNotes}]:[]),...(booksAvailable?[{value:"books",label:t.privateBooks}]:[])];
       else if (key === "author") rows = (await read("literatureAuthors")).map(item => ({value:item.author_id,label:item["name_" + locale]}));
