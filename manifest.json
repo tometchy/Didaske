@@ -1,7 +1,7 @@
 {
   "attempts": {
     "53132054420": 1,
-    "53159466665": 1
+    "53159466665": 2
   },
   "paired_runs": {
     "53132054420-1": {
@@ -2696,6 +2696,213 @@
       "integrated": "8b78b1ab90a8d844299ebc364bffec96e29573a4",
       "kind": "paired",
       "path": "paired-views/phone/en-private-book-import.png",
+      "run": 53159466665
+    },
+    {
+      "after": "a9333288b2f310502ee5c9f75d5db4bdd2b2fc73",
+      "attempt": 2,
+      "before": "696a6e6cbd29a70cfc3df718e36b42bc9373ab93",
+      "diff": "18c07ca3ba8872db0930c3c0584fca3edacaa5b7",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/desktop/en-bottom.png",
+      "run": 53159466665
+    },
+    {
+      "after": "6fbf475dbac1c17f3235ff3fba0ea4197df26f1d",
+      "attempt": 2,
+      "before": "c181b3d6c649e15c4e3a5eb61b9ce1db077005d0",
+      "diff": "3618d9cd971dda1c02c44b65bf356d95f6dbc3c1",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/desktop/en-continuous-selection.png",
+      "run": 53159466665
+    },
+    {
+      "after": "cd6545dbf6f7adebd44dc4ef426b6524c84f28e5",
+      "attempt": 2,
+      "before": "c4281c22f0971605e72f99205fb89f3fd1762b98",
+      "diff": "fae1938748b779726f463679a223850850bfe07c",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/desktop/en-dock.png",
+      "run": 53159466665
+    },
+    {
+      "after": "203971c14ad4c1f05fcbc13fedb334617bbfa018",
+      "attempt": 2,
+      "before": "3852b5077f45167b4be9496929a88a59b4349878",
+      "diff": "7d8720118e99e340a019aa1621736541836aab36",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/desktop/en-literature.png",
+      "run": 53159466665
+    },
+    {
+      "after": "47ed95cd7d3dc0a89294233d7bf7837b148384b1",
+      "attempt": 2,
+      "before": "876a61fd657993b9ad035c1b540ad2066a5510e9",
+      "diff": "de610da072cf8b1a5047bac754cf6e1af8cb25a4",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/desktop/en-reading-panels.png",
+      "run": 53159466665
+    },
+    {
+      "after": "efd7f5618e728559b0c5842ee1994d361d1e666e",
+      "attempt": 2,
+      "before": "1d85435aba6227a52778da683a642829d8f93ef8",
+      "diff": "e42850de0ab9a12752d93c2212db6ea4be4c5ce1",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/desktop/en-search-suggestions.png",
+      "run": 53159466665
+    },
+    {
+      "after": "3dff353a8a570c884ead1105f1076b126a850bb4",
+      "attempt": 2,
+      "before": "0428f469e49fec463873ed88ed098ea706d30372",
+      "diff": "c40a473b09c85857e4fd233a7902fe7f3c554513",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/desktop/pl-bottom.png",
+      "run": 53159466665
+    },
+    {
+      "after": "19dbbd19900aff00d8ac774d7c4abd7a3d6cf952",
+      "attempt": 2,
+      "before": "2c369a41f1242dd746dba085d49adbfcad1b7174",
+      "diff": "83884920620b817b4b8dd47e59f774fe03c06a41",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/desktop/pl-dock.png",
+      "run": 53159466665
+    },
+    {
+      "after": "feeeb844d9e4d98156143309f4bae8d3805327d1",
+      "attempt": 2,
+      "before": "7be20640d3f7edadcf6cd94f86bba58e855472ea",
+      "diff": "3dba7de926d6f6f940b3acaa39924e2125560b3c",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/desktop/pl-literature.png",
+      "run": 53159466665
+    },
+    {
+      "after": "f31608738f9bbdea79787b716a99e28f319b8295",
+      "attempt": 2,
+      "before": "ae7deddcb7e372f8f2271db825df09d6c57d6873",
+      "diff": "f5a3f752176e687dcbc3dc805b57bbbcb46cb35e",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/desktop/pl-reading-panels.png",
+      "run": 53159466665
+    },
+    {
+      "after": "4f08a9f286ce7551a0a8a7c6c605d8fab52165ac",
+      "attempt": 2,
+      "before": "a19988af5eb22ec1bac3e5dde3c86afa35a1f184",
+      "diff": "f766aabbefa743e83b112f4520fd340a6c8f4b79",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/desktop/pl-search-suggestions.png",
+      "run": 53159466665
+    },
+    {
+      "after": "56f08683aa916fa04f78b2cbdfb41e16ae45f15f",
+      "attempt": 2,
+      "before": "b31f582f00d67ede960131f33baf07a35873d9f7",
+      "diff": "a23e629dc3ede788edc1ee556d2cdcac8a516354",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/en-bottom.png",
+      "run": 53159466665
+    },
+    {
+      "after": "af372b54983a8cdb2c90bfce3659c06c31c28e58",
+      "attempt": 2,
+      "before": "81e6c4cfe3f34ade088daca9fed230d90f6b4591",
+      "diff": "2074969d9e2505d1c90aa30ef0298d2159dd29d4",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/en-continuous-selection.png",
+      "run": 53159466665
+    },
+    {
+      "after": "a3dcc57c847cb4522566caef75002294a1f844bd",
+      "attempt": 2,
+      "before": "00a00acb49eb00a02867b75b6c1c6447bbbdffa7",
+      "diff": "6a0ba827d15fd8bdd007a78c221ab2aa95df0ef2",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/en-dock.png",
+      "run": 53159466665
+    },
+    {
+      "after": "2b58adb23ca88596d71cef654a29d69965d8dc5b",
+      "attempt": 2,
+      "before": "4c107a40b83b93e942428cddcfbf02d6937cb822",
+      "diff": "a421efc575e8ed2f952a0e7d4461c0155c8b1340",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/en-literature.png",
+      "run": 53159466665
+    },
+    {
+      "after": "10b58171735239ee2d317006a7e32f81b200b00d",
+      "attempt": 2,
+      "before": "c7fd0975e0791589214a96e62651b7eb3c03f749",
+      "diff": "d2cd310f7136e4a85f2b2e47331dc457e4f0e77a",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/en-reading-panels.png",
+      "run": 53159466665
+    },
+    {
+      "after": "e3b6a4a2ebe8bbbb3a7ccc773a59d0e9cffc3e61",
+      "attempt": 2,
+      "before": "25c602211eceb8fd0380fe17c4ee7e92f9ad5ff3",
+      "diff": "bdf408f03d9e8637b1fb21e6d5031a816aabea95",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/pl-bottom.png",
+      "run": 53159466665
+    },
+    {
+      "after": "1573e135acd12be98d3bb8325523040dc3f85a30",
+      "attempt": 2,
+      "before": "3e2b5ca2469ad6b210ef9c4ac4b21ff41c3a9010",
+      "diff": "d650442a25f64fe42ed801a97fb247d52f2af62e",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/pl-dock.png",
+      "run": 53159466665
+    },
+    {
+      "after": "6482f647458f11cc9ad07a0ff4810bc31cffbf26",
+      "attempt": 2,
+      "before": "6143709cea5abe5ecd9c134cc7e20083f961090c",
+      "diff": "4c36c6a0a71f33d111579ac55248d402eb442b19",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/pl-greek-comparison.png",
+      "run": 53159466665
+    },
+    {
+      "after": "f6e026fa1b0fd0c57046ca9c30437a7263cccc08",
+      "attempt": 2,
+      "before": "eccc6f7b495a0c115aa98333979a160f5b84fc22",
+      "diff": "3d0cea8f10d955b598fa638de36a0e47abbc8baf",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/pl-literature.png",
+      "run": 53159466665
+    },
+    {
+      "after": "50fa32012fd2b6d00afdf8efaaf5ba951780f36f",
+      "attempt": 2,
+      "before": "35297b5a24659c5e8faad6f488c67000cca0c094",
+      "diff": "ad4d6cfb7cff4abd797dd9250effa07e28e5cbc9",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/pl-note.png",
+      "run": 53159466665
+    },
+    {
+      "after": "f43c8131fce995da8eb884fbb097e6dfcfdf63e8",
+      "attempt": 2,
+      "before": "8ef20fadbd177f68c4527901f405d6b630528c87",
+      "diff": "71caa7a15b0f3871cea92c162286a203df16ec29",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/pl-reading-panels.png",
+      "run": 53159466665
+    },
+    {
+      "after": "c8355c427d10136255ecac1278883e39bf440741",
+      "attempt": 2,
+      "before": "57cc048563a342bbb808aaf5d5e8624465ac008f",
+      "diff": "67b1b780e7ef8f31fcd69c7e1bcca381d8f777b5",
+      "head": "0932bcd5c3cb6df132f7a14edf3843acaebb376c",
+      "path": "tests/visual/baseline/phone/pl-search-suggestions.png",
       "run": 53159466665
     }
   ],
