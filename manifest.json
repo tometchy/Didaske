@@ -1,0 +1,21 @@
+{
+  "attempts": {
+    "53283398170": 1
+  },
+  "paired_runs": {
+    "53283398170-1": {
+      "attempt": 1,
+      "base": "c19a84c67c0037f433b5ddb06df1a42444b3c632",
+      "changed": 0,
+      "checked": 168,
+      "head": "f2532a14f97e5c8f8527899634c5dcf8639bfa6a",
+      "integrated": "f1a9d5f5693b65fdee0c387e1637d8d1f4958782",
+      "run": 53283398170
+    }
+  },
+  "processed": [
+    53283398170
+  ],
+  "records": [],
+  "version": 1
+}
