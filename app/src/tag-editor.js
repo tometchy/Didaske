@@ -2,7 +2,7 @@ import config from "./app-config.json" with {type:"json"};
 import {catalog} from "./i18n/index.js";
 import {pathFor} from "./routes.js";
 import {getPreference,setPreference} from "./outbox.js";
-import {addTagFragments,exportTagDrafts,listTagDrafts,resolveTag,stageTag,syncTag,validTagName} from "./tag-sync.js";
+import {addTagFragments,checkTagRange,exportTagDrafts,listTagDrafts,resolveTag,stageTag,syncTag,validTagName} from "./tag-sync.js";
 
 const invoke=(command,args={})=>window.__TAURI__.core.invoke(command,args);
 const api={
@@ -87,22 +87,13 @@ async function access(force=false) {
   return value;
 }
 
-const range=/^(Ignatius\/)?([1-3]?[\p{L}]+)([0-9]{1,3}),([0-9]{1,3})(?:-([0-9]{1,3}))?$/u;
-async function checkRange(ref,read) {
-  const match=range.exec(ref);
-  if (!match) throw new Error("INVALID_TAG_FRAGMENT");
-  const chapter=Number(match[3]), first=Number(match[4]), last=Number(match[5]??first);
-  if ((!match[1]&&!chapter) || !first || last<first) throw new Error("INVALID_TAG_FRAGMENT");
-  const [row]=await read(match[1] ? "tagFatherRange" : "tagBibleRange",[match[2],chapter,first,last]);
-  if (row?.n!==last-first+1) throw new Error("INVALID_TAG_FRAGMENT");
-}
 async function checkMarkdown(text,read) {
   if (new TextEncoder().encode(text).length>512*1024) throw new Error("TAG_TOO_LARGE");
   const match=/^---\r?\nfragments:\r?\n((?:  - [^\r\n]+\r?\n)+)---\r?\n(?:\r?\n)*# ([^\r\n]+)/u.exec(text);
   if (!match || !match[2].trim()) throw new Error("INVALID_TAG_FORMAT");
   const entries=match[1].trimEnd().split(/\r?\n/);
   if (entries.length>4096) throw new Error("TAG_TOO_LARGE");
-  for (const expr of new Set(entries.map(line=>line.slice(4).trim()))) await checkRange(expr,read);
+  for (const expr of new Set(entries.map(line=>line.slice(4).trim()))) await checkTagRange(expr,read);
 }
 function tagPage(route,fragment) {
   return pathFor({kind:"tags",locale:route.locale})+"#add="+encodeURIComponent(fragment);
@@ -305,13 +296,13 @@ export function mountTags(parent,route,read) {
         if (dirty) throw new Error("UNSAVED_CHANGES");
         // A single reference can be replayed against a newer remote revision. A range is an exact edit.
         const fragment=ref.value.trim().normalize("NFC");
-        await checkRange(fragment,read);
-        if (fragment.includes("-")) {
+        const {isRange}=await checkTagRange(fragment,read);
+        if (isRange) {
           const path=selectedPath(), original=initial||null;
-          const match=range.exec(fragment), single=fragment.slice(0,fragment.lastIndexOf("-"));
+          const single=fragment.slice(0,fragment.lastIndexOf("-"));
           const draft=addTagFragments(original,path,[single]);
           const boundary=draft.indexOf("\n---",3);
-          if (!match || boundary<0) throw new Error("INVALID_TAG_FORMAT");
+          if (boundary<0) throw new Error("INVALID_TAG_FORMAT");
           const nl=draft.includes("\r\n") ? "\r\n" : "\n";
           const source=original??draft;
           const insert=source.indexOf("\n---",3)+1;

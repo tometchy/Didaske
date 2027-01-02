@@ -93,6 +93,13 @@ export function mergeSearchFilters(defaults, explicit, inheritedLanguage = false
   // in the same selection still wins, even for a reused edition identifier.
   const changed = key => explicit[key] && explicit[key] !== defaults[key];
   if (changed("book")) delete filters.chapter;
+  // LXX has its own book identifiers and native chapter numbering. Drop
+  // inherited references on a cross-namespace edition change.
+  if (changed("translation") && filters.book &&
+      (explicit.translation.toUpperCase() === "LXX") !== filters.book.toUpperCase().startsWith("LXX-")) {
+    delete filters.book;
+    delete filters.chapter;
+  }
   if (changed("author")) delete filters.work;
   if (changed("author") || changed("work")) delete filters.edition;
   if (inheritedLanguage && ["in","translation","author","work","edition"].some(changed)) {

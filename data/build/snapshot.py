@@ -14,6 +14,7 @@ from pathlib import Path
 from tnp import import_tnp
 from word_families import load_families
 from family35 import EDITIONS, import_family35
+from lxx import import_lxx, reference_metadata as lxx_reference_metadata
 
 HERE = Path(__file__).resolve().parent
 SOURCES = {
@@ -23,6 +24,7 @@ SOURCES = {
     'TR': ('grc', 'Textus Receptus', 'bible', 'input-raw/gnt.flat.json', 'Bundled GNT Ross text, morphology and definitions. Redistribution review pending.'),
     'F35-GRC': ('grc', 'Family 35 — Greek New Testament', 'bible', 'input-raw/f35/grcf35_usfx.zip', 'Copyright © 2020 Wilbur N. Pickering; Dwayne Green and Robert A. Boyd; eBible.org/grcf35; CC BY-NC-ND 4.0.'),
     'F35-ENG': ('en', 'Family 35 — New Testament with Commentary', 'bible', 'input-raw/f35/engf35_usfx.zip', 'Copyright © 2016 Wilbur N. Pickering, second edition; eBible.org/engf35; CC BY-SA 4.0.'),
+    'LXX': ('grc', 'Septuagint — Swete', 'bible', 'input-raw/lxx/manifest.json', 'Swete Greek Septuagint (1907–1912), OpenLXX source transcription, CC0; source reference labels.'),
     'Ignatius': ('grc', 'Letters of Ignatius', 'fathers', 'input-raw/ignatius-seven-letters.xml', 'Kirsopp Lake (1912), Perseus / First1KGreek. See input-raw/ignatius-seven-letters.LICENSE.md.'),
     'Interlinear': ('grc', 'Greek Interlinear Translations', 'lexicon', 'input/GreekPolish/interlinear.jsonl.gz', 'Maciej Rapacz, CC BY-NC-SA 4.0. See input/GreekPolish/README.md.'),
     'Supplement': ('grc', 'Greek dictionary supplements', 'lexicon', 'input/GreekPolish/supplement.jsonl.gz', 'Multi-source; see individual entries and input/GreekPolish/README.md.'),
@@ -79,6 +81,8 @@ def load_sources(db, repo, books):
         if source in EDITIONS:
             vpl = repo / 'input-raw/f35' / (EDITIONS[source] + '_vpl.zip')
             metadata = {'referenceArchive': str(vpl.relative_to(repo)), 'referenceSha256': digest(vpl)}
+        if source == 'LXX':
+            metadata = lxx_reference_metadata(repo)
         if file.suffix == '.gz':
             with gzip.open(file, 'rt', encoding='utf-8') as stream:
                 metadata = json.loads(next(stream))
@@ -364,9 +368,9 @@ def load_search(db):
     entry_terms, verse_terms = linguistic_search_terms(db)
     concordance_terms = concordance_search_terms(db)
     # Keep frozen original document IDs stable when appending new editions.
-    legacy = sorted(doc for doc in docs if doc[1] not in EDITIONS)
+    legacy = sorted(doc for doc in docs if doc[1] not in EDITIONS and doc[1] != 'LXX')
     added = sorted(doc for doc in docs if doc[1] in EDITIONS)
-    for index, doc in enumerate(legacy + added, 1):
+    for index, doc in enumerate(legacy + added + sorted(doc for doc in docs if doc[1] == 'LXX'), 1):
         decomposed = unicodedata.normalize('NFD', doc[-1].lower())
         normalized = ''.join(c for c in decomposed if unicodedata.category(c) != 'Mn')
         db.execute('INSERT INTO search_documents VALUES (?,?,?,?,?,?,?,?)',
@@ -391,8 +395,10 @@ def build(repo, db_path):
         load_sources(db, repo, books)
         import_tnp(db, repo / SOURCES['TNP'][3], books)
         import_family35(db, repo)
+        import_lxx(db, repo, len(books))
         load_greek(db, repo, abbr)
         load_families(db, repo)
+        abbr.update(db.execute("SELECT abbr,book_id FROM books WHERE book_id LIKE 'LXX-%'"))
         load_tags(db, repo, abbr)
         load_search(db)
         db.executemany('INSERT INTO meta VALUES (?,?)', [('schemaVersion','1'), ('normalizationVersion','1')])

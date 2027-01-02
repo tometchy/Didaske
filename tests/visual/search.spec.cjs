@@ -64,11 +64,11 @@ test('Greek word search, NOT and malformed Boolean syntax', async ({page}) => {
   const query = 'in:bible lang:grc λόγος NOT θεός';
   await page.goto('/en/Search/?' + new URLSearchParams({q:query}));
   const hits = page.locator('main .hits');
-  await expect(hits.locator('a').first()).toHaveAttribute('href', /\/Biblia\/(?:TR|F35-GRC)\//, {timeout:45000});
-  // Both Greek editions are valid in this scope; verify every result, not an
+  await expect(hits.locator('a').first()).toHaveAttribute('href', /\/Biblia\/(?:TR|F35-GRC|LXX)\//, {timeout:45000});
+  // All Greek editions are valid in this scope; verify every result, not an
   // accidental ranking of one edition above the other.
   for (const result of await hits.locator('li').all()) {
-    await expect(result.locator(':scope > a')).toHaveAttribute('href', /\/Biblia\/(?:TR|F35-GRC)\//);
+    await expect(result.locator(':scope > a')).toHaveAttribute('href', /\/Biblia\/(?:TR|F35-GRC|LXX)\//);
     await expect(result.locator('p')).toHaveAttribute('lang', 'grc');
     const text = (await result.locator('p').innerText()).toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '').replaceAll('ς','σ');
     expect(text).toMatch(/(?:^|[^\p{L}\p{N}])λογοσ/u);
