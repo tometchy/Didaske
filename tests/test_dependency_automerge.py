@@ -37,6 +37,14 @@ CHECKS = [{"name": g, "status": "completed", "conclusion": "success",
 # Exact report-only check identity observed on PR #128.
 CODERABBIT_SKIP = {"name": "CodeRabbit", "status": "completed", "conclusion": "skipped",
                    "app": {"id": 347564, "slug": "coderabbitai"}}
+# Exact report identity from PR #140.
+SOCKET_NEUTRAL = {"name": "Socket Security: Pull Request Alerts", "status": "completed",
+                  "conclusion": "neutral", "app": {"id": 156372}}
+
+
+def owner_command(body="/automerge", number=1, **change):
+    return {"body": body, "id": number, "created_at": "2027-01-02T06:00:00Z",
+            "user": deepcopy(OWNER), "author_association": "OWNER", **change}
 
 
 class FakeAPI:
@@ -142,7 +150,7 @@ class DependencyAutomergeTests(unittest.TestCase):
     def test_each_gate_must_pass(self):
         for workflow in m.GATES:
             for status, conclusion in (("completed", "failure"), ("completed", "skipped"),
-                                       ("completed", "cancelled"), ("in_progress", None)):
+                                       ("completed", "cancelled"), ("completed", "neutral"), ("in_progress", None)):
                 with self.subTest(workflow=workflow, conclusion=conclusion):
                     api = FakeAPI()
                     api.runs[workflow][0].update(status=status, conclusion=conclusion)
@@ -294,7 +302,7 @@ class DependencyAutomergeTests(unittest.TestCase):
     def test_coderabbit_non_skip_unsuccessful_states_still_block(self):
         for status, conclusion in (
             ("completed", "failure"), ("completed", "cancelled"),
-            ("completed", "neutral"), ("completed", "timed_out"),
+            ("completed", "timed_out"),
             ("completed", "action_required"), ("in_progress", None),
             ("queued", None), ("in_progress", "skipped"),
         ):
@@ -303,6 +311,57 @@ class DependencyAutomergeTests(unittest.TestCase):
                 api.checks.append({**CODERABBIT_SKIP, "status": status, "conclusion": conclusion})
                 m.run(api)
                 self.assertFalse(api.writes)
+
+    def test_completed_optional_neutral_does_not_block_merge(self):
+        for api in (FakeAPI(), self.agent_api()):
+            with self.subTest(branch=api.pr["head"]["ref"]):
+                api.checks.extend([deepcopy(SOCKET_NEUTRAL), deepcopy(CODERABBIT_SKIP),
+                                   {"name": "Another advisory report", "status": "completed",
+                                    "conclusion": "neutral", "app": {"id": 123}}])
+                m.run(api)
+                self.assertEqual(api.writes, [
+                    ("/pulls/61/merge", "PUT", {"sha": HEAD, "merge_method": "squash"})])
+
+    def test_required_and_pending_neutral_checks_still_block(self):
+        for field in ("checks", "contexts", "core", "pending", "missing_gate"):
+            with self.subTest(field=field):
+                api = self.agent_api()
+                api.checks.append(deepcopy(SOCKET_NEUTRAL))
+                if field == "checks":
+                    api.protection["required_status_checks"]["checks"].append(
+                        {"context": SOCKET_NEUTRAL["name"], "app_id": 156372})
+                elif field == "contexts":
+                    api.protection["required_status_checks"]["contexts"] = [SOCKET_NEUTRAL["name"]]
+                elif field == "core":
+                    api.checks[0]["conclusion"] = "neutral"
+                elif field == "pending":
+                    api.checks[-1]["status"] = "in_progress"
+                else:
+                    api.checks.pop(0)
+                m.run(api)
+                self.assertFalse(api.writes)
+
+    def test_protection_change_before_merge_rechecks_neutral(self):
+        api = self.agent_api()
+        api.checks.append(deepcopy(SOCKET_NEUTRAL))
+        request = api.request
+        reads = 0
+
+        def changed(path, method="GET", data=None):
+            nonlocal reads
+            result = request(path, method, data)
+            if path == "/branches/master/protection":
+                reads += 1
+                if reads > 1:
+                    result = deepcopy(result)
+                    result["required_status_checks"]["checks"].append(
+                        {"context": SOCKET_NEUTRAL["name"], "app_id": 156372})
+            return result
+
+        api.request = changed
+        m.run(api)
+        self.assertEqual(reads, 2)
+        self.assertFalse(api.writes)
 
     def test_optional_skip_cannot_substitute_for_a_missing_gate(self):
         api = self.agent_api()
@@ -393,6 +452,87 @@ class DependencyAutomergeTests(unittest.TestCase):
                 api.pr["head"]["ref"] = "codex/"
             m.run(api)
             self.assertFalse(api.writes)
+
+    def test_owner_opt_in_allows_alternate_branch_with_neutral_report(self):
+        api = self.agent_api("fix/")
+        api.comments = [owner_command()]
+        api.checks.extend([deepcopy(CODERABBIT_SKIP), deepcopy(SOCKET_NEUTRAL)])
+        m.run(api)
+        self.assertEqual(api.writes, [
+            ("/pulls/61/merge", "PUT", {"sha": HEAD, "merge_method": "squash"})])
+
+    def test_owner_opt_in_rejects_untrusted_commands_and_unsafe_prs(self):
+        for change in ("different_id", "different_login", "not_owner", "quoted",
+                       "additional_text", "fork", "draft", "other_base", "other_author"):
+            with self.subTest(change=change):
+                api = self.agent_api("fix/")
+                command = owner_command()
+                if change == "different_id":
+                    command["user"]["id"] = 42
+                elif change == "different_login":
+                    command["user"]["login"] = "other"
+                elif change == "not_owner":
+                    command["author_association"] = "COLLABORATOR"
+                elif change == "quoted":
+                    command["body"] = "> /automerge"
+                elif change == "additional_text":
+                    command["body"] = "/automerge please"
+                elif change == "fork":
+                    api.pr["head"]["repo"]["id"] = 456
+                elif change == "draft":
+                    api.pr["draft"] = True
+                elif change == "other_base":
+                    api.pr["base"]["ref"] = "develop"
+                else:
+                    api.pr["user"] = {"id": 42, "login": "other"}
+                api.comments = [command]
+                m.run(api)
+                self.assertFalse(api.writes)
+
+    def test_latest_owner_command_controls_alternate_branch(self):
+        api = self.agent_api("feature/")
+        api.comments = [owner_command("/no-automerge", 2), owner_command(number=1)]
+        m.run(api)
+        self.assertFalse(api.writes)
+        api.comments.append(owner_command(number=3))
+        m.run(api)
+        self.assertEqual(len(api.writes), 1)
+
+    def test_owner_revocation_is_rechecked_before_merge_or_update(self):
+        for stale in (False, True):
+            with self.subTest(stale=stale):
+                api = self.agent_api("feature/")
+                if stale:
+                    api.base = "d" * 40
+                api.comments = [owner_command()]
+                original = api.list
+                reads = 0
+
+                def revoked(path, key=None):
+                    nonlocal reads
+                    result = original(path, key)
+                    if path == "/issues/61/comments":
+                        reads += 1
+                        if reads >= 3:
+                            return result + [owner_command("/no-automerge", 2)]
+                    return result
+
+                api.list = revoked
+                m.run(api)
+                self.assertEqual(reads, 3)
+                self.assertFalse(api.writes)
+
+    def test_owner_opt_in_keeps_required_gates_and_exact_head_update(self):
+        api = self.agent_api("fix/")
+        api.comments = [owner_command()]
+        api.runs["dependency-security-pr.yml"][0]["conclusion"] = "failure"
+        m.run(api)
+        self.assertFalse(api.writes)
+        api.runs["dependency-security-pr.yml"][0]["conclusion"] = "success"
+        api.base = "d" * 40
+        m.run(api)
+        self.assertEqual(api.writes, [
+            ("/pulls/61/update-branch", "PUT", {"expected_head_sha": HEAD})])
 
     def test_agent_must_pass_current_workflows_and_all_checks(self):
         for state in ("pending", "failed", "missing", "extra_failed", "conflict", "blocked"):
