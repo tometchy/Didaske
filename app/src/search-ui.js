@@ -214,7 +214,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
     filters = mergeSearchFilters(filters, selection, inheritedLanguage);
     if (selection.lang || !filters.lang) inheritedLanguage = false;
   }
-  if (!typedBeforeMount && route.kind === "search" && (route.q || !input.value)) input.value = searchParts(route.q ?? "").text;
+  if (!typedBeforeMount && route.kind === "search") input.value = searchParts(route.q ?? "").text;
   const chips = document.createElement("div");
   chips.className = "search-filter-chips";
   chips.setAttribute("role", "group");

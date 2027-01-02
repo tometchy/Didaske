@@ -220,7 +220,15 @@ try {
     const showSuggestions = await execute(`
       document.querySelector('[data-open-search]').click();
       const input = document.querySelector('dialog input[name=q]');
-      return document.activeElement===input && !input.closest('.search-input-row').querySelector('.search-suggestions').hidden;
+      const suggestions = input.form.querySelector('.search-suggestions');
+      const chips = input.form.querySelectorAll('.search-filter-chip');
+      const row = input.closest('.search-input-row');
+      if (document.activeElement!==input || !chips.length || !suggestions?.getClientRects().length ||
+          !Array.from(chips).every(chip=>row.contains(chip) && chip.getClientRects().length)) return false;
+      const before = row.getBoundingClientRect().height;
+      document.querySelector('dialog .all-search-results').focus();
+      return suggestions.getClientRects().length>0 && row.getBoundingClientRect().height===before &&
+        Array.from(chips).every(chip=>row.contains(chip) && chip.getClientRects().length);
     `);
     assert.equal(showSuggestions, true);
     await execute(`
@@ -229,6 +237,11 @@ try {
       form.requestSubmit();
     `);
     await waitForReader(['/' + locale + '/Search/'], '.hits a[href*="/Biblia/TR/J/"]');
+    assert.equal(await execute(`
+      const form = document.querySelector('main form.search');
+      return form?.elements.q.value==='λόγος AND θεός' &&
+        ['translation','book','lang'].every(key=>!!form.querySelector('.search-input-row [data-filter="'+key+'"]'));
+    `), true);
     const greek = '/' + locale + '/Biblia/TR/J/1/';
     await request('/session/' + session + '/url', {url:origin + greek});
     await waitForReader([greek], '#v5 .token');
