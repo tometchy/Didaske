@@ -91,3 +91,47 @@ test('The workspace scrolls independently and restores the reading position on r
   await expect(another.getByRole('tab')).toHaveCount(1);
   await another.close();
 });
+
+
+test('Split-pane selection follows user input, not repeated automatic focus restoration', async ({page, hasTouch}) => {
+  await page.goto('/en/Biblia/TNP/J/3/');
+  const panes = page.locator('.reading-row > .reading-pane');
+  const tabs = page.locator('[role=tab]');
+  await expect(panes.first().locator('h1')).toBeVisible();
+  await page.locator('[data-new-tab]').click();
+  await expect(panes).toHaveCount(2);
+  await expect(panes.last().locator('h1')).toBeVisible();
+  await expect(tabs.last()).toHaveAttribute('aria-selected','true');
+
+  for (const index of [0,1,0]) {
+    const heading=panes.nth(index).locator('h1');
+    if(hasTouch) await heading.tap(); else await heading.click();
+    await expect(tabs.nth(index)).toHaveAttribute('aria-selected','true');
+    const before=await page.evaluate(()=>({length:history.length,tab:history.state.didaske.tab,url:location.href}));
+    // A mobile WebView can move DOM focus repeatedly as the chrome and
+    // pane identifiers change. This must not change logical selection.
+    await page.evaluate(async ()=>{
+      const bodies=[...document.querySelectorAll('.reading-pane-body')];
+      for(let i=0;i<8;i++){
+        bodies[i%2].focus({preventScroll:true});
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+      }
+    });
+    await expect(tabs.nth(index)).toHaveAttribute('aria-selected','true');
+    await expect(panes.nth(index)).toHaveAttribute('data-pane','main');
+    expect(await page.evaluate(()=>({length:history.length,tab:history.state.didaske.tab,url:location.href}))).toEqual(before);
+  }
+
+  // Put focus at the end of the left pane and traverse with the actual
+  // keyboard. Keyboard users must still be able to select the right pane.
+  await panes.first().locator('.reading-pane-body').evaluate(body=>{
+    const button=document.createElement('button');
+    button.textContent='Keyboard traversal sentinel';
+    body.append(button);
+    button.focus({preventScroll:true});
+  });
+  await page.keyboard.press('Tab');
+  await expect(tabs.last()).toHaveAttribute('aria-selected','true');
+  await expect(panes.last()).toHaveAttribute('data-pane','main');
+  await expect(panes.last().locator(':focus')).toHaveCount(1);
+});
