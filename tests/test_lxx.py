@@ -36,6 +36,12 @@ class SeptuagintTests(unittest.TestCase):
         self.assertIn('Μικρὸς ἤμην', verses['LXX-PSA',151,'1'])
         self.assertTrue(verses['LXX-LAM',1,'1'].startswith('ΚΑΙ ἐγένετο'))
         self.assertIn('Προσευχὴ Μαννασσή', verses['LXX-ODE',8,'1'])
+        # Swete vol. II p. 417 and vol. III pp. 672, 687:
+        # printed main-text readings, distinct from the critical apparatus.
+        self.assertNotIn(('LXX-PRO',1,'16'), verses)
+        self.assertIn(('LXX-PRO',1,'17'), verses)
+        for chapter, verse in [(4,'19'),(9,'13')]:
+            self.assertIn('μιερὸς', verses['LXX-2MA',chapter,verse])
         self.assertEqual(max(c for b,c,_,_,_,_ in rows if b=='LXX-EZR'),23)
         self.assertEqual([l for b,c,_,l,_,_ in rows if b=='LXX-JOS' and c==20],
                          ['1','2','3','7','8','9'])
@@ -82,6 +88,24 @@ class SeptuagintTests(unittest.TestCase):
             self.assertEqual((hit['verse'],hit['verse_label'],hit['verse_order'],hit['text']),
                              (anchor,label,order,text))
             self.assertEqual(len(list(read_edition(ROOT))),29389)
+            # Tags render each edition separately. LXX reference labels and
+            # printed order are independent of synthetic numeric route IDs.
+            db.execute("INSERT INTO sources VALUES ('TNP','pl','TNP','bible','test','abc','test','{}')")
+            db.execute("INSERT INTO source_books VALUES ('TNP','Gen')")
+            db.executemany("INSERT INTO verses VALUES (?,?,?,?,?)",
+                           [('TNP','Gen',31,v,'fixture') for v in (47,48,49)])
+            db.execute("INSERT INTO tags VALUES ('mixed','Mixed','','')")
+            lxx_rows = [(b,c,a,l,o) for b,c,a,l,o,_ in read_records(ROOT)
+                        if (b,c) == ('LXX-GEN',31) and l in ('48a','47','48b')]
+            db.executemany("INSERT INTO tag_verses VALUES ('mixed',?,?,?)",
+                           [('Gen',31,v) for v in (47,48,49)]
+                           + [(b,c,a) for b,c,a,_,_ in lxx_rows])
+            tag_query = json.loads((ROOT / 'app/src/queries.json').read_text())['greekTagTexts']
+            results = db.execute(tag_query, ('mixed',)).fetchall()
+            self.assertEqual([r['verse'] for r in results if r['source_id']=='TNP'],
+                             [47,48,49])
+            self.assertEqual([r['verse_label'] for r in results if r['source_id']=='LXX'],
+                             ['48a','47','48b'])
 
 
 if __name__ == '__main__':

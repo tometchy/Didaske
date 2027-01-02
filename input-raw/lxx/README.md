@@ -21,3 +21,20 @@ LXX remains a separate reference namespace; textual equivalence with other editi
 The owner's instruction in PR #144 rules out local emendations. The previous Brenton XeTeX transcription contained the misspellings reported by Vortex; the official eBible update dated 2026-12-19 still had several of them. The independent Amicarelli/Wong Swete word database also contained `βσαιλεῖ`; First1KGreek's Ecclesiastes directory lacks the Greek text. The Orthodox Media Network eBible release contained `καταπραυ±νει`. None of these was adopted or patched.
 
 The selected source was checked across all files against the pinned upstream blob inventory and searched for the characteristic malformed tokens from the previous review (including `ἑπτκόσια`, `Κυροίυ`, `Κυπίυο`, `σωρήρ`, `βσαιλεῖ`, `ἀδφή`, `ἐμβατεῦσααι`, `ὠργίσθηθυμῷ`, `αὐψῷ`, `γἱοὶ` and `±`); none was present. Genesis 5:10, 24:31, 3 Kingdoms 4:27, and Isaiah 29:15/45:15 have the upstream Swete readings, not locally emended Brenton readings. This check is not a guarantee of absolute textual accuracy; any future verified transcription flaw must be reported upstream or resolved by replacing the edition, not silently fixed locally.
+
+
+### Printed readings verified against scans
+
+- Proverbs 1:16: [Swete, vol. II, p. 417](https://archive.org/details/oldtestamenting02swet/page/n436/mode/1up)
+  prints 1:15 followed by 1:17 in the main text (B); verse 16 appears only
+  in the apparatus as an addition in other witnesses. The native chapter is
+  intentionally sparse. Its later verse numbers are not renumbered.
+- 2 Maccabees 4:19 and 9:13: [vol. III, p. 672](https://archive.org/details/oldtestgreek00unknuoft/page/n695/mode/1up)
+  and [p. 687](https://archive.org/details/oldtestgreek00unknuoft/page/n710/mode/1up)
+  both print `μιερὸς` in the main text (A); the apparatus explicitly lists
+  `μιαρος` in witness V. The transcription preserves the printed reading,
+  not a locally normalized alternative.
+
+Both findings were checked visually against the actual printed pages after
+the second Vortex review; neither indicates a dropped or mistranscribed
+source record. No Greek data file has been changed.
