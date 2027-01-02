@@ -131,7 +131,40 @@ def caption_marker(record):
 
 
 def captions_from(body):
-    return dict(re.findall(r"(<!-- didaske-caption:[^\n]+? -->)\n([^\n]+)", (body or "").replace("\r\n", "\n")))
+    body = (body or "").replace("\r\n", "\n")
+    cached = {}
+    for value in re.findall(r"<!-- didaske-caption-cache\n(.*?)\n-->", body, re.S):
+        try:
+            candidate = json.loads(value)
+            if isinstance(candidate, dict):
+                cached.update({k:v for k,v in candidate.items() if isinstance(k,str) and isinstance(v,str)})
+        except ValueError:
+            pass
+    cached.update(dict(re.findall(r"(<!-- didaske-caption:[^\n]+? -->)\n([^\n]+)", body)))
+    return cached
+
+
+def caption_cache(body, rendered):
+    # Preserve only human-reviewed captions that are not currently rendered.
+    # Encode hyphens/angle brackets so text cannot close the HTML comment.
+    missing = {k:v for k,v in captions_from(body).items() if k not in rendered and not v.startswith("Unreviewed:")}
+    if not missing:
+        return ""
+    data = json.dumps(missing, ensure_ascii=True).replace("-", r"\u002d").replace("<", r"\u003c").replace(">", r"\u003e")
+    return "\n<!-- didaske-caption-cache\n"+data+"\n-->\n"
+
+
+def prioritize_pairs(body):
+    # Keep unmanaged text in place; put actual master/PR images above frozen
+    # comparator evidence, regardless of the previous managed-section order.
+    if START not in body or PAIR_START not in body or body.index(PAIR_START)<body.index(START):
+        return body
+    start, end = body.index(START), body.index(END)+len(END)
+    pstart, pend = body.index(PAIR_START), body.index(PAIR_END)+len(PAIR_END)
+    if end>pstart:
+        raise ValueError("Overlapping visual evidence sections")
+    return body[:start]+body[pstart:pend]+body[end:pstart]+body[start:end]+body[pend:]
+
 
 
 def replace_section(body, section, start=START, end=END):
@@ -146,8 +179,8 @@ def replace_section(body, section, start=START, end=END):
 def render_section(repo, base_sha, head_sha, evidence_sha, records, base, head, missing, old_body):
     captions = captions_from(old_body)
     raw = f"https://raw.githubusercontent.com/{repo}/"
-    lines = [START, "## Visual comparison failures — Before / Diff / After", "",
-             "Only failed Playwright screenshot comparisons are included. Red highlights come from the original Playwright diff PNG; no extra comparison below the configured tolerance. Review unexpected changes before accepting baselines.", ""]
+    lines = [START, "## Playwright assertion failures — frozen reference / Diff / After", "",
+             "These are frozen test references, NOT screenshots of the current master build. The live master / integrated PR comparisons are in the separate section above. Red highlights are the original Playwright diff; review unexpected changes before accepting baselines.", ""]
     if not records:
         lines += ["No archived failed screenshot comparisons match the current revision.", ""]
     for r in records:
@@ -157,7 +190,7 @@ def render_section(repo, base_sha, head_sha, evidence_sha, records, base, head, 
         before = (f"{raw}{base_sha}/{path}" if r.get("before") and base.get(path) == r["before"]
                   else f"{prefix}/before.png" if r.get("before") else None)
         after = (f"{raw}{head_sha}/{path}" if head.get(path) == r["after"] else f"{prefix}/after.png")
-        before_label = "Before (PR base)" if before and base.get(path) == r.get("before") else "Before (test reference)"
+        before_label = "Before (test reference)"
         after_label = "After (PR head)" if head.get(path) == r["after"] else "After (failed capture)"
         marker = caption_marker(r)
         caption = captions.get(marker, "Unreviewed: Playwright reported a visual mismatch; inspect the highlighted region and document the cause.")
@@ -263,16 +296,17 @@ def paired_rows(records, image_base, captions=None, repo=None):
     return lines
 
 
-def render_paired_section(repo, evidence, summary, records, body, limit=None):
+def render_paired_section(repo, evidence, summary, records, body, limit=None, *, expected_base=None, expected_head=None, merged=False):
     if summary is None:
         return "\n".join([PAIR_START, "## Base / PR visual comparison", "",
-                           "No complete paired capture matches the current PR revision.", PAIR_END])
+                           "No complete paired capture matches the current PR revision.",
+                           f"Waiting for actual master `{expected_base or 'unknown'}` / PR head `{expected_head or 'unknown'}` CI evidence. Historical images are not shown as current.", PAIR_END])
     gallery = f"https://github.com/{repo}/blob/{evidence}/{pair_gallery_path(summary)}"
     source = f"https://github.com/{repo}/actions/runs/{summary['run']}"
     lines = [PAIR_START, "## Base / PR visual comparison", "",
              f"[CI run {summary['run']} attempt {summary['attempt']}]({source}): {summary['checked']} views compared; "
              f"{summary['changed']} changed above the standard tolerance.",
-             f"Base `{summary['base'][:12]}` · integrated PR `{summary['integrated'][:12]}`.",
+             f"Compared {'master at integration' if merged else 'current master'} `{summary['base']}` · PR head `{summary['head']}` · integrated PR `{summary['integrated']}`.",
              "Independent of test success. Only changed views are included; the normal regression assertions remain separate.",
              f"[Complete immutable gallery]({gallery})", ""]
     shown = records if limit is None else records[:limit]
@@ -483,64 +517,118 @@ def publish(gh, run_id):
         manifest["processed"] = sorted(map(int, processed))
         manifest["attempts"] = processed
         evidence = gh.write_evidence(evidence_branch, evidence, manifest, new_records, blobs)
-    # Archive old failures even when newer commits exist, but show only evidence relevant to current PR.
-    base_sha, head_sha = pr["base"]["sha"], pr["head"]["sha"]
-    latest = max((r for r in runs if r["head_sha"] == head_sha), key=lambda r: r["id"], default=None)
-    if latest is None:
-        print("No completed verification for current head; leaving description unchanged.")
+    render_current(gh, number, manifest, evidence, runs)
+
+
+def run_matches(run, number, base, head):
+    return run.get("head_sha")==head and any(
+        p.get("number")==number and p.get("base",{}).get("sha")==base
+        and p.get("head",{}).get("sha")==head for p in run.get("pull_requests",[]))
+
+
+def render_current(gh, number, manifest, evidence, runs=()):
+    """Render from live PR refs, not the event's stale PR snapshot."""
+    pr=gh.api(f"pulls/{number}")
+    if pr["state"]!="open" and not pr.get("merged_at"):
         return
-    active_run = (latest["id"], latest.get("run_attempt", 1)) if latest["conclusion"] == "failure" else None
-    merge_base = gh.api(f"compare/{base_sha}...{head_sha}?per_page=1")["merge_base_commit"]["sha"]
-    base, head = gh.baseline_hashes(merge_base), gh.baseline_hashes(head_sha)
-    selected, missing = select_records(manifest["records"], base, head, active_run)
-    # Avoid unnecessary description edits on PRs that have no visual changes or prior managed section.
-    current = gh.api(f"pulls/{number}")
-    if ((current["state"] != "open" and not current.get("merged_at"))
-            or current["head"]["sha"] != head_sha
-            or (not current.get("merged_at") and current["base"]["sha"] != base_sha)):
-        print("PR changed during evidence collection; refusing stale description update.")
-        return
-    body = current.get("body") or ""
-    updated = body
+    merged=bool(pr.get("merged_at"))
+    head_sha=pr["head"]["sha"]
+    base_sha=pr["base"]["sha"]
+    if not merged:
+        ref=pr["base"]["ref"]
+        base_sha=gh.api("git/ref/heads/"+ref)["object"]["sha"]
+        if pr["base"]["sha"]!=base_sha:
+            print(f"PR #{number}: base metadata is stale; hiding outdated capture until refreshed.")
+    body=pr.get("body") or ""
+    # Only a paired artifact with the exact base and PR head may be displayed.
+    # For a merged PR freeze its final integrated comparison historically.
+    summaries=[x for x in manifest["paired_runs"].values()
+               if x["head"]==head_sha and (merged or x["base"]==base_sha)]
+    pair_summary=max(summaries,key=lambda x:(x["run"],x["attempt"]),default=None)
+    valid_runs=[x for x in runs if (x["head_sha"]==head_sha if merged else run_matches(x,number,base_sha,head_sha))]
+    latest=max(valid_runs,key=lambda x:x["id"],default=None)
+    active_run=(latest["id"],latest.get("run_attempt",1)) if latest and latest["conclusion"]=="failure" else None
+    if not latest and pair_summary and manifest["attempts"].get(str(pair_summary["run"]))==pair_summary["attempt"]:
+        # Scheduled refresh has no workflow event; use only the exact archived
+        # run that proved the current base and head.
+        active_run=(pair_summary["run"],pair_summary["attempt"])
+    # Failed assertions are historical test references. Only active matching
+    # runs or archived captures that match committed head baselines are shown.
+    merge_base=gh.api(f"compare/{base_sha}...{head_sha}?per_page=1")["merge_base_commit"]["sha"]
+    base,head=gh.baseline_hashes(merge_base),gh.baseline_hashes(head_sha)
+    selected,missing=select_records(manifest["records"],base,head,active_run)
+    updated=body
     if selected or missing or START in body:
-        section = render_section(gh.repo, merge_base, head_sha, evidence, selected, base, head, missing, body)
-        updated = replace_section(updated, section)
-    latest_attempt = latest.get("run_attempt", 1)
-    pair_summary = manifest["paired_runs"].get(f"{latest['id']}-{latest_attempt}")
-    if pair_summary is None:
-        prior_attempts = [summary for summary in manifest["paired_runs"].values()
-                          if summary["run"] == latest["id"] and summary["attempt"] < latest_attempt
-                          and summary["head"] == head_sha
-                          and (current.get("merged_at") or summary["base"] == base_sha)]
-        pair_summary = max(prior_attempts, key=lambda summary: summary["attempt"], default=None)
-    if pair_summary and ((not current.get("merged_at") and pair_summary["base"] != base_sha) or pair_summary["head"] != head_sha):
-        pair_summary = None
-    if pair_summary or PAIR_START in body:
-        pairs = sorted((r for r in manifest["records"] if r.get("kind") == "paired" and pair_summary
-                        and run_key(r) == (pair_summary["run"], pair_summary["attempt"])), key=lambda r: r["path"])
-        # Preserve every normal failed comparison; bound the new section with a
-        # complete immutable gallery instead of silently dropping visual changes.
-        for limit in range(len(pairs), -1, -1):
-            section = render_paired_section(gh.repo, evidence, pair_summary, pairs, body, limit)
-            candidate = replace_section(updated, section, PAIR_START, PAIR_END)
-            if len(candidate) <= 65536:
-                updated = candidate
+        section=render_section(gh.repo,merge_base,head_sha,evidence,selected,base,head,missing,body)
+        updated=replace_section(updated,section)
+    if pair_summary or PAIR_START in body or START in body or selected or missing:
+        pairs=sorted((r for r in manifest["records"] if r.get("kind")=="paired" and pair_summary
+                      and run_key(r)==(pair_summary["run"],pair_summary["attempt"])),key=lambda r:r["path"])
+        for limit in range(len(pairs),-1,-1):
+            section=render_paired_section(gh.repo,evidence,pair_summary,pairs,body,limit,
+                                          expected_base=base_sha,expected_head=head_sha,merged=merged)
+            candidate=replace_section(updated,section,PAIR_START,PAIR_END)
+            cache=caption_cache(body,candidate)
+            if cache:
+                candidate=candidate.replace(PAIR_END,cache+PAIR_END,1)
+            candidate=prioritize_pairs(candidate)
+            if len(candidate)<=65536:
+                updated=candidate
                 break
         else:
             raise RuntimeError("PR description has no room even for the paired gallery link")
-    if len(updated) > 65536:
-        raise RuntimeError("PR description exceeds GitHub's 65,536-character limit; evidence is archived, manual review required")
-    if updated != body:
-        gh.api(f"pulls/{number}", "PATCH", {"body": updated})
+    if len(updated)>65536:
+        raise RuntimeError("PR description exceeds GitHub's 65,536-character limit; evidence is archived")
+    if updated!=body:
+        # A concurrent push, new publication or manual caption edit makes this
+        # render stale. The next event or periodic sweep will retry.
+        current=gh.api(f"pulls/{number}")
+        if (current["state"]!=pr["state"] or current["head"]["sha"]!=head_sha
+                or current["base"].get("ref")!=pr["base"].get("ref")
+                or (current.get("body") or "")!=body
+                or (not merged and gh.api("git/ref/heads/"+pr["base"]["ref"])["object"]["sha"]!=base_sha)):
+            print(f"PR #{number}: changed during render; refusing stale description update.")
+            return
+        gh.api(f"pulls/{number}","PATCH",{"body":updated})
     print(f"PR #{number}: {len(selected)} failed comparisons, {len(missing)} evidence gaps; paired={pair_summary}; evidence commit {evidence}")
+
+
+def refresh_open(gh):
+    """No builds, no branch writes, no model calls; only fresh managed descriptions."""
+    errors=[]
+    for pr in gh.pages("pulls?state=open&base=master"):
+        body=pr.get("body") or ""
+        if ((pr.get("head",{}).get("repo") or {}).get("full_name")!=gh.repo
+                or (pr.get("base",{}).get("repo") or {}).get("full_name")!=gh.repo
+                or (START not in body and PAIR_START not in body)):
+            continue
+        try:
+            _,evidence,manifest=gh.read_evidence(pr["number"])
+            # Retain exact current assertion failures even if the separate
+            # paired capture failed or is still missing.
+            query=urllib.parse.urlencode({"head_sha":pr["head"]["sha"],"event":"pull_request"})
+            runs=[x for x in gh.pages("actions/runs?"+query,"workflow_runs")
+                  if eligible(x,gh.repo) and x.get("conclusion") in {"success","failure"}]
+            render_current(gh,pr["number"],manifest,evidence,runs)
+        except (RuntimeError,ValueError,KeyError) as exc:
+            print(f"PR #{pr['number']}: refresh failed: {type(exc).__name__}")
+            errors.append(pr["number"])
+    if errors:
+        raise RuntimeError(f"Unable to refresh visual evidence for PRs: {errors}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True)
-    parser.add_argument("--run", required=True, type=int)
+    group=parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--run", type=int)
+    group.add_argument("--refresh-open", action="store_true")
     args = parser.parse_args()
-    publish(GitHub(args.repo), args.run)
+    gh=GitHub(args.repo)
+    if args.refresh_open:
+        refresh_open(gh)
+    else:
+        publish(gh,args.run)
 
 
 if __name__ == "__main__":

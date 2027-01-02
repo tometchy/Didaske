@@ -93,7 +93,7 @@ class VisualEvidenceTests(unittest.TestCase):
         section = report.render_section('owner/repo', self.base_sha, self.head_sha, self.evidence_sha,
                                         [self.record], {self.path: self.record['before']},
                                         {self.path: self.record['after']}, [], old)
-        self.assertIn('Reviewed change.\n\n| Before (PR base) | Diff · [failing CI run 17]', section)
+        self.assertIn('Reviewed change.\n\n| Before (test reference) | Diff · [failing CI run 17]', section)
         self.assertIn(' | After (PR head) |\n|---|---|---|', section)
         rows = [line for line in section.splitlines() if line.startswith('| ![Before]')]
         self.assertEqual(len(rows), 1)
@@ -232,7 +232,7 @@ class PairedEvidenceTests(unittest.TestCase):
         summary,records,_=report.parse_paired_report(self.data(),17,self.head,1)
         pr={"number":76,"state":"open","merged_at":None,"created_at":stamp,
             "head":{"repo":{"full_name":"owner/repo"},"sha":self.head},
-            "base":{"sha":self.base},"body":"Human description"}
+            "base":{"sha":self.base,"ref":"master","repo":{"full_name":"owner/repo"}},"body":"Human description"}
         event={"id":17,"name":"Verify pull request","event":"pull_request","conclusion":"success",
                "head_repository":{"full_name":"owner/repo"},"head_branch":"codex/test","head_sha":self.head,
                "run_attempt":2,"created_at":stamp,"pull_requests":[{"number":76}]}
@@ -245,6 +245,7 @@ class PairedEvidenceTests(unittest.TestCase):
                 if endpoint=="actions/runs/17": return event
                 if endpoint==f"git/commits/{case.integrated}": return {"parents":[{"sha":case.base},{"sha":case.head}]}
                 if endpoint.startswith("compare/"): return {"merge_base_commit":{"sha":case.base}}
+                if endpoint=="git/ref/heads/master": return {"object":{"sha":pr["base"]["sha"]}}
                 if endpoint=="pulls/76":
                     if method=="PATCH": self.updated=data["body"]; return pr
                     return pr
@@ -266,19 +267,104 @@ class PairedEvidenceTests(unittest.TestCase):
         self.assertIn("paired-gallery/17-1.md",gh.updated or "")
         self.assertIn("4 views compared",gh.updated or "")
         self.assertIn("attempt 1",gh.updated or "")
+        self.assertIn(f"current master `{case.base}`",gh.updated or "")
         pr["base"]["sha"]='e'*40
-        pr["body"]=gh.updated
+        pr["body"]=gh.updated.replace("Unreviewed: actual base/integrated build difference above visual tolerance.", "Reviewed by maintainer.")
         gh.updated=None
         report.publish(gh,17)
         self.assertIn("No complete paired capture matches the current PR revision",gh.updated or "")
         self.assertNotIn("paired-gallery/17-1.md",gh.updated or "")
+        self.assertNotIn("![Before]",gh.updated or "")
+        self.assertIn("Reviewed by maintainer.",report.captions_from(gh.updated).values())
+
+    def test_scheduled_refresh_never_displays_stale_master_or_head(self):
+        summary,records,_=report.parse_paired_report(self.data(),17,self.head)
+        body=report.render_paired_section("owner/repo",self.evidence,summary,records,"")
+        body=body.replace("Unreviewed: actual base/integrated build difference above visual tolerance.","Reviewed manually.")
+        manifest={"records":records,"paired_runs":{"17-1":summary},"attempts":{}}
+        pr={"number":76,"state":"open","head":{"sha":self.head,"repo":{"full_name":"owner/repo"}},
+            "base":{"ref":"master","sha":self.base,"repo":{"full_name":"owner/repo"}},"body":body}
+        case=self
+
+        class Fake:
+            repo="owner/repo"
+            updated=None
+            live="e"*40
+            def pages(self,endpoint,key=None):
+                return [pr] if endpoint.startswith("pulls?") else []
+            def read_evidence(self,number):
+                return "visual-evidence/pr-76",case.evidence,manifest
+            def baseline_hashes(self,commit):
+                return {}
+            def api(self,endpoint,method="GET",data=None,**kwargs):
+                if endpoint=="git/ref/heads/master": return {"object":{"sha":self.live}}
+                if endpoint.startswith("compare/"): return {"merge_base_commit":{"sha":case.base}}
+                if endpoint=="pulls/76":
+                    if method=="PATCH": self.updated=data["body"]
+                    return pr
+                raise AssertionError(endpoint)
+
+        gh=Fake()
+        report.refresh_open(gh)
+        self.assertNotIn("![Before]",gh.updated)
+        self.assertIn("Waiting for actual master",gh.updated)
+        self.assertIn(gh.live,gh.updated)
+        self.assertIn("Reviewed manually.",report.captions_from(gh.updated).values())
+        # New head but old artifact: never keep the old before/after table.
+        gh.live=case.base
+        pr["head"]["sha"]="f"*40
+        gh.updated=None
+        report.refresh_open(gh)
+        self.assertNotIn("![Before]",gh.updated)
+        self.assertIn(pr["head"]["sha"],gh.updated)
+
+    def test_current_failure_without_paired_capture_survives_refresh(self):
+        ref=report.PREFIX+"desktop/example.png"
+        record={"path":ref,"run":17,"head":self.head,"attempt":1,
+                "before":"1"*40,"after":"2"*40,"diff":"3"*40}
+        manifest={"records":[record],"paired_runs":{},"attempts":{"17":1}}
+        pr={"number":76,"state":"open","head":{"sha":self.head,"repo":{"full_name":"owner/repo"}},
+            "base":{"ref":"master","sha":self.base,"repo":{"full_name":"owner/repo"}},
+            "body":"Human\n"+report.START+"\nold\n"+report.END}
+        run={"id":17,"conclusion":"failure","name":"Verify pull request","event":"pull_request","head_sha":self.head,
+             "head_repository":{"full_name":"owner/repo"},"pull_requests":[{"number":76,"base":{"sha":self.base},"head":{"sha":self.head}}]}
+        case=self
+
+        class Fake:
+            repo="owner/repo"
+            updated=None
+            def pages(self,endpoint,key=None):
+                return [pr] if endpoint.startswith("pulls?") else [run]
+            def read_evidence(self,number):
+                return "visual-evidence/pr-76",case.evidence,manifest
+            def baseline_hashes(self,commit):
+                return {}
+            def api(self,endpoint,method="GET",data=None,**kwargs):
+                if endpoint=="git/ref/heads/master": return {"object":{"sha":case.base}}
+                if endpoint.startswith("compare/"): return {"merge_base_commit":{"sha":case.base}}
+                if endpoint=="pulls/76":
+                    if method=="PATCH": self.updated=data["body"]
+                    return pr
+                raise AssertionError(endpoint)
+        gh=Fake()
+        report.refresh_open(gh)
+        self.assertIn("Waiting for actual master",gh.updated)
+        self.assertIn("Before (test reference)",gh.updated)
+        self.assertIn("failing CI run 17",gh.updated)
+
+    def test_actual_pairs_appear_before_frozen_references(self):
+        text="Intro\n"+report.START+"\nfrozen\n"+report.END+"\nManual section\n"+report.PAIR_START+"\nactual\n"+report.PAIR_END
+        reordered=report.prioritize_pairs(text)
+        self.assertLess(reordered.index(report.PAIR_START),reordered.index(report.START))
+        self.assertIn("Manual section",reordered)
+        self.assertTrue(reordered.startswith("Intro"))
 
     def test_publisher_handles_success_already_merged(self):
         case=self
         stamp="2026-12-22T10:00:00Z"
         pr={"number":76,"state":"closed","merged_at":"2026-12-22T10:15:00Z","created_at":stamp,
             "head":{"repo":{"full_name":"owner/repo"},"sha":self.head},
-            "base":{"sha":self.base},"body":"Human description"}
+            "base":{"sha":self.base,"ref":"master","repo":{"full_name":"owner/repo"}},"body":"Human description"}
         event={"id":17,"name":"Verify pull request","event":"pull_request","conclusion":"success",
                "head_repository":{"full_name":"owner/repo"},"head_branch":"codex/test","head_sha":self.head,
                "run_attempt":1,"created_at":stamp,"pull_requests":[{"number":76}]}
@@ -289,6 +375,7 @@ class PairedEvidenceTests(unittest.TestCase):
                 if endpoint=="actions/runs/17": return event
                 if endpoint==f"git/commits/{case.integrated}": return {"parents":[{"sha":case.base},{"sha":case.head}]}
                 if endpoint.startswith("compare/"): return {"merge_base_commit":{"sha":case.base}}
+                if endpoint=="git/ref/heads/master": return {"object":{"sha":pr["base"]["sha"]}}
                 if endpoint=="pulls/76":
                     if method=="PATCH": self.updated=data["body"]; return pr
                     return pr
