@@ -7,6 +7,7 @@ import { createVerseSelection } from "./verse-selection.js";
 import { mountContentNavigation, deferContextNavigation } from "./content-navigation.js";
 import { currentHistory, visitHistory, historyTarget, restoreHistory } from "./tab-history.js";
 import { newTab, readWorkspace, writeWorkspace } from "./workspace-state.js";
+import { bindPaneActivation } from "./pane-activation.js";
 
 export function createReadingPanes(app, {load, mountDetail, mountPage, openPrimary, onActivate, onError, read, onChaptersLoaded=()=>{}, native=false}) {
   let storage, legacyStorage;
@@ -313,16 +314,12 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
     if (entry.url && notify) active()?.openSavedDetail(parseRoute(entry.url));
     return true;
   }
-  row.addEventListener("pointerdown",event=>{
-    const pane=event.target.closest(".reading-pane");
+  function activateTarget(target) {
+    const pane=target.closest?.(".reading-pane");
     const p=[...panes.values()].find(item=>item.pane===pane);
     if (p) activate(p.entry);
-  });
-  row.addEventListener("focusin",event=>{
-    const pane=event.target.closest(".reading-pane");
-    const p=[...panes.values()].find(item=>item.pane===pane);
-    if (p) activate(p.entry);
-  });
+  }
+  bindPaneActivation(row,document,activateTarget);
   layout.addEventListener("keydown",event=>{
     if (!event.target.closest("[data-tab]") || !["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
     event.preventDefault();
@@ -374,8 +371,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
     refresh:tools, anchor:()=>active()?.savedAnchor(), save:()=>active()?.rememberCurrent(),
     select(id) {const entry=workspace.tabs.find(item=>item.id===id);return entry ? activate(entry,false) : false;},
     activateFor(element) {
-      const p=[...panes.values()].find(p=>p.pane.contains(element));
-      if (p) activate(p.entry);
+      activateTarget(element);
     },
     reopenSavedDetail(route) {active()?.openSavedDetail(route);},
     show(route,anchor) {return active()?.detail.show(tab(),route,anchor) ?? Promise.resolve();},
@@ -400,3 +396,4 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
     }
   };
 }
+
