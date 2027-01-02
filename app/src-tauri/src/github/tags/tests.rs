@@ -14,6 +14,8 @@ fn db() -> Connection {
     db.execute_batch("CREATE TABLE books(abbr TEXT,book_id TEXT);CREATE TABLE verses(book_id TEXT,chapter INT,verse INT);
     CREATE TABLE fathers_passages(work_id TEXT,chapter INT,ordinal INT);INSERT INTO books VALUES ('J','John');
     INSERT INTO verses VALUES ('John',3,15),('John',3,16),('John',3,16),('John',3,17),('John',3,19);
+    INSERT INTO books VALUES ('LXX-Rdz','LXX-GEN'),('LXX-4Mch','LXX-4MA'),('Rdz','Gen');
+    INSERT INTO verses VALUES ('LXX-GEN',1,1),('LXX-GEN',1,2),('LXX-4MA',1,1),('Gen',1,1);
     INSERT INTO fathers_passages VALUES('Ef',0,1);").unwrap();
     db
 }
@@ -93,6 +95,21 @@ fn semantic_addition_preserves_prose_and_eol() {
         &["J3,16".into()]
     )
     .is_ok());
+}
+#[test]
+fn lxx_tag_references_preserve_namespace_and_allow_only_single_semantic_additions() {
+    let source = "---\nfragments:\n  - Rdz1,1\n---\n\n# Theme\nOriginal prose.\n";
+    let next = source.replace("Rdz1,1\n---", "Rdz1,1\n  - LXX-Rdz1,1\n  - LXX-4Mch1,1\n---");
+    let additions = vec!["LXX-Rdz1,1".into(), "LXX-4Mch1,1".into()];
+    assert!(validate_change(&db(), "Theme", Some(source), &next, &additions).is_ok());
+    let range = next.replace("LXX-Rdz1,1", "LXX-Rdz1,1-2");
+    assert!(validate_change(&db(), "Theme", Some(&next), &range, &[]).is_ok());
+    assert!(validate_change(&db(), "Theme", Some(source), &range, &["LXX-Rdz1,1-2".into()]).is_err());
+    let seed = "---\nfragments:\n  - LXX-4Mch1,1\n---\n\n# Theme\n";
+    assert!(validate_change(&db(), "Theme", None, seed, &["LXX-4Mch1,1".into()]).is_ok());
+    assert!(Range::parse_single("LXX-Rdz1,1-1").is_err());
+    assert!(Range::parse("Ignatius/LXX-Rdz0,1").is_err());
+    assert!(Range::parse("LXX-Rdz0,1").is_err());
 }
 #[test]
 fn unsafe_tree_modes_and_partial_trees_never_count_as_absence() {

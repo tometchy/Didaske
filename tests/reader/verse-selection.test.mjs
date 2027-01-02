@@ -89,3 +89,17 @@ https://didaske.com/pl/Biblia/TEST/J/3/#v16`;
   assert.equal(whatsapp([tnp,other]),`${tnpBlock}\n\n${testBlock}`);
   assert.equal(whatsapp([other,tnp]),`${testBlock}\n\n${tnpBlock}`);
 });
+
+test("LXX sharing preserves source labels and print order, not internal numeric anchors",()=>{
+  const base={...v(48,31),source:"LXX",book:"LXX-Rdz",name:"Genesis"};
+  const a={...base,verse:48,label:"48a",sourceOrder:1,text:"α"};
+  const b={...base,verse:47,label:"47",sourceOrder:2,text:"β"};
+  const c={...base,verse:1056,label:"48b",sourceOrder:3,text:"γ"};
+  const text=markdown([c,b,a]);
+  assert.match(text,/31:48a\]\(.*#v48\)/);
+  assert.match(text,/31:48b\]\(.*#v1056\)/);
+  assert.ok(text.indexOf("> 48a. α") < text.indexOf("> 47. β"));
+  assert.ok(text.indexOf("> 47. β") < text.indexOf("> 48b. γ"));
+  assert.doesNotMatch(text,/> 1056\./);
+  assert.match(whatsapp([c]),/31:48b \(LXX\)\*\n48b\. γ/);
+});

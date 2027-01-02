@@ -27,9 +27,30 @@ const notesFixture = signedIn => page => page.addInitScript(active => {
 const notesHeader = async page => {
   await page.locator(".private-notes h2").evaluate(el=>el.scrollIntoView({block:"start"}));
 };
+async function openSeptuagint(page, {side} = {}) {
+  await page.locator('.edition-switcher summary').click();
+  const lxx=page.locator('.edition-switcher a[href$="/Biblia/LXX/"]');
+  // Only the historical base may lack the edition. A missing head is a failure.
+  if(side==='base' && !(await lxx.count())) return false;
+  await lxx.waitFor({state:'visible',timeout:15000});
+  await lxx.click();
+  await page.locator('a[href$="/Biblia/LXX/LXX-Rdz/"]').waitFor({state:'visible'});
+  return true;
+}
 module.exports = [
   ['home', '/', null],
   ['bible-catalog', '/Biblia/', null],
+  // Base may have no LXX edition; the proposed build must have it.
+  ['septuagint-catalog', '/Biblia/', async (page,context) => {
+    await openSeptuagint(page,context);
+  }],
+  ['septuagint-chapter', '/Biblia/', async (page,context) => {
+    if(await openSeptuagint(page,context)) {
+      await page.locator('a[href$="/Biblia/LXX/LXX-Rdz/"]').click();
+      await page.locator('a[href$="/Biblia/LXX/LXX-Rdz/1/"]').click();
+      await page.locator('#v1 [lang=grc]').waitFor({state:'visible'});
+    }
+  }],
   ['chapter-list', '/Biblia/TNP/J/', null],
   ['first-chapter-next-top', first, async page => {const toolbar=page.locator('.content-navigation:visible');if(await toolbar.count())await toolbar.scrollIntoViewIfNeeded();else await page.locator('main .pager').first().scrollIntoViewIfNeeded();}],
   ['first-chapter-next-bottom', first, async page => page.locator('main .pager').last().scrollIntoViewIfNeeded()],

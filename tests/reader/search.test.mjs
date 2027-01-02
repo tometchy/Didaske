@@ -328,3 +328,12 @@ test("Strong-only returns every independently tagged verse exactly once across e
   }
   assert.match((await searchView({kind:"search",locale:"en",q:"G4983"},read)).body,/data-strong-private-results/);
 });
+
+test("Switching to or from native LXX numbering clears inherited incompatible references",()=>{
+  assert.deepEqual(mergeSearchFilters({in:"bible",translation:"UBG",book:"Ps",chapter:"23",lang:"pl"},{translation:"LXX"},true),
+    {in:"bible",translation:"LXX"});
+  assert.deepEqual(mergeSearchFilters({in:"bible",translation:"LXX",book:"LXX-Ps",chapter:"23"},{translation:"UBG"},true),
+    {in:"bible",translation:"UBG"});
+  assert.deepEqual(mergeSearchFilters({translation:"UBG",book:"Ps",chapter:"23"},{translation:"LXX",book:"LXX-Ps",chapter:"22"}),
+    {translation:"LXX",book:"LXX-Ps",chapter:"22"});
+});
