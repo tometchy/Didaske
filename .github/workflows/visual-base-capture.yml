@@ -1,5 +1,7 @@
 name: Capture exact base visual tests
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
     inputs:
       base_sha:
@@ -18,7 +20,7 @@ jobs:
     steps:
       - name: Validate requested master revision
         env:
-          REQUESTED: ${{ inputs.base_sha }}
+          REQUESTED: ${{ inputs.base_sha || github.sha }}
         run: |
           test "$GITHUB_REF" = refs/heads/master
           test "$REQUESTED" = "$GITHUB_SHA"
