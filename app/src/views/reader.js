@@ -29,7 +29,7 @@ function sourceCredit(source, t) {
   };
   const credits = [source].flat().map(id => {
     const f = family[id];
-    if (id === "LXX") return `${esc(t.lxxCredit)} · <a href="https://ebible.org/grcbrent/">eBible.org</a>`;
+    if (id === "LXX") return `${esc(t.lxxCredit)} · <a href="https://github.com/openlxx/openlxx.org/tree/f24676c4e5b61405d80d43e0ddad883b3d5c4014/data/sources/swete">OpenLXX</a>`;
     return f ? `${esc(f[0])} · <a href="https://ebible.org/${f[1]}/">eBible.org</a> · <a href="https://creativecommons.org/licenses/${f[3]}/4.0/">${f[2]}</a>` : notices[id] ? esc(notices[id]) : "";
   }).filter(Boolean);
   return credits.length ? `<aside class="credit">${credits.join("<br>")}</aside>` : "";
@@ -147,11 +147,10 @@ export async function view(route, read, layers = {}, continuous = false) {
           const r = {...part,verse:v.verse};
           const text = source==="TR" ? trText(v.text,tokens.get(v.verse),r) : verseText(v.text,grouped.get(v.verse),r,t);
           const compare = source === "LXX" ? "" : link({...r,kind:"verse"},"⇄",{detail:true,label:`${t.compare} · ${route.book} ${number},${v.verse}`,className:"verse-compare"});
-          return `<p class="verse" id="${prefix}v${v.verse}"><span class="verse-tools"><span>${v.verse}</span>${compare}</span><span lang="${esc(v.language)}"${alignment(source,id,number,v.verse)}>${text}</span></p>`;
+          const sourceRef = v.verse_label != null ? ` data-anchor="${v.verse}" data-order="${v.verse_order}"` : "";
+          return `<p class="verse" id="${prefix}v${v.verse}"><span class="verse-tools"${sourceRef}><span>${esc(v.verse_label ?? v.verse)}</span>${compare}</span><span lang="${esc(v.language)}"${alignment(source,id,number,v.verse)}>${text}</span></p>`;
         }).join("");
-        const introduction = source === "LXX" && id === "LXX-LAM" && number === 1
-          ? (await read("lxxIntroduction"))[0]?.text : "";
-        passages.push(`<div class="passage" data-chapter="${number}">${heading}${introduction ? `<p lang="grc">${esc(introduction)}</p>` : ""}${body}</div>`);
+        passages.push(`<div class="passage" data-chapter="${number}">${heading}${body}</div>`);
       }
       const navigation = continuous || chapters.length < 2 ? "" : pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t);
       return {...model(continuous ? name : ref, picker+(["TR","F35-GRC"].includes(source) ? layerSelector(t,layers) : "")+
@@ -255,9 +254,9 @@ export async function view(route, read, layers = {}, continuous = false) {
         const r={...route,source,book:row.abbr,chapter:row.chapter,verse:row.verse}, ref=[row.book_id,row.chapter,row.verse].join("/");
         const text=source==="TR" ? trText(row.text,strong.get(ref),r)
           : verseText(row.text,notes.get(ref),r,t);
-        const reference = esc(JSON.stringify({source,book:row.abbr,chapter:row.chapter,verse:row.verse,name:bookName(locale,row) || row.abbr}));
+        const reference = esc(JSON.stringify({source,book:row.abbr,chapter:row.chapter,verse:row.verse,name:bookName(locale,row) || row.abbr,...(row.verse_label != null ? {label:row.verse_label,sourceOrder:row.verse_order} : {})}));
         const compare = source === "LXX" ? link({...r,kind:"chapter"},"↗",{fragment:"v"+row.verse,label:t.chapter}) : link({...r,kind:"verse"},"⇄",{detail:true,label:t.compare,className:"verse-compare"});
-        return `<p class="verse tag-verse"><span class="verse-tools" data-reference="${reference}"><span>${esc(row.abbr)} ${row.chapter}:${row.verse}</span>${compare}</span><span lang="${esc(row.language)}"${alignment(source,row.book_id,row.chapter,row.verse)}>${text}</span></p>`;
+        return `<p class="verse tag-verse"><span class="verse-tools" data-reference="${reference}"><span>${esc(row.abbr)} ${row.chapter}:${esc(row.verse_label ?? row.verse)}</span>${compare}</span><span lang="${esc(row.language)}"${alignment(source,row.book_id,row.chapter,row.verse)}>${text}</span></p>`;
       }).join("");
       editions+=`<details name="tag-edition"${editions ? "" : " open"}><summary>${esc(source)}</summary>${body}${sourceCredit(source,t)}</details>`;
     }

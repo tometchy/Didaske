@@ -17,7 +17,7 @@ from tag_reference import TAG_TABLES, check_tag_rows
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'data/build'))
 from family35 import EDITIONS, read_edition
 
-from lxx import manifest as lxx_manifest, read_edition as read_lxx, introduction as lxx_introduction
+from lxx import manifest as lxx_manifest, read_edition as read_lxx, reference_metadata as lxx_reference_metadata
 
 ADDED = "('F35-GRC','F35-ENG','LXX')"
 # The frozen legacy export predates these editions. Verify the added source
@@ -122,7 +122,7 @@ def check(db_path, reference, expected_hash, tags_dir):
             raise ValueError(f'{edition}: search_documents differs')
         counts[edition] = len(verses)
     # Keep the frozen legacy corpus and Family 35 checks intact. Verify the
-    # newly namespaced edition against the byte-pinned 52-book source.
+    # newly namespaced edition against the byte-pinned 55-book source.
     edition = lxx_manifest(repo)
     verses = sorted(read_lxx(repo))
     lxx_books = sorted((b['id'], b['abbr'], b['name_en'], b['name_pl'], i)
@@ -136,11 +136,11 @@ def check(db_path, reference, expected_hash, tags_dir):
     if db.execute("SELECT count(*) FROM verses WHERE (source_id='LXX') != (book_id LIKE 'LXX-%')").fetchone() != (0,):
         raise ValueError('LXX and other versification namespaces overlap')
     locator = 'input-raw/lxx/manifest.json'
-    lxx_source = ('grc', 'Septuagint — Brenton', 'bible', locator,
+    lxx_source = ('grc', 'Septuagint — Swete', 'bible', locator,
                   hashlib.sha256((repo / locator).read_bytes()).hexdigest(),
-                  'Brenton Greek Septuagint, eBible.org/grcbrent, public domain; native verse numbering.')
+                  'Swete Greek Septuagint (1907–1912), OpenLXX source transcription, CC0; source reference labels.')
     row = db.execute("SELECT language,name,kind,locator,sha256,attribution,metadata FROM sources WHERE source_id='LXX'").fetchone()
-    if not row or row[:-1] != lxx_source or json.loads(row[-1]) != {'introductions': {'LXX-LAM': lxx_introduction(repo)}}:
+    if not row or row[:-1] != lxx_source or json.loads(row[-1]) != lxx_reference_metadata(repo):
         raise ValueError('LXX source provenance differs')
     for table in ('verse_runs', 'verse_footnotes'):
         if db.execute(f"SELECT count(*) FROM {table} WHERE source_id='LXX'").fetchone() != (0,):

@@ -173,7 +173,7 @@
   "definition": "Definicja źródłowa",
   "senses": "Poświadczone odczytania",
   "strong": "Numer Stronga",
-  "lxxCredit": "Septuaginta – grecki tekst Brentona (domena publiczna), własna numeracja wydania. Porównywanie wersetów z innymi wydaniami wymaga mapowania numeracji.",
+  "lxxCredit": "Septuaginta – wydanie H. B. Swete’a (1907–1912), transkrypcja źródłowa OpenLXX (CC0). Oznaczenia wersetów źródła; bez automatycznego dopasowania wersetów innych wydań.",
   "tnpCredit": "TNP © Fundacja Świadome Chrześcijaństwo. Rozpowszechnianie elektroniczne bez korzyści finansowych i bez zmian tekstu.",
   "contentLicenses": "Licencje tekstów i źródeł",
   "codeLicense": "Licencja kodu (GNU GPL v3)",
