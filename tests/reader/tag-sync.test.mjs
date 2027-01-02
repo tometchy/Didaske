@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {stageTag, syncTag, resolveTag, addTagFragments, tagContains} from "../../app/src/tag-sync.js";
+import {stageTag, syncTag, resolveTag, addTagFragments, tagContains, checkTagRange} from "../../app/src/tag-sync.js";
 
 const source = await readFile(new URL("../../tags/narodzenie-jezusa.md", import.meta.url), "utf8");
 const binding = {accountId:12, repositoryId:81, branch:"master"};
@@ -69,6 +69,33 @@ test("Membership, exact Markdown and ranges survive appends for Bible and Ignati
   }
   assert.throws(() => tagContains(raw.replace("18-25","25-18"),"Mt1,20"),/INVALID_TAG_FRAGMENT/);
   assert.throws(() => tagContains(raw.replace("# Birth","Birth"),"Mt1,20"),/INVALID_TAG_FORMAT/);
+});
+
+test("LXX tags remain editable, distinguish native verses and recognize explicit ranges",async()=>{
+  const existing="---\nfragments:\n  - Rdz1,1\n  - LXX-Rdz1,1-2\n---\n\n# Theme\nProse.\n";
+  assert.ok(tagContains(existing,"LXX-Rdz1,2"));
+  assert.ok(!tagContains(existing,"Rdz1,2"));
+  const additions=addTagFragments(existing,path,["LXX-Rdz1,3","LXX-4Mch1,1"]);
+  assert.ok(tagContains(additions,"LXX-4Mch1,1"));
+  assert.match(additions,/Prose\./);
+  assert.throws(()=>addTagFragments(existing,path,["LXX-Rdz1,1-1"]),/INVALID_TAG_FRAGMENT/);
+  const h=service(existing);
+  const row=await h.stage({fragment:"LXX-4Mch1,1"});
+  assert.equal((await syncTag(row,h.transport,"direct",h.queue)).state,"awaiting-publication");
+  assert.ok(tagContains(h.remote.markdown,"LXX-4Mch1,1"));
+  // An exact edit based on the actual published source remains saveable.
+  const exact=service(h.remote.markdown);
+  const edit=await exact.stage({markdown:h.remote.markdown.replace("Prose.","Edited.")});
+  assert.equal((await syncTag(edit,exact.transport,"direct",exact.queue)).state,"awaiting-publication");
+  const calls=[];
+  const read=async (q,args)=>{calls.push([q,args]);return [{n:args[3]-args[2]+1}];};
+  assert.deepEqual(await checkTagRange("LXX-4Mch1,1",read),{isRange:false});
+  assert.deepEqual(await checkTagRange("LXX-Rdz1,1-2",read),{isRange:true});
+  assert.deepEqual(calls,[["tagBibleRange",["LXX-4Mch",1,1,1]],["tagBibleRange",["LXX-Rdz",1,1,2]]]);
+  for (const bad of ["LXX-Rdz0,1","LXX-Rdz1,0","LXX-Rdz1,2-1","Ignatius/LXX-Rdz0,1","4Mch1,1"]) {
+    await assert.rejects(checkTagRange(bad,read),/INVALID_TAG_FRAGMENT/);
+  }
+  await assert.rejects(checkTagRange("LXX-Rdz1,1-2",async()=>[{n:1}]),/INVALID_TAG_FRAGMENT/);
 });
 
 test("Stage multiple semantic edits on a single row, then safely reapply them to newer remote prose", async () => {
