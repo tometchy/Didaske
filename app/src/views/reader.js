@@ -149,7 +149,9 @@ export async function view(route, read, layers = {}, continuous = false) {
           const compare = source === "LXX" ? "" : link({...r,kind:"verse"},"⇄",{detail:true,label:`${t.compare} · ${route.book} ${number},${v.verse}`,className:"verse-compare"});
           return `<p class="verse" id="${prefix}v${v.verse}"><span class="verse-tools"><span>${v.verse}</span>${compare}</span><span lang="${esc(v.language)}"${alignment(source,id,number,v.verse)}>${text}</span></p>`;
         }).join("");
-        passages.push(`<div class="passage" data-chapter="${number}">${heading}${body}</div>`);
+        const introduction = source === "LXX" && id === "LXX-LAM" && number === 1
+          ? (await read("lxxIntroduction"))[0]?.text : "";
+        passages.push(`<div class="passage" data-chapter="${number}">${heading}${introduction ? `<p lang="grc">${esc(introduction)}</p>` : ""}${body}</div>`);
       }
       const navigation = continuous || chapters.length < 2 ? "" : pager(chapters,chapter,(ch,s)=>a("chapter",s,{chapter:ch}),t);
       return {...model(continuous ? name : ref, picker+(["TR","F35-GRC"].includes(source) ? layerSelector(t,layers) : "")+
@@ -247,13 +249,14 @@ export async function view(route, read, layers = {}, continuous = false) {
     for (const {source_id:source} of await read("translations")) {
       const selected=texts.filter(row=>row.source_id===source);
       const notes=byReference(runs.filter(row=>(row.source_id ?? "TNP")===source));
-      if (!selected.length || selected.length!==refs.length) continue;
+      const nativeRefs = refs.filter(ref => ref.book.startsWith('LXX-') === (source === 'LXX'));
+      if (!selected.length || selected.length!==nativeRefs.length) continue;
       const body=selected.map(row=>{
         const r={...route,source,book:row.abbr,chapter:row.chapter,verse:row.verse}, ref=[row.book_id,row.chapter,row.verse].join("/");
         const text=source==="TR" ? trText(row.text,strong.get(ref),r)
           : verseText(row.text,notes.get(ref),r,t);
         const reference = esc(JSON.stringify({source,book:row.abbr,chapter:row.chapter,verse:row.verse,name:bookName(locale,row) || row.abbr}));
-        const compare = source === "LXX" ? "" : link({...r,kind:"verse"},"⇄",{detail:true,label:t.compare,className:"verse-compare"});
+        const compare = source === "LXX" ? link({...r,kind:"chapter"},"↗",{fragment:"v"+row.verse,label:t.chapter}) : link({...r,kind:"verse"},"⇄",{detail:true,label:t.compare,className:"verse-compare"});
         return `<p class="verse tag-verse"><span class="verse-tools" data-reference="${reference}"><span>${esc(row.abbr)} ${row.chapter}:${row.verse}</span>${compare}</span><span lang="${esc(row.language)}"${alignment(source,row.book_id,row.chapter,row.verse)}>${text}</span></p>`;
       }).join("");
       editions+=`<details name="tag-edition"${editions ? "" : " open"}><summary>${esc(source)}</summary>${body}${sourceCredit(source,t)}</details>`;

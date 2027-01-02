@@ -12,6 +12,15 @@ def manifest(repo):
     return json.loads((repo / 'input-raw/lxx/manifest.json').read_text(encoding='utf-8'))
 
 
+def introduction(repo):
+    """The unnumbered Lamentations preface belongs before verse 1, not to it."""
+    raw = (repo / 'input-raw/lxx/LAM_src.tex').read_text(encoding='utf-8-sig')
+    matches = re.findall(r"\{\\IP\s+(.*?)\\par\s*\}", raw, re.S)
+    if len(matches) != 1 or re.search(r'[{}\\]', matches[0]):
+        raise ValueError('Unexpected LXX Lamentations introduction')
+    return ' '.join(matches[0].split())
+
+
 def parse_book(raw):
     """Yield numbered source records without modifying their Greek spelling."""
     markers = list(MARKER.finditer(raw))

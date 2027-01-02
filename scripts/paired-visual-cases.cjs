@@ -30,6 +30,26 @@ const notesHeader = async page => {
 module.exports = [
   ['home', '/', null],
   ['bible-catalog', '/Biblia/', null],
+  // Base has no LXX edition: exercise the same selection intent from the
+  // shared catalogue, and only follow LXX when the option exists.
+  ['septuagint-catalog', '/Biblia/', async page => {
+    await page.locator('.edition-switcher summary').click();
+    const lxx=page.locator('.edition-switcher a[href$="/Biblia/LXX/"]');
+    if(await lxx.count()) {
+      await lxx.click();
+      await page.locator('a[href$="/Biblia/LXX/LXX-Rdz/"]').waitFor({state:'visible'});
+    }
+  }],
+  ['septuagint-chapter', '/Biblia/', async page => {
+    await page.locator('.edition-switcher summary').click();
+    const lxx=page.locator('.edition-switcher a[href$="/Biblia/LXX/"]');
+    if(await lxx.count()) {
+      await lxx.click();
+      await page.locator('a[href$="/Biblia/LXX/LXX-Rdz/"]').click();
+      await page.locator('a[href$="/Biblia/LXX/LXX-Rdz/1/"]').click();
+      await page.locator('#v1 [lang=grc]').waitFor({state:'visible'});
+    }
+  }],
   ['chapter-list', '/Biblia/TNP/J/', null],
   ['first-chapter-next-top', first, async page => {const toolbar=page.locator('.content-navigation:visible');if(await toolbar.count())await toolbar.scrollIntoViewIfNeeded();else await page.locator('main .pager').first().scrollIntoViewIfNeeded();}],
   ['first-chapter-next-bottom', first, async page => page.locator('main .pager').last().scrollIntoViewIfNeeded()],

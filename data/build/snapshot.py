@@ -14,7 +14,7 @@ from pathlib import Path
 from tnp import import_tnp
 from word_families import load_families
 from family35 import EDITIONS, import_family35
-from lxx import import_lxx
+from lxx import import_lxx, introduction as lxx_introduction
 
 HERE = Path(__file__).resolve().parent
 SOURCES = {
@@ -81,6 +81,8 @@ def load_sources(db, repo, books):
         if source in EDITIONS:
             vpl = repo / 'input-raw/f35' / (EDITIONS[source] + '_vpl.zip')
             metadata = {'referenceArchive': str(vpl.relative_to(repo)), 'referenceSha256': digest(vpl)}
+        if source == 'LXX':
+            metadata = {'introductions': {'LXX-LAM': lxx_introduction(repo)}}
         if file.suffix == '.gz':
             with gzip.open(file, 'rt', encoding='utf-8') as stream:
                 metadata = json.loads(next(stream))
@@ -396,6 +398,7 @@ def build(repo, db_path):
         import_lxx(db, repo, len(books))
         load_greek(db, repo, abbr)
         load_families(db, repo)
+        abbr.update(db.execute("SELECT abbr,book_id FROM books WHERE book_id LIKE 'LXX-%'"))
         load_tags(db, repo, abbr)
         load_search(db)
         db.executemany('INSERT INTO meta VALUES (?,?)', [('schemaVersion','1'), ('normalizationVersion','1')])

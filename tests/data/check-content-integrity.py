@@ -17,7 +17,7 @@ from tag_reference import TAG_TABLES, check_tag_rows
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'data/build'))
 from family35 import EDITIONS, read_edition
 
-from lxx import manifest as lxx_manifest, read_edition as read_lxx
+from lxx import manifest as lxx_manifest, read_edition as read_lxx, introduction as lxx_introduction
 
 ADDED = "('F35-GRC','F35-ENG','LXX')"
 # The frozen legacy export predates these editions. Verify the added source
@@ -138,8 +138,9 @@ def check(db_path, reference, expected_hash, tags_dir):
     locator = 'input-raw/lxx/manifest.json'
     lxx_source = ('grc', 'Septuagint — Brenton', 'bible', locator,
                   hashlib.sha256((repo / locator).read_bytes()).hexdigest(),
-                  'Brenton Greek Septuagint, eBible.org/grcbrent, public domain; native verse numbering.', '{}')
-    if db.execute("SELECT language,name,kind,locator,sha256,attribution,metadata FROM sources WHERE source_id='LXX'").fetchone() != lxx_source:
+                  'Brenton Greek Septuagint, eBible.org/grcbrent, public domain; native verse numbering.')
+    row = db.execute("SELECT language,name,kind,locator,sha256,attribution,metadata FROM sources WHERE source_id='LXX'").fetchone()
+    if not row or row[:-1] != lxx_source or json.loads(row[-1]) != {'introductions': {'LXX-LAM': lxx_introduction(repo)}}:
         raise ValueError('LXX source provenance differs')
     for table in ('verse_runs', 'verse_footnotes'):
         if db.execute(f"SELECT count(*) FROM {table} WHERE source_id='LXX'").fetchone() != (0,):

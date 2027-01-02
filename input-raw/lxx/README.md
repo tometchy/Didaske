@@ -15,9 +15,8 @@ code CC0. Individual Git blob checksums and reference counts are in manifest.jso
 The importer removes layout macros and collapses layout whitespace, preserving
 Greek text and punctuation in numbered records. The 28,597 numbered records
 become 28,281 numeric verse anchors; attached lettered records are retained
-in source order with visible bracketed labels. Section titles and the unnumbered
-Lamentations introduction remain in the original files, but are not rendered as
-numbered verses. Native numbering (including Psalm 151, Greek Esther, and
+in source order with visible bracketed labels. Section titles remain in the raw files. The unnumbered Lamentations
+introduction is rendered ahead of chapter 1 rather than as an invented verse. Native numbering (including Psalm 151, Greek Esther, and
 combined Ezra–Nehemiah) is retained. The source's verse identifiers are not
 a mapping to the Hebrew-text numbering; LXX owns a separate namespace and
 does not participate in automatic cross-edition verse comparison.

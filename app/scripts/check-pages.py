@@ -59,7 +59,10 @@ def study_ids(payload):
     ids = {unescape((quoted or bare).decode()) for quoted, bare in matches}
     if len(ids) != len(matches):
         raise ValueError("Duplicate study fragment")
-    ids.update(match.decode() for match in re.findall(rb'<p class="verse" id="(v\d+)"', payload))
+    verse_ids = re.findall(rb'<p class=(?:"verse"|verse) id=(?:"(v\d+)"|(v\d+))(?=[ >])', payload)
+    ids.update((quoted or bare).decode() for quoted, bare in verse_ids)
+    if len(verse_ids) != len(set(verse_ids)):
+        raise ValueError("Duplicate verse fragment")
     return ids
 
 
