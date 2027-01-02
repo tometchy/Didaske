@@ -30,6 +30,15 @@
       "head": "bf269ce3565350a00d895e98cc2e75a6970408ba",
       "integrated": "525498da39af7be17f5cd167ccb86b24ed2ca6d1",
       "run": 53291495869
+    },
+    "53292813260-1": {
+      "attempt": 1,
+      "base": "803d33f78146170b36b9ebe4199a3079a30afb15",
+      "changed": 8,
+      "checked": 176,
+      "head": "bbfcb3d3e386bc1b75cf05262ccd15fae5072bad",
+      "integrated": "939c3f0124d8d1d97f20e14641181815fa3d93e1",
+      "run": 53292813260
     }
   },
   "processed": [
@@ -228,6 +237,102 @@
       "kind": "paired",
       "path": "paired-views/phone/en-septuagint-chapter.png",
       "run": 53291495869
+    },
+    {
+      "after": "6470ea02ce1a66dbed226b36def74e3733dee2f5",
+      "attempt": 1,
+      "base": "803d33f78146170b36b9ebe4199a3079a30afb15",
+      "before": "93152cc58cf138429e04ba07046986d2f7c702fe",
+      "diff": "0f0fb380971e5a0ab0abf4cb7f71c428155c4b45",
+      "head": "bbfcb3d3e386bc1b75cf05262ccd15fae5072bad",
+      "integrated": "939c3f0124d8d1d97f20e14641181815fa3d93e1",
+      "kind": "paired",
+      "path": "paired-views/desktop/pl-septuagint-catalog.png",
+      "run": 53292813260
+    },
+    {
+      "after": "8da23ac2ed9501b01224ffdbf4e3f2834d76ba87",
+      "attempt": 1,
+      "base": "803d33f78146170b36b9ebe4199a3079a30afb15",
+      "before": "93152cc58cf138429e04ba07046986d2f7c702fe",
+      "diff": "325912ee8ef9431f6baeeb794f3247df21df3509",
+      "head": "bbfcb3d3e386bc1b75cf05262ccd15fae5072bad",
+      "integrated": "939c3f0124d8d1d97f20e14641181815fa3d93e1",
+      "kind": "paired",
+      "path": "paired-views/desktop/pl-septuagint-chapter.png",
+      "run": 53292813260
+    },
+    {
+      "after": "9be6e9021f12a3011405d19880e68702951ecbce",
+      "attempt": 1,
+      "base": "803d33f78146170b36b9ebe4199a3079a30afb15",
+      "before": "4ce4ccf84f2a16b1b3355c3785961abda9d2d502",
+      "diff": "2b766fad9b43e7c398f67174a6702d11e8445848",
+      "head": "bbfcb3d3e386bc1b75cf05262ccd15fae5072bad",
+      "integrated": "939c3f0124d8d1d97f20e14641181815fa3d93e1",
+      "kind": "paired",
+      "path": "paired-views/desktop/en-septuagint-catalog.png",
+      "run": 53292813260
+    },
+    {
+      "after": "84e28569f9b12d60901d384fa094544f97ad9b8d",
+      "attempt": 1,
+      "base": "803d33f78146170b36b9ebe4199a3079a30afb15",
+      "before": "4ce4ccf84f2a16b1b3355c3785961abda9d2d502",
+      "diff": "f8604f9b89dac2ad90393a6e8f6cf7d9142cdf0d",
+      "head": "bbfcb3d3e386bc1b75cf05262ccd15fae5072bad",
+      "integrated": "939c3f0124d8d1d97f20e14641181815fa3d93e1",
+      "kind": "paired",
+      "path": "paired-views/desktop/en-septuagint-chapter.png",
+      "run": 53292813260
+    },
+    {
+      "after": "d0df56335977390c9e3ec7254c9de4311735f884",
+      "attempt": 1,
+      "base": "803d33f78146170b36b9ebe4199a3079a30afb15",
+      "before": "4561d524d947ba66e50cb7646219229ed3362807",
+      "diff": "fd540bf529bab04096a2d5bca4170c820dc0f6cf",
+      "head": "bbfcb3d3e386bc1b75cf05262ccd15fae5072bad",
+      "integrated": "939c3f0124d8d1d97f20e14641181815fa3d93e1",
+      "kind": "paired",
+      "path": "paired-views/phone/pl-septuagint-catalog.png",
+      "run": 53292813260
+    },
+    {
+      "after": "b56c96df55417a36e79ac6e9b33247bda7f40c45",
+      "attempt": 1,
+      "base": "803d33f78146170b36b9ebe4199a3079a30afb15",
+      "before": "4561d524d947ba66e50cb7646219229ed3362807",
+      "diff": "9216be6b808b914251c477a1cbd128fedb4db706",
+      "head": "bbfcb3d3e386bc1b75cf05262ccd15fae5072bad",
+      "integrated": "939c3f0124d8d1d97f20e14641181815fa3d93e1",
+      "kind": "paired",
+      "path": "paired-views/phone/pl-septuagint-chapter.png",
+      "run": 53292813260
+    },
+    {
+      "after": "4b78d6104bc9919fe499dced0cf35ea2423a3b42",
+      "attempt": 1,
+      "base": "803d33f78146170b36b9ebe4199a3079a30afb15",
+      "before": "5a98ae8fff82cad76ae1edfddfd08857328c5d96",
+      "diff": "ca34c72a33494b9594b692d73a092f97202b2768",
+      "head": "bbfcb3d3e386bc1b75cf05262ccd15fae5072bad",
+      "integrated": "939c3f0124d8d1d97f20e14641181815fa3d93e1",
+      "kind": "paired",
+      "path": "paired-views/phone/en-septuagint-catalog.png",
+      "run": 53292813260
+    },
+    {
+      "after": "233e67a76b4d022b3ad5f556775b0740db8afac5",
+      "attempt": 1,
+      "base": "803d33f78146170b36b9ebe4199a3079a30afb15",
+      "before": "5a98ae8fff82cad76ae1edfddfd08857328c5d96",
+      "diff": "2e135a42079da726dea44bccae026481f3f60728",
+      "head": "bbfcb3d3e386bc1b75cf05262ccd15fae5072bad",
+      "integrated": "939c3f0124d8d1d97f20e14641181815fa3d93e1",
+      "kind": "paired",
+      "path": "paired-views/phone/en-septuagint-chapter.png",
+      "run": 53292813260
     }
   ],
   "version": 1
