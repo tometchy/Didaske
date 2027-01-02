@@ -1,0 +1,31 @@
+name: Refresh current-master visual descriptions
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: visual-evidence-refresh-open
+  cancel-in-progress: false
+jobs:
+  refresh:
+    # Dispatching a different branch cannot run privileged refresh code.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/master
+          persist-credentials: false
+      - name: Remove stale current-master comparisons from open PR descriptions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/publish-visual-diffs.py --repo "$REPOSITORY" --refresh-open
