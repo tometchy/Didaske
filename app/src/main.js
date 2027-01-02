@@ -8,7 +8,7 @@ import { annotationDisplay, greekChapter, patristicReadings } from "./greek.js";
 import { catalog } from "./i18n/index.js";
 import { chrome, esc } from "./views/html.js";
 import { readWordStudy } from "./word-study.js";
-import { mountSearch } from "./search-ui.js";
+import { mountSearch, mountResultsSearch } from "./search-ui.js";
 import { searchParts } from "./search-query.js";
 import { beginSearchActivity } from "./search-activity.js";
 import { beginContinuousActivity, observeChapterBounds, setAnnotationPlaceholders, clearAnnotations, renderAnnotations } from "./reader-loading.js";
@@ -49,8 +49,10 @@ const workspace = createReadingPanes(app, {
     if (route.kind==="literature")void import("./private-library.js").then(module=>module.mountPrivateLibrary(main,route.locale)).catch(()=>{});
     if (!native && route.kind==="application") void mountDownloads(root,route.locale);
     if (native) void nativeUpdates.then(updater=>updater.mountDesktopUpdater(route.locale,route.kind==="application" && main?.isConnected ? main : null)).catch(errorBox);
+    const cleanupSearch=route.kind==="search" ? mountResultsSearch(root,route,read,openSearchResult) : undefined;
     // Active pages are annotated after navigation/initial scroll restoration.
     if (!active) applyLayers();
+    return cleanupSearch;
   },
   onActivate(entry,{replace=false}={}) {
     if (!entry.url) return;
@@ -440,6 +442,7 @@ document.addEventListener("submit",event=>{
   // whether a private search may become a public navigation URL.
   if (event.target.hasAttribute("data-search-pending") || event.target.dataset.privateSearch==="true" ||
       ["notes","books"].includes(searchParts(String(data.get("q")??"")).filters.in)) return;
+  workspace.activateFor(event.target);
   const url=new URL(event.target.action);
   url.search=new URLSearchParams(data);
   navigate(url).catch(errorBox);

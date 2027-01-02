@@ -33,7 +33,8 @@ for (const locale of ['pl', 'en']) {
     await expect(chips.locator('.search-filter-chip')).toHaveCount(3);
     await field.click();
     await page.locator('.all-search-results').focus();
-    await expect(suggestions).toBeHidden();
+    await expect(suggestions).toBeVisible();
+    await expect(chips.locator(".search-filter-chip:visible")).toHaveCount(3);
     const query = 'translation:UBG book:J lang:pl ("życie wieczne" OR świat) AND Jezus';
     await field.fill('translation:UBG book:J lang:pl "życie wieczne"');
     await field.click();
@@ -131,7 +132,7 @@ for (const locale of ['pl','en']) {
     const field = form.locator('input[name=q]');
     const row = form.locator('.search-input-row');
     const chips = row.locator('.search-filter-chip');
-    const menu = row.locator('.search-suggestions');
+    const menu = form.locator('.search-suggestions');
     await field.fill('translation:TN');
     await expect(chips).toHaveCount(0);
     await expect(menu.getByRole('button',{name:/TNP/})).toBeVisible();

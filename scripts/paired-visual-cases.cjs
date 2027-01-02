@@ -65,7 +65,7 @@ module.exports = [
   }],
   ['search-strong-concordance', '/Search/', async page => {
     await page.locator('[data-open-search]').click();
-    const filter=page.locator('.search-suggestions button').filter({hasText:'concordance:only'});
+    const filter=page.locator('dialog .search-suggestions button').filter({hasText:'concordance:only'});
     // The base does not have the concordance-only qualifier. Compare the
     // same Strong lookup without it instead of failing setup on the base.
     if(await filter.count())await filter.click();
@@ -74,6 +74,14 @@ module.exports = [
   }],
   ['search-results', '/Search/?q=translation%3ATNP%20book%3AJ%20mi%C5%82', async page => {
     await page.locator('.hits li').first().waitFor({state:'visible', timeout:45000});
+  }],
+  ['search-results-page-two', '/Search/?q=translation%3ATNP%20mi%C5%82&page=2', async page => {
+    await page.locator('main .hits li').first().waitFor({state:'visible', timeout:45000});
+  }],
+  ['search-modal-blurred', chapter, async page => {
+    await page.locator('[data-open-search]').click();
+    await page.locator('dialog input[name=q]').focus();
+    await page.locator('.all-search-results').focus();
   }],
   ['footnote-bottom', chapter, note],
   ['footnote-right', chapter, async page => {
