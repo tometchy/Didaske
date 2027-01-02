@@ -22,107 +22,16 @@ export function mountSearch(root, route, read, openPrimary) {
     const form=content.querySelector("form");
     const all=content.querySelector(".all-search-results");
     form.id="modal-search-form";all.setAttribute("form",form.id);
-    // Keep pointer activation on a stable target when focus would otherwise
-    // collapse the filter menu and recenter the modal before click dispatch.
-    for (const button of [all,form.querySelector(".search-submit")])
-      button?.addEventListener("pointerdown",event=>event.preventDefault());
     const observer=new MutationObserver(()=>{all.disabled=form.hasAttribute("data-search-pending");});
     observer.observe(form,{attributes:true,attributeFilter:["data-search-pending"]});
     const preview=content.querySelector(".search-preview");
-    preview.addEventListener("pointerdown",event=>{if(event.target.closest("a,button.private-search-hit"))event.preventDefault();});
     const context=root.querySelector('[data-pane="main"] main') ?? root.querySelector("#reader > main") ?? root;
-    let version=0,timer,working=false,queued=null,privateIndex=null,privateVersion=0,allPrivate=false,privateKind=null,stopGlobalPrivate=null;
-    const invalidatePrivate=()=>{privateVersion++;privateIndex=null;if(form.dataset.privateSearch==="true"){version++;preview.replaceChildren();}};
-    window.addEventListener("didaske-github-session",invalidatePrivate);
-    const sessionChannel=typeof BroadcastChannel==="function"?new BroadcastChannel("didaske-github-session"):null;
-    sessionChannel?.addEventListener("message",invalidatePrivate);
-    async function showGlobalPrivate(task,container){
-      const module=await privateSearch();
-      if(task.version!==version || !dialog.open || !container.isConnected)return;
-      stopGlobalPrivate=module.mountStrongPrivateResults(container,searchParts(task.query).text,locale,(kind,hit)=>{
-        const pane=root.querySelector('[data-pane="main"] .reading-pane-body');
-        if(!pane)return;
-        if(kind==="books")module.requestPrivateBook(hit,pane);else module.requestPrivateNote(hit,pane);
-        dialog.close();
-        void openPrimary(pathFor({kind:kind==="books"?"literature":"personalNotes",locale}));
-      },{preview:true,isCurrent:()=>task.version===version && dialog.open});
-    }
-    async function showPrivate(task){
-      const privateRequest=privateVersion;
-      const {privateNotesIndex,privateBooksIndex,searchPrivateIndex,requestPrivateNote,requestPrivateBook,privateIndexCurrent}=await privateSearch();
-      const kind=searchParts(task.query).filters.in;
-      if(privateKind!==kind){privateKind=kind;privateIndex=null;}
-      const index=privateIndex ?? (kind==="books"?await privateBooksIndex():await privateNotesIndex(()=>dialog.open && privateVersion===privateRequest));
-      if(!index || !await privateIndexCurrent(index,kind) || !dialog.open || privateVersion!==privateRequest)return;
-      privateIndex=index;
-      if(task.version!==version)return;
-      const result=searchPrivateIndex(privateIndex,searchParts(task.query).text,locale,allPrivate?Number.MAX_SAFE_INTEGER:8);
-      preview.replaceChildren();
-      const status=document.createElement("p");status.setAttribute("role","status");
-      status.textContent=(result.total ? t.searchTotal+": "+result.total : t.noHits)+(result.partial?" · "+t.privateSearchPartial:"");
-      preview.append(status);
-      for(const hit of result.notes){
-        const button=document.createElement("button");button.type="button";button.className="private-search-hit";
-        const title=document.createElement("strong"),snippet=document.createElement("span");
-        title.textContent=hit.title;snippet.textContent=hit.preview;button.append(title,snippet);
-        button.onclick=async()=>{
-          if(!dialog.open || task.version!==version || privateVersion!==privateRequest || !await privateIndexCurrent(index,kind)) {
-            invalidatePrivate();return;
-          }
-          if(!dialog.open || task.version!==version || privateVersion!==privateRequest)return;
-          const pane=root.querySelector('[data-pane="main"] .reading-pane-body');
-          if(!pane)return;
-          if(kind==="books")requestPrivateBook(hit,pane);else requestPrivateNote(hit,pane);
-          dialog.close();
-          await openPrimary(pathFor({kind:kind==="books"?"literature":"personalNotes",locale}));
-        };
-        preview.append(button);
-      }
-    }
-    const run=async()=>{
-      if(working||!queued||!dialog.open)return;
-      const task=queued;queued=null;working=true;
-      let publicPreview=preview;
-      try{
-        if(["notes","books"].includes(searchParts(task.query).filters.in)){await showPrivate(task);return;}
-        if(globalStrongQuery(task.query) && task.version===version && dialog.open){
-          publicPreview=document.createElement("div");
-          const local=document.createElement("div");local.className="strong-private-preview";
-          publicPreview.textContent=t.searchSearching;
-          preview.replaceChildren(local,publicPreview);
-          void showGlobalPrivate(task,local).catch(()=>{
-            if(task.version===version && dialog.open)local.textContent=t.searchUnavailable;
-          });
-        }
-        const {searchView}=await import("./views/search.js");
-        const result=await searchView({locale,kind:"search",q:task.query},read,{preview:true});
-        if(task.version===version && dialog.open)publicPreview.innerHTML=result.body;
-      }catch{if(task.version===version && dialog.open)publicPreview.textContent=t.searchUnavailable;}
-      finally {working=false;if(queued)void run();}
-    };
-    const update=query=>{
-      const current=++version;
-      form.dataset.privateSearch=String(["notes","books"].includes(searchParts(query).filters.in));
-      allPrivate=false;
-      clearTimeout(timer);queued=null;stopGlobalPrivate?.();stopGlobalPrivate=null;preview.replaceChildren();
-      if(form.hasAttribute("data-search-pending") || !searchParts(query).text.trim())return;
-      preview.textContent=t.searchSearching;
-      timer=setTimeout(()=>{queued={query,version:current};void run();},180);
-    };
-    const cleanup=enhanceSearch(form,t,locale,read,route,context,update);
-    form.addEventListener("submit",()=>{
-      const query=String(new FormData(form).get("q")??"");
-      if(["notes","books"].includes(searchParts(query).filters.in)){
-        form.dataset.privateSearch="true";
-        if(!searchParts(query).text.trim())return;
-        version++;clearTimeout(timer);allPrivate=true;queued={query,version};void run();return;
-      }
-      all.disabled=form.hasAttribute("data-search-pending");
-      version++;queued=null;clearTimeout(timer);
-      if(all.disabled)preview.textContent=t.searchSearching;
+    const cleanup=mountSearchInteraction(form,preview,route,read,openPrimary,{
+      context,livePublic:true,active:()=>dialog.open,
+      targetPane:()=>root.querySelector('[data-pane="main"] .reading-pane-body'),
+      closeModal:()=>dialog.close()
     });
-    const close=()=>{version++;queued=null;clearTimeout(timer);stopGlobalPrivate?.();observer.disconnect();cleanup();sessionChannel?.close();window.removeEventListener("didaske-github-session",invalidatePrivate);privateVersion++;privateIndex=null;};
-    dialog.addEventListener("close",close,{once:true});
+    dialog.addEventListener("close",()=>{observer.disconnect();cleanup();},{once:true});
     const viewport=window.visualViewport;
     const resize=()=>{
       if(!viewport)return;
@@ -150,6 +59,127 @@ export function mountSearch(root, route, read, openPrimary) {
   });
 }
 
+// A full results page owns its committed query, even on a later page or in
+// another reading pane. Public searches submit to page one; private searches
+// remain in this pane and never become a public navigation URL.
+export function mountResultsSearch(root,route,read,openPrimary) {
+  const main=root.querySelector("main");
+  const results=main?.querySelector("[data-body]");
+  if (!results) return;
+  const container=document.createElement("div");
+  container.className="results-search";
+  container.innerHTML=searchFormMarkup(route)+'<div class="search-preview" aria-live="polite"></div>';
+  results.before(container);
+  const form=container.querySelector("form");
+  const preview=container.querySelector(".search-preview");
+  const cleanup=mountSearchInteraction(form,preview,route,read,openPrimary,{
+    context:main,livePublic:false,active:()=>form.isConnected,
+    targetPane:()=>root.closest('[data-pane]')?.dataset.pane==="main"?root:null,
+    onPrivateScope:value=>{results.hidden=value;}
+  });
+  return ()=>{cleanup();container.remove();results.hidden=false;};
+}
+
+function mountSearchInteraction(form,preview,route,read,openPrimary,{
+  context,livePublic,active,targetPane,closeModal=()=>{},onPrivateScope=()=>{}
+}) {
+  const {locale}=route, t=catalog[locale];
+  let disposed=false;
+  const isCurrent=()=>!disposed && active();
+  let version=0,timer,working=false,queued=null,privateIndex=null,privateVersion=0,allPrivate=false,privateKind=null,stopGlobalPrivate=null;
+  const invalidatePrivate=()=>{privateVersion++;privateIndex=null;if(form.dataset.privateSearch==="true"){version++;preview.replaceChildren();}};
+  window.addEventListener("didaske-github-session",invalidatePrivate);
+  const sessionChannel=typeof BroadcastChannel==="function"?new BroadcastChannel("didaske-github-session"):null;
+  sessionChannel?.addEventListener("message",invalidatePrivate);
+  async function showGlobalPrivate(task,container){
+    const module=await privateSearch();
+    if(task.version!==version || !isCurrent() || !container.isConnected)return;
+    stopGlobalPrivate=module.mountStrongPrivateResults(container,searchParts(task.query).text,locale,(kind,hit)=>{
+      const pane=targetPane();
+      if(!pane)return;
+      if(kind==="books")module.requestPrivateBook(hit,pane);else module.requestPrivateNote(hit,pane);
+      closeModal();
+      void openPrimary(pathFor({kind:kind==="books"?"literature":"personalNotes",locale}));
+    },{preview:true,isCurrent:()=>task.version===version && isCurrent()});
+  }
+  async function showPrivate(task){
+    const privateRequest=privateVersion;
+    const {privateNotesIndex,privateBooksIndex,searchPrivateIndex,requestPrivateNote,requestPrivateBook,privateIndexCurrent}=await privateSearch();
+    const kind=searchParts(task.query).filters.in;
+    if(privateKind!==kind){privateKind=kind;privateIndex=null;}
+    const index=privateIndex ?? (kind==="books"?await privateBooksIndex():await privateNotesIndex(()=>isCurrent() && privateVersion===privateRequest));
+    if(!index || !await privateIndexCurrent(index,kind) || !isCurrent() || privateVersion!==privateRequest)return;
+    privateIndex=index;
+    if(task.version!==version)return;
+    const result=searchPrivateIndex(privateIndex,searchParts(task.query).text,locale,allPrivate?Number.MAX_SAFE_INTEGER:8);
+    preview.replaceChildren();
+    const status=document.createElement("p");status.setAttribute("role","status");
+    status.textContent=(result.total ? t.searchTotal+": "+result.total : t.noHits)+(result.partial?" · "+t.privateSearchPartial:"");
+    preview.append(status);
+    for(const hit of result.notes){
+      const button=document.createElement("button");button.type="button";button.className="private-search-hit";
+      const title=document.createElement("strong"),snippet=document.createElement("span");
+      title.textContent=hit.title;snippet.textContent=hit.preview;button.append(title,snippet);
+      button.onclick=async()=>{
+        if(!isCurrent() || task.version!==version || privateVersion!==privateRequest || !await privateIndexCurrent(index,kind)) {
+          invalidatePrivate();return;
+        }
+        if(!isCurrent() || task.version!==version || privateVersion!==privateRequest)return;
+        const pane=targetPane();
+        if(!pane)return;
+        if(kind==="books")requestPrivateBook(hit,pane);else requestPrivateNote(hit,pane);
+        closeModal();
+        await openPrimary(pathFor({kind:kind==="books"?"literature":"personalNotes",locale}));
+      };
+      preview.append(button);
+    }
+  }
+  const run=async()=>{
+    if(working||!queued||!isCurrent())return;
+    const task=queued;queued=null;working=true;
+    let publicPreview=preview;
+    try{
+      if(["notes","books"].includes(searchParts(task.query).filters.in)){await showPrivate(task);return;}
+      if(globalStrongQuery(task.query) && task.version===version && isCurrent()){
+        publicPreview=document.createElement("div");
+        const local=document.createElement("div");local.className="strong-private-preview";
+        publicPreview.textContent=t.searchSearching;
+        preview.replaceChildren(local,publicPreview);
+        void showGlobalPrivate(task,local).catch(()=>{
+          if(task.version===version && isCurrent())local.textContent=t.searchUnavailable;
+        });
+      }
+      const {searchView}=await import("./views/search.js");
+      const result=await searchView({locale,kind:"search",q:task.query},read,{preview:true});
+      if(task.version===version && isCurrent())publicPreview.innerHTML=result.body;
+    }catch{if(task.version===version && isCurrent())publicPreview.textContent=t.searchUnavailable;}
+    finally {working=false;if(queued)void run();}
+  };
+  const update=query=>{
+    const current=++version;
+    const privateScope=["notes","books"].includes(searchParts(query).filters.in);
+    form.dataset.privateSearch=String(privateScope);
+    onPrivateScope(privateScope);
+    allPrivate=false;
+    clearTimeout(timer);queued=null;stopGlobalPrivate?.();stopGlobalPrivate=null;preview.replaceChildren();
+    if(form.hasAttribute("data-search-pending") || !searchParts(query).text.trim() || (!livePublic && !privateScope))return;
+    preview.textContent=t.searchSearching;
+    timer=setTimeout(()=>{queued={query,version:current};void run();},180);
+  };
+  const cleanup=enhanceSearch(form,t,locale,read,route,context,update);
+  form.addEventListener("submit",()=>{
+    const query=String(new FormData(form).get("q")??"");
+    if(["notes","books"].includes(searchParts(query).filters.in)){
+      form.dataset.privateSearch="true";
+      if(!searchParts(query).text.trim())return;
+      version++;clearTimeout(timer);allPrivate=true;queued={query,version};void run();return;
+    }
+    version++;queued=null;clearTimeout(timer);
+    if(livePublic && form.hasAttribute("data-search-pending"))preview.textContent=t.searchSearching;
+  });
+  return ()=>{disposed=true;version++;queued=null;clearTimeout(timer);stopGlobalPrivate?.();cleanup();sessionChannel?.close();window.removeEventListener("didaske-github-session",invalidatePrivate);privateVersion++;privateIndex=null;};
+}
+
 function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   const input = form.elements.q;
   // The static input can already be focused and edited before startup mounts it.
@@ -171,7 +201,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   let filters = initialContextFilters(route, displayed);
   let privateAvailable=false,booksAvailable=false;
   void privateSearch().then(module=>Promise.all([module.hasPrivateNotes(),module.hasPrivateBooks()])).then(([notes,books])=>{
-    privateAvailable=notes;booksAvailable=books;if((notes||books) && form.isConnected && document.activeElement===input)show();
+    privateAvailable=notes;booksAvailable=books;if((notes||books) && form.isConnected && !suggestions.classList.contains("search-option-list"))show();
   }).catch(()=>{});
   let inheritedLanguage = Boolean(displayed.lang && route.kind !== "search");
   let implicitContext = route.kind !== "search";
@@ -184,69 +214,17 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
     filters = mergeSearchFilters(filters, selection, inheritedLanguage);
     if (selection.lang || !filters.lang) inheritedLanguage = false;
   }
-  if (!typedBeforeMount && route.kind === "search" && (route.q || !input.value)) input.value = searchParts(route.q ?? "").text;
+  if (!typedBeforeMount && route.kind === "search") input.value = searchParts(route.q ?? "").text;
   const chips = document.createElement("div");
   chips.className = "search-filter-chips";
   chips.setAttribute("role", "group");
   chips.setAttribute("aria-label", t.searchScope);
   row.prepend(chips);
-  const overflow = document.createElement("button");
-  overflow.type = "button";
-  overflow.className = "search-filter-overflow";
-  overflow.hidden = true;
-  overflow.addEventListener("mousedown", event => event.preventDefault());
-  overflow.addEventListener("click", () => { input.focus(); if (!expanded) show(); });
-  // The one-line field never expands vertically. While searching, move the
-  // same filter controls into a dropdown above suggestions (not into a second
-  // row of the navbar). The same DOM preserves focus, labels and query state.
+  // The selected chips stay in the same bordered field, regardless of focus.
+  // Suggestions sit above it in their own bounded, permanently visible area.
   const popup = document.createElement("div");
   popup.className = "search-popover";
-  popup.hidden = true;
-  row.append(popup);
-  let expanded = false;
-
-  function fitChips() {
-    const buttons = [...chips.querySelectorAll(".search-filter-chip")];
-    overflow.hidden = true;
-    for (const button of buttons) button.hidden = false;
-    if (expanded || !buttons.length || !row.isConnected) return;
-    const css = getComputedStyle(row);
-    const gap = parseFloat(css.columnGap) || 0;
-    const widths = buttons.map(button=>button.getBoundingClientRect().width);
-    const total = widths.reduce((sum,width)=>sum+width,0) + gap*(widths.length-1);
-    const minControls = parseFloat(getComputedStyle(input.closest(".search-controls")).minWidth) || 112;
-    const budget = row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - minControls - gap;
-    if (total <= budget) return;
-    overflow.hidden = false;
-    let used = 0, visible = 0;
-    for (const width of widths) {
-      overflow.textContent = "… +" + (buttons.length-visible);
-      const counterWidth = overflow.getBoundingClientRect().width;
-      if (used + width + gap + counterWidth > budget) break;
-      used += width + gap;
-      visible++;
-    }
-    const hidden = buttons.length-visible;
-    overflow.textContent = "… +" + hidden;
-    // The accessible name must contain the visible label (WCAG label in name).
-    overflow.setAttribute("aria-label",overflow.textContent+" — "+t.searchHiddenFilters);
-    for (let i=visible;i<buttons.length;i++) buttons[i].hidden = true;
-  }
-  function expand(value) {
-    if (expanded === value) return;
-    expanded = value;
-    if (value) {
-      popup.hidden = false;
-      popup.prepend(chips);
-    } else {
-      row.prepend(chips);
-      popup.hidden = true;
-    }
-    row.classList.toggle("search-expanded",value);
-    fitChips();
-  }
-  const filterObserver = new ResizeObserver(fitChips);
-  filterObserver.observe(row);
+  row.before(popup);
   const names = {in:t.searchScope, translation:t.translation, book:t.searchBook, chapter:t.chapter, lang:t.language,
     author:t.searchAuthor, work:t.searchWork, edition:t.edition, concordance:t.searchConcordance};
   // Static pages already contain their reading context. Do not initialize the
@@ -297,10 +275,8 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
       });
       chips.append(chip);
     }
-    chips.append(overflow);
     chips.hidden = !Object.keys(filters).length;
     input.maxLength = Math.max(0, maxSearchLength - (chips.hidden ? 0 : composeSearch(filters).length + 1));
-    fitChips();
   }
   renderChips();
 
@@ -322,7 +298,7 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   });
   input.addEventListener("compositionend", () => { acceptTyped(true); show(); });
   row.addEventListener("click", event => {
-    if (event.target === row || event.target === chips) { input.focus(); if (!expanded) show(); }
+    if (event.target === row || event.target === chips) input.focus();
   });
   // This also covers programmatic form submission, native and SPA routing.
   form.addEventListener("formdata", event => {
@@ -362,14 +338,12 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
       chip.firstElementChild.textContent = label;
       chip.setAttribute("aria-label", t.searchRemoveFilter + " " + names[key] + ": " + label);
     }
-    fitChips();
   }
   // Static context labels do not depend on database warmup. Resolve missing
   // labels on the results route or after an explicit filter interaction.
   if (route.kind === "search" && route.q) void resolveLabels();
   const suggestions = document.createElement("div");
   suggestions.className = "search-suggestions";
-  suggestions.hidden = true;
   popup.append(suggestions);
   // Keep the search interaction open while a mouse activates a suggestion on WebKit.
   suggestions.addEventListener("mousedown", event => {
@@ -377,11 +351,6 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
   });
 
   let version = 0;
-  function close() {
-    version++;
-    suggestions.hidden = true;
-    expand(false);
-  }
   function button(label, action, value) {
     const element = document.createElement("button");
     element.type = "button";
@@ -425,10 +394,8 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
     onQuery?.(composeSearch(mergeSearchFilters(filters,typed.filters,inheritedLanguage),typed.text));
     if (form.hasAttribute("data-search-pending")) return;
     version++;
-    expand(true);
     suggestions.replaceChildren();
     suggestions.classList.remove("search-option-list");
-    suggestions.hidden = false;
     const partial = /^(translation|book|chapter|lang|in|author|work|edition|concordance):([^\s]*)$/i.exec(input.value);
     if (partial) { void options(partial[1].toLowerCase(), partial[2], false); return; }
     const choices = [
@@ -507,8 +474,6 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
     }
   }
 
-  input.addEventListener("focus", show);
-  input.addEventListener("click", () => { if (suggestions.hidden) show(); });
   input.addEventListener("keydown", event => {
     if (event.isComposing) return;
     if (event.key === "Enter") {
@@ -522,27 +487,13 @@ function enhanceSearch(form, t, locale, read, route, contextRoot, onQuery) {
       }
     }
     if (event.key !== "ArrowDown") return;
-    if (suggestions.hidden) show();
     event.preventDefault();
     suggestions.querySelector("button")?.focus();
   });
-  form.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || suggestions.hidden || form.closest("dialog")) return;
-    event.preventDefault();
-    input.focus();
-    close();
-  });
-  form.addEventListener("focusout", () => queueMicrotask(() => {
-    if (!form.contains(document.activeElement)) close();
-  }));
-  form.addEventListener("submit", close);
-  // A focus/input event that occurred before these listeners were registered
-  // will not be replayed by the browser. Process that interaction now.
-  if (wasFocused) {
-    acceptTyped(true);
-    if (document.activeElement !== input) input.focus();
-    else show();
-  }
-  return ()=>{close();filterObserver.disconnect();};
+  // Render once on mount and update on edits or explicit filter actions, not
+  // on focus changes. Tabbing to a result, button or another control must
+  // neither collapse the form nor reset a selected suggestion list.
+  if (wasFocused || typedBeforeMount) acceptTyped(true);
+  show();
+  return ()=>{version++;};
 }
-

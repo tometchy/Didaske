@@ -37,7 +37,8 @@ for (const locale of ['pl','en']) {
     const activity = page.locator('.search-activity');
     await expect(form.locator('.search-filter-chips')).toHaveCount(1);
     await expect(form.locator('select[name=scope]')).toHaveCount(0);
-    await expect(page.locator('form.search')).toHaveCount(1);
+    await expect(page.locator('main form.search')).toHaveCount(1);
+    await expect(form).toHaveCount(1);
     await expect(button).toBeVisible();
     await field.fill('translation:TNP mił');
     await field.press('Enter');
@@ -54,7 +55,9 @@ for (const locale of ['pl','en']) {
     await expect(activity).toHaveCount(0,{timeout:60000});
     await expect(form).toHaveCount(0);
     await expect(page.locator('[data-open-search]')).toBeVisible();
-    await expect(page.locator('main form.search')).toHaveCount(0);
+    const inline=page.locator('main form.search');
+    await expect(inline.locator('input[name=q]')).toHaveValue('mił');
+    await expect(inline.locator('.search-input-row [data-filter=translation]')).toHaveAttribute('data-value','TNP');
     await expect(page.locator('.search-count')).toBeVisible();
     // Count result rows and their one primary passage link, not the
     // newly available comparison, word and footnote links within each row.
@@ -78,6 +81,13 @@ for (const locale of ['pl','en']) {
     await expect(results).toHaveCount(50);
     const second = await results.evaluateAll(links => links.map(a=>a.href));
     expect(new Set([...first,...second]).size).toBe(100);
+    await expect(inline.locator('input[name=q]')).toHaveValue('mił');
+    await expect(inline.locator('.search-input-row [data-filter=translation]')).toHaveAttribute('data-value','TNP');
+    await page.locator('[data-open-search]').click();
+    await expect(field).toHaveValue('mił');
+    await expect(form.locator('[data-filter=translation]')).toHaveAttribute('data-value','TNP');
+    await page.keyboard.press('Escape');
+
     await page.goBack();
     await expect(activity).toHaveCount(0,{timeout:60000});
     await page.locator('[data-open-search]').click();
@@ -85,6 +95,21 @@ for (const locale of ['pl','en']) {
     await expect(form.locator('[data-filter=translation]')).toHaveAttribute('data-value','TNP');
     await page.keyboard.press("Escape");
     await expect.poll(() => results.evaluateAll(links => links.map(a=>a.href))).toEqual(first);
+    await page.evaluate(() => {window.__searchGate.enabled=false;});
+    await page.locator('[data-search-page]').last().click();
+    await expect(page).toHaveURL(/[?&]page=2(?:&|$)/);
+    await inline.locator('.search-suggestions button').filter({hasText:'concordance:only'}).click();
+    const inlineField=inline.locator('input[name=q]');
+    await inlineField.fill('translation:TR G4983');
+    await expect(inline.locator('.search-input-row [data-filter=translation]')).toHaveAttribute('data-value','TR');
+    await inlineField.press('Enter');
+    await expect.poll(()=>new URL(page.url()).searchParams.get('q')).toContain('G4983');
+    await expect.poll(()=>new URL(page.url()).searchParams.get('page')).not.toBe('2');
+    await expect(inlineField).toHaveValue('G4983');
+    await expect(inline.locator('.search-input-row [data-filter=concordance]')).toHaveAttribute('data-value','only');
+    await expect(rows.first()).toBeVisible();
+    for(const result of await results.all()) await expect(result).toHaveAttribute('href',/\/Biblia\/TR\//);
+
   });
 }
 test('Header search releases controls after error and ignores stale completion', async ({page}) => {
@@ -138,7 +163,7 @@ test('Static search route has an accessible search entry and no duplicate field'
 });
 
 for (const locale of ['pl','en']) {
-  test('Search stays on one row during idle and active filtering at all widths ('+locale+')', async ({page}) => {
+  test('All filters stay inside the field and the layout survives blur at all widths ('+locale+')', async ({page}) => {
     await page.goto('/'+locale+'/Biblia/TNP/J/3/');
     await page.locator('[data-open-search]').click();
     const form = page.locator('dialog form.search');
@@ -146,66 +171,49 @@ for (const locale of ['pl','en']) {
     const row = form.locator('.search-input-row');
     const field = form.locator('input[name=q]');
     const button = form.locator('button[type=submit]');
-    const hidden = form.locator('.search-filter-overflow');
+    const chips = row.locator('.search-filter-chip');
     const popup = form.locator('.search-popover');
-    await expect(form.locator('.search-filter-chip')).toHaveCount(4);
-
-    const assertAligned = async () => {
-      const rowBox = await row.boundingBox();
-      const inputBox = await field.boundingBox();
-      const buttonBox = await button.boundingBox();
-      // In addition to no wrapping, reserve actual space for the whole
-      // localized placeholder, including padding and search decorations.
+    await expect(chips).toHaveCount(4);
+    for (const width of [280,320,390,600,800,1280,1920]) {
+      await page.setViewportSize({width,height:844});
+      await field.focus();
+      await expect(popup).toBeVisible();
+      await expect(row.locator('.search-filter-chip:visible')).toHaveCount(4);
+      await expect(form.locator('.search-filter-overflow')).toHaveCount(0);
+      await expect(popup.locator('.search-filter-chip')).toHaveCount(0);
+      const rowBox = await row.boundingBox(), inputBox = await field.boundingBox(), buttonBox = await button.boundingBox();
+      const popupBox=await popup.boundingBox(),headerHeight=(await header.boundingBox()).height;
       const {available,required} = await field.evaluate(input => {
         const css = getComputedStyle(input);
         const canvas = document.createElement('canvas').getContext('2d');
         canvas.font = css.font;
-        return {
-          available: input.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight),
-          required: canvas.measureText(input.placeholder).width + 8
-        };
+        return {available:input.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight),
+          required:canvas.measureText(input.placeholder).width+8};
       });
       expect(available).toBeGreaterThanOrEqual(required);
-      expect(buttonBox.x).toBeGreaterThan(inputBox.x);
-      expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
-      for (const box of [buttonBox, ...await form.locator('.search-input-row > .search-filter-chips > button:visible').evaluateAll(nodes => nodes.map(node => {
-        const {x,y,width,height} = node.getBoundingClientRect(); return {x,y,width,height};
-      }))]) {
-        expect(Math.abs((inputBox.y + inputBox.height/2) - (box.y + box.height/2))).toBeLessThan(3);
+      expect(Math.abs((inputBox.y+inputBox.height/2)-(buttonBox.y+buttonBox.height/2))).toBeLessThan(3);
+      for(const box of [buttonBox,inputBox,...await chips.evaluateAll(nodes=>nodes.map(node=>{
+        const {x,y,width,height}=node.getBoundingClientRect();return {x,y,width,height};
+      }))]){
+        expect(box.x).toBeGreaterThanOrEqual(rowBox.x);
+        expect(box.x+box.width).toBeLessThanOrEqual(rowBox.x+rowBox.width+1);
+        expect(box.y).toBeGreaterThanOrEqual(rowBox.y);
+        expect(box.y+box.height).toBeLessThanOrEqual(rowBox.y+rowBox.height+1);
       }
-    };
-    for (const width of [280,320,390,600,800,1280,1920]) {
-      await page.setViewportSize({width,height:844});
       await page.locator('.all-search-results').focus();
-      await expect(popup).toBeHidden();
-      await expect.poll(async () => {
-        const visible = await form.locator('.search-filter-chip:visible').count();
-        return visible + (await hidden.isVisible() ? Number((await hidden.innerText()).match(/\d+/)?.[0]) : 0);
-      }).toBe(4);
-      if (width <= 320) {
-        await expect(hidden).toBeVisible();
-        await expect(hidden).toContainText(/… \+\d/);
-      }
-      const idleHeight=(await row.boundingBox()).height;
-      const headerHeight=(await header.boundingBox()).height;
-      await assertAligned();
-      if (await hidden.isVisible()) await hidden.click();
-      else await field.click();
-      await expect(field).toBeFocused();
       await expect(popup).toBeVisible();
-      await expect(hidden).toBeHidden();
-      await expect(popup.locator('.search-filter-chip:visible')).toHaveCount(4);
-      expect((await row.boundingBox()).height).toBeGreaterThan(idleHeight);
+      await expect(row.locator('.search-filter-chip:visible')).toHaveCount(4);
+      expect((await row.boundingBox()).height).toBeCloseTo(rowBox.height,0);
+      expect((await popup.boundingBox()).height).toBeCloseTo(popupBox.height,0);
       expect((await header.boundingBox()).height).toBeCloseTo(headerHeight,0);
-      await assertAligned();
-      await page.locator('.all-search-results').focus();
-      await expect(popup).toBeHidden();
-      await field.click(); // Reopen even when Escape left focus on the input.
-      await expect(popup).toBeVisible();
+      await field.focus();
       await field.evaluate(node=>node.blur());
-      await expect(popup).toBeHidden();
-      expect((await row.boundingBox()).height).toBeCloseTo(idleHeight,0);
-      expect((await header.boundingBox()).height).toBeCloseTo(headerHeight,0);
+      await expect(popup).toBeVisible();
+      expect((await row.boundingBox()).height).toBeCloseTo(rowBox.height,0);
     }
+    await popup.locator('button').filter({hasText:'translation:'}).click();
+    await expect(popup.locator('.search-option-list')).toBeVisible();
+    await page.locator('.all-search-results').focus();
+    await expect(popup.locator('.search-option-list')).toBeVisible();
   });
 }

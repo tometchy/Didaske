@@ -105,6 +105,17 @@ test('Global Strong lookup includes literal notes and EPUB sections, then exclud
   await expect(page.locator('main [data-strong-private-results] .private-search-hit')).toHaveCount(2);
   await expect(page.locator('main .hits a[href*="/Biblia/"]').first()).toBeVisible();
   expect(page.url()).not.toContain('Strong+note');
+  const publicUrl=page.url(),inline=page.locator('main .results-search');
+  const inlineInput=inline.locator('input[name=q]');
+  await inlineInput.fill('in:notes Literal G4983');
+  await inlineInput.press('Enter');
+  await expect(inline.locator('.private-search-hit')).toHaveCount(1);
+  await expect(inline.locator('.private-search-hit')).toContainText('Strong note');
+  await expect(page.locator('main [data-body]')).toBeHidden();
+  await expect(page).toHaveURL(publicUrl);
+  await inline.locator('[data-filter=in]').click();
+  await expect(page.locator('main [data-body]')).toBeVisible();
+  await expect(inline.locator('.private-search-hit')).toHaveCount(0);
   await page.locator('[data-open-search]').click();
   await dialog.locator('.search-suggestions').getByRole('button',{name:/Strong concordance only/}).click();
   await expect(dialog.locator('[data-filter=concordance]')).toHaveAttribute('data-value','only');

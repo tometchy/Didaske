@@ -29,7 +29,8 @@ test('Static reader is usable while a single cold snapshot warms in the backgrou
     await field.press('Enter');
     release();
     await expect(page.locator('main .hits li').first()).toBeVisible({timeout:45000});
-    await expect(page.locator('form.search')).toHaveCount(0);
+    await expect(page.locator('dialog form.search')).toHaveCount(0);
+    await expect(page.locator('main form.search')).toHaveCount(1);
     await page.locator('[data-open-search]').click();
     await expect(button).toBeEnabled();
     await field.fill('łaska');

@@ -72,7 +72,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       save();
       if (entry===tab()) onActivate(entry,{replace:true});
     });
-    let mountedUrl, pending, timer, namespaced, continuousTask, chapterEditions;
+    let mountedUrl, pending, timer, namespaced, continuousTask, chapterEditions, cleanupPage;
     function rememberCurrent() {
       if (!mountedUrl || !region.isConnected) return;
       entry.anchor=deferredAnchor??remember();
@@ -208,6 +208,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       mountedUrl=url;
       entry.title=data.title;
       entry.url=url;
+      cleanupPage?.();
       region.replaceChildren(...content);
       namespaced=false;
       selection.mount(region,route,url,Boolean(data.surroundings));
@@ -239,7 +240,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       mountContentNavigation(pane.querySelector(".content-navigation"),region,route,entry,{read,load,openPrimary});
       identifiers(entry===tab());
       openSavedDetail(route);
-      mountPage(region,route,entry===tab());
+      cleanupPage=mountPage(region,route,entry===tab());
       save();
       if(data.surroundings){
         const token=continuousTask={};
@@ -267,7 +268,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       if (detail.panel?.tagName==="DIALOG") detail.remove();
       identifiers(false);
     }
-    return {entry,pane,region,selection,detail,position,remember,savedAnchor:()=>deferredAnchor??remember(),restore,jump,rememberCurrent,identifiers,openSavedDetail,mount,hydrate,deactivate,canJump,jumpExisting};
+    return {entry,pane,region,selection,detail,position,remember,savedAnchor:()=>deferredAnchor??remember(),restore,jump,rememberCurrent,identifiers,openSavedDetail,mount,hydrate,deactivate,canJump,jumpExisting,disposePage:()=>{cleanupPage?.();cleanupPage=null;}};
   }
 
   function ensure() {
@@ -346,6 +347,7 @@ export function createReadingPanes(app, {load, mountDetail, mountPage, openPrima
       const current=tab(), index=workspace.index, next=workspace.tabs[index===0?1:index-1];
       activate(next);
       panes.get(current.id)?.detail.remove();
+      panes.get(current.id)?.disposePage();
       panes.get(current.id)?.pane.remove();
       panes.delete(current.id);
       workspace.tabs.splice(workspace.tabs.indexOf(current),1);
