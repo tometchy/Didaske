@@ -19,15 +19,14 @@ concurrency:
 jobs:
   reconcile:
     # Never run against a manually selected branch or PR checkout.
+    # The trusted reconciler checks owner opt-in and all merge gates; a
+    # same-repository workflow completion is only a wake-up signal.
     if: >-
       github.ref == 'refs/heads/master' &&
       (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      (startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
-      startsWith(github.event.workflow_run.head_branch, 'codex/') ||
-      startsWith(github.event.workflow_run.head_branch, 'chatgpt/'))))
+      github.event.workflow_run.head_repository.full_name == github.repository))
     environment: dependency-automerge
     runs-on: ubuntu-24.04
     timeout-minutes: 10

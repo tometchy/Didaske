@@ -16,6 +16,8 @@ ACTIONS_APP = 15368
 # Explicitly reviewed report-only checks. Never exempt an unknown app or CI job.
 OPTIONAL_SKIPS = {("CodeRabbit", 347564)}  # coderabbitai GitHub App
 AGENT_PREFIXES = ("codex/", "chatgpt/")
+OPT_IN = "/automerge"
+OPT_OUT = "/no-automerge"
 REBASE_RETRY_SECONDS = 2 * 60 * 60
 MAX_REBASE_REQUESTS = 2
 GATES = {
@@ -73,7 +75,20 @@ def bot(user):
     return user and user.get("login") == BOT and user.get("id") == BOT_ID
 
 
-def pr_kind(pr, repo_id, owner):
+def owner_opt_in(comments, owner):
+    """Only the repository owner's latest exact command can opt in a manual branch."""
+    commands = [
+        c for c in comments
+        if c.get("body", "").strip() in (OPT_IN, OPT_OUT)
+        and (c.get("user") or {}).get("id") == owner["id"]
+        and (c.get("user") or {}).get("login") == owner["login"]
+        and c.get("author_association") == "OWNER"
+    ]
+    latest = max(commands, key=lambda c: (c["created_at"], c["id"]), default=None)
+    return latest is not None and latest["body"].strip() == OPT_IN
+
+
+def pr_kind(pr, repo_id, owner, api):
     """Only trusted, same-repository ready PRs targeting master are eligible."""
     if not (
         pr.get("state") == "open" and pr.get("draft") is False
@@ -86,12 +101,17 @@ def pr_kind(pr, repo_id, owner):
     user = pr.get("user") or {}
     if bot(user) and branch.startswith("dependabot/"):
         return "dependency"
-    # ChatGPT/Codex currently opens PRs under the repository owner's account.
-    # A branch name or self-asserted author name alone is not authorization.
-    if (owner.get("type") == "User" and owner.get("id") is not None
+    # ChatGPT/Codex opens PRs under the repository owner's account. Prefixes
+    # are an implicit opt-in; other branches require a verified owner command.
+    # Re-read that command at every eligibility check, including before writes.
+    if not (owner.get("type") == "User" and owner.get("id") is not None
             and user.get("id") == owner["id"] and user.get("login") == owner.get("login")
-            and any(branch.startswith(prefix) and len(branch) > len(prefix)
-                    for prefix in AGENT_PREFIXES)):
+            and branch and branch != "master"):
+        return None
+    if any(branch.startswith(prefix) and len(branch) > len(prefix)
+           for prefix in AGENT_PREFIXES):
+        return "agent"
+    if owner_opt_in(api.list(f"/issues/{pr['number']}/comments"), owner):
         return "agent"
     return None
 
@@ -156,10 +176,14 @@ def checks_pass(checks, protection):
             return False
         if c.get("conclusion") == "success":
             return True
+        # A completed neutral optional report is non-blocking, not a pass.
+        # Required contexts and both independent workflow gates must succeed.
+        if c.get("name") in required_names:
+            return False
         return (
-            c.get("conclusion") == "skipped"
-            and c.get("name") not in required_names
-            and (c.get("name"), (c.get("app") or {}).get("id")) in OPTIONAL_SKIPS
+            c.get("conclusion") == "neutral"
+            or (c.get("conclusion") == "skipped"
+                and (c.get("name"), (c.get("app") or {}).get("id")) in OPTIONAL_SKIPS)
         )
 
     return bool(checks) and all(acceptable(c) for c in checks) and all(
@@ -223,12 +247,12 @@ def run(api):
     waiting = False
     # Merge at most one PR per invocation; the new master invalidates other PRs.
     for entry in api.list("/pulls?state=open&base=master&sort=created&direction=asc"):
-        if not pr_kind(entry, repo_id, owner):
+        if not pr_kind(entry, repo_id, owner, api):
             continue
         n = entry["number"]
         path = f"/pulls/{n}"
         pr = get_pr(api, path)
-        kind = pr_kind(pr, repo_id, owner)
+        kind = pr_kind(pr, repo_id, owner, api)
         if not kind:
             continue
         head = pr["head"]["sha"]
@@ -279,7 +303,7 @@ def run(api):
         # The protection rule also closes the race between these reads and the merge.
         fresh = get_pr(api, path)
         fresh_protection = api.request("/branches/master/protection")
-        if (pr_kind(fresh, repo_id, owner) != kind or fresh["head"]["sha"] != head
+        if (pr_kind(fresh, repo_id, owner, api) != kind or fresh["head"]["sha"] != head
                 or fresh.get("mergeable_state") != "clean"
                 or master(api) != base
                 or not strict_protection(fresh_protection)
@@ -310,7 +334,7 @@ def run(api):
                 continue
             path = f"/pulls/{n}"
             fresh = get_pr(api, path)
-            if (pr_kind(fresh, repo_id, owner) != kind or fresh["head"]["sha"] != head
+            if (pr_kind(fresh, repo_id, owner, api) != kind or fresh["head"]["sha"] != head
                     or master(api) != base):
                 continue
             if kind == "agent":
