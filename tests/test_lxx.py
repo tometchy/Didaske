@@ -23,6 +23,9 @@ class SeptuagintTests(unittest.TestCase):
         self.assertTrue(introduction(ROOT).startswith('ΚΑΙ ἐγένετο'))
         self.assertIn('[1h] ΠΑΣΑ σοφία', verses['LXX-SIR',1,1])
         self.assertEqual(max(c for b,c,_,_ in rows if b=='LXX-EZR'),23)
+        # Short Greek Joshua 20: the source omits vv. 4–6, not an import error.
+        self.assertEqual([v for b,c,v,_ in rows if b=='LXX-JOS' and c==20],
+                         [1,2,3,7,8,9])
 
     def test_duplicate_and_unknown_markup_rejected(self):
         with self.assertRaises(ValueError):

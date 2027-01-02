@@ -3,13 +3,14 @@ import { DatabaseSync } from "node:sqlite";
 import { statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { basePath, documentPath } from "../src/routes.js";
+import { comparisonRoutesSql, chapterRoutesSql } from "./bible-route-inventory.js";
 const root=new URL("../../",import.meta.url);
 const db=new DatabaseSync(fileURLToPath(new URL("build/content.sqlite3",root)),{readOnly:true});
 const preview = new URL("app/dist-preview/",root);
 const queriesByKind={
-  verse:"SELECT DISTINCT b.abbr book,v.chapter,v.verse FROM verses v JOIN books b USING(book_id)",
+  verse:comparisonRoutesSql(),
   entry:"SELECT DISTINCT form_key AS key FROM form_senses",
-  chapter:"SELECT DISTINCT source_id source,b.abbr book,v.chapter FROM verses v JOIN books b USING(book_id)"
+  chapter:chapterRoutesSql
 };
 const result={};
 for (const [kind,sql] of Object.entries(queriesByKind)) {

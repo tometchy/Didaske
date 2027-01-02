@@ -20,3 +20,9 @@ introduction is rendered ahead of chapter 1 rather than as an invented verse. Na
 combined Ezra–Nehemiah) is retained. The source's verse identifiers are not
 a mapping to the Hebrew-text numbering; LXX owns a separate namespace and
 does not participate in automatic cross-edition verse comparison.
+
+Joshua 20 in this pinned Greek edition has verses 1–3 and 7–9 only.
+The absence of verses 4–6 is present in the source and reflects a shorter
+Greek textual tradition, not dropped importer records. Do not fill gaps
+from another edition. See the discussion of Joshua 20 in
+[Evidence of Editing: Growth and Change of Texts in the Hebrew Bible](https://www.sbl-site.org/wp-content/uploads/2024/11/EvidenceEditing_MullerPakkalaRomeny_SBL.pdf#page=55).
