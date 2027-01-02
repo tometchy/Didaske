@@ -23,7 +23,8 @@ sitemap = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 xhtml = "{http://www.w3.org/1999/xhtml}"
 families = {
     "tag": ("Tag/{}/", "SELECT slug FROM tags"),
-    "verse": ("Biblia/Werset/{}/{}/{}/", "SELECT DISTINCT b.abbr,v.chapter,v.verse FROM verses v JOIN books b USING(book_id)"),
+    "verse": ("Biblia/Werset/{}/{}/{}/", "SELECT DISTINCT b.abbr,v.chapter,v.verse FROM verses v JOIN books b USING(book_id) WHERE v.source_id!='LXX'"),
+    "lxxVerse": ("Biblia/LXX/{}/{}/#v{}", "SELECT b.abbr,v.chapter,v.verse FROM verses v JOIN books b USING(book_id) WHERE v.source_id='LXX'"),
     "chapter": ("Biblia/{}/{}/{}/", "SELECT DISTINCT source_id,b.abbr,v.chapter FROM verses v JOIN books b USING(book_id)"),
     "note": ("Biblia/Werset/{}/{}/{}/#note-{}", "SELECT b.abbr,v.chapter,v.verse,v.note_ordinal FROM verse_footnotes v JOIN books b USING(book_id) WHERE v.source_id='TNP'"),
     "editionNote": ("Biblia/Werset/{}/{}/{}/#note-{}-{}", "SELECT b.abbr,v.chapter,v.verse,v.source_id,v.note_ordinal FROM verse_footnotes v JOIN books b USING(book_id) WHERE v.source_id!='TNP'"),
@@ -58,6 +59,7 @@ def study_ids(payload):
     ids = {unescape((quoted or bare).decode()) for quoted, bare in matches}
     if len(ids) != len(matches):
         raise ValueError("Duplicate study fragment")
+    ids.update(match.decode() for match in re.findall(rb'<p class="verse" id="(v\d+)"', payload))
     return ids
 
 
@@ -98,7 +100,7 @@ def verify_archive(seen, locales):
             digest.update(path.encode("utf8") + b"\x00" + str(len(payload)).encode("ascii") + b"\x00")
             digest.update(payload)
             size += len(payload)
-            if path.endswith("/index.html") and b" data-study>" in payload:
+            if path.endswith("/index.html") and (b" data-study>" in payload or "/Biblia/LXX/" in path):
                 details[path[:-10]] = study_ids(payload)
             if path == "sitemap.xml":
                 declared_maps = {relative(node.text) for node in ET.fromstring(payload).findall(f".//{sitemap}loc")}

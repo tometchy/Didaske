@@ -29,6 +29,7 @@ function sourceCredit(source, t) {
   };
   const credits = [source].flat().map(id => {
     const f = family[id];
+    if (id === "LXX") return `${esc(t.lxxCredit)} · <a href="https://ebible.org/grcbrent/">eBible.org</a>`;
     return f ? `${esc(f[0])} · <a href="https://ebible.org/${f[1]}/">eBible.org</a> · <a href="https://creativecommons.org/licenses/${f[3]}/4.0/">${f[2]}</a>` : notices[id] ? esc(notices[id]) : "";
   }).filter(Boolean);
   return credits.length ? `<aside class="credit">${credits.join("<br>")}</aside>` : "";
@@ -145,7 +146,7 @@ export async function view(route, read, layers = {}, continuous = false) {
         const body = rows.map(v=>{
           const r = {...part,verse:v.verse};
           const text = source==="TR" ? trText(v.text,tokens.get(v.verse),r) : verseText(v.text,grouped.get(v.verse),r,t);
-          const compare = link({...r,kind:"verse"},"⇄",{detail:true,label:`${t.compare} · ${route.book} ${number},${v.verse}`,className:"verse-compare"});
+          const compare = source === "LXX" ? "" : link({...r,kind:"verse"},"⇄",{detail:true,label:`${t.compare} · ${route.book} ${number},${v.verse}`,className:"verse-compare"});
           return `<p class="verse" id="${prefix}v${v.verse}"><span class="verse-tools"><span>${v.verse}</span>${compare}</span><span lang="${esc(v.language)}"${alignment(source,id,number,v.verse)}>${text}</span></p>`;
         }).join("");
         passages.push(`<div class="passage" data-chapter="${number}">${heading}${body}</div>`);
@@ -155,6 +156,7 @@ export async function view(route, read, layers = {}, continuous = false) {
         navigation+passages.join("")+navigation+sourceCredit(source,t), description), ...(continuous ? {chapterEditions:editions} : {})};
     }
     if (kind === "verse") {
+      if (id.startsWith("LXX-")) return missing();
       const [rows,runs,tags,neighbors] = await Promise.all([read("comparison",[id,chapter,verse]),read("verseRuns",[id,chapter,verse]),read("verseTags",[id,chapter,verse]),read("neighbors",[id,chapter,verse,id,chapter,verse])]);
       if (!rows.length) return missing();
       const tr=rows.some(s=>s.source_id==="TR") ? await read("greekVerseWords",[id,chapter,verse]) : [];
@@ -251,7 +253,7 @@ export async function view(route, read, layers = {}, continuous = false) {
         const text=source==="TR" ? trText(row.text,strong.get(ref),r)
           : verseText(row.text,notes.get(ref),r,t);
         const reference = esc(JSON.stringify({source,book:row.abbr,chapter:row.chapter,verse:row.verse,name:bookName(locale,row) || row.abbr}));
-        const compare = link({...r,kind:"verse"},"⇄",{detail:true,label:t.compare,className:"verse-compare"});
+        const compare = source === "LXX" ? "" : link({...r,kind:"verse"},"⇄",{detail:true,label:t.compare,className:"verse-compare"});
         return `<p class="verse tag-verse"><span class="verse-tools" data-reference="${reference}"><span>${esc(row.abbr)} ${row.chapter}:${row.verse}</span>${compare}</span><span lang="${esc(row.language)}"${alignment(source,row.book_id,row.chapter,row.verse)}>${text}</span></p>`;
       }).join("");
       editions+=`<details name="tag-edition"${editions ? "" : " open"}><summary>${esc(source)}</summary>${body}${sourceCredit(source,t)}</details>`;

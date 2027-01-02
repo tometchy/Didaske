@@ -106,7 +106,7 @@ export async function searchView(route, read, {preview=false,layers={}} = {}) {
       const ref={source,book:hit.target,chapter:hit.chapter,verse:hit.verse,locale};
       const reference=esc(JSON.stringify({...ref,name:row ? bookName(locale,row) : hit.target}));
       const rendered=source==="TR" ? trText(hit.text,words.get(keys(hit)),ref) : verseText(hit.text,runs.get(keys(hit)),ref,t);
-      const compare=link({...ref,kind:"verse"},"⇄",{detail:true,label:t.compare,className:"verse-compare"});
+      const compare=source==="LXX" ? "" : link({...ref,kind:"verse"},"⇄",{detail:true,label:t.compare,className:"verse-compare"});
       return `<li>${anchor}<p class="verse tag-verse search-verse" lang="${esc(hit.language ?? "und")}"><span class="verse-tools" data-reference="${reference}"><span>${hit.verse}</span>${compare}</span><span${row ? alignment(source,row.book_id,hit.chapter,hit.verse) : ""}>${rendered}</span></p></li>`;
     });
     const litItems = literary.map(hit => {
