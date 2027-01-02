@@ -17,7 +17,9 @@ from tag_reference import TAG_TABLES, check_tag_rows
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'data/build'))
 from family35 import EDITIONS, read_edition
 
-FAMILY = "('F35-GRC','F35-ENG')"
+from lxx import manifest as lxx_manifest, read_edition as read_lxx, reference_metadata as lxx_reference_metadata
+
+ADDED = "('F35-GRC','F35-ENG','LXX')"
 # The frozen legacy export predates these editions. Verify the added source
 # rows independently of the importer, including both committed archives.
 FAMILY_SOURCES = {
@@ -71,15 +73,17 @@ def check(db_path, reference, expected_hash, tags_dir):
                 continue
             select = 'SELECT ' + ','.join(cols) + ' FROM ' + table
             if table == 'navigation':
-                select = 'SELECT DISTINCT book_id,chapter,verse FROM verses WHERE source_id NOT IN ' + FAMILY
+                select = 'SELECT DISTINCT book_id,chapter,verse FROM verses WHERE source_id NOT IN ' + ADDED
             else:
                 db_cols = [r[1] for r in db.execute(f'PRAGMA table_info({table})')]
                 if set(db_cols) != set(cols) - {'rowid'}:
                     raise ValueError(f'{table}: unexpected SQLite column set')
             if table in ('sources', 'source_books', 'verses', 'verse_runs', 'verse_footnotes'):
-                select += ' WHERE source_id NOT IN ' + FAMILY
+                select += ' WHERE source_id NOT IN ' + ADDED
+            elif table == 'books':
+                select += " WHERE book_id NOT LIKE 'LXX-%'"
             elif table == 'search_documents':
-                select += ' WHERE source NOT IN ' + FAMILY
+                select += ' WHERE source NOT IN ' + ADDED
             rows = db.execute(select + ' ORDER BY ' + ','.join(cols[:width]))
             checksum = hashlib.sha256()
             count = 0
@@ -117,6 +121,34 @@ def check(db_path, reference, expected_hash, tags_dir):
         if db.execute("SELECT kind,target,chapter,verse,text,normalized FROM search_documents WHERE source=? ORDER BY target,chapter,verse",(edition,)).fetchall() != expected_search:
             raise ValueError(f'{edition}: search_documents differs')
         counts[edition] = len(verses)
+    # Keep the frozen legacy corpus and Family 35 checks intact. Verify the
+    # newly namespaced edition against the byte-pinned 55-book source.
+    edition = lxx_manifest(repo)
+    verses = sorted(read_lxx(repo))
+    lxx_books = sorted((b['id'], b['abbr'], b['name_en'], b['name_pl'], i)
+                       for i, b in enumerate(edition['books'], 67))
+    if db.execute("SELECT book_id,abbr,name_en,name_pl,position FROM books WHERE book_id LIKE 'LXX-%' ORDER BY book_id").fetchall() != lxx_books:
+        raise ValueError('LXX book identities differ from manifest')
+    if db.execute("SELECT book_id,chapter,verse,text FROM verses WHERE source_id='LXX' ORDER BY book_id,chapter,verse").fetchall() != verses:
+        raise ValueError('LXX verses differ from pinned source')
+    if db.execute("SELECT book_id FROM source_books WHERE source_id='LXX' ORDER BY book_id").fetchall() != [(book[0],) for book in lxx_books]:
+        raise ValueError('LXX source_books mismatch')
+    if db.execute("SELECT count(*) FROM verses WHERE (source_id='LXX') != (book_id LIKE 'LXX-%')").fetchone() != (0,):
+        raise ValueError('LXX and other versification namespaces overlap')
+    locator = 'input-raw/lxx/manifest.json'
+    lxx_source = ('grc', 'Septuagint — Swete', 'bible', locator,
+                  hashlib.sha256((repo / locator).read_bytes()).hexdigest(),
+                  'Swete Greek Septuagint (1907–1912), OpenLXX source transcription, CC0; source reference labels.')
+    row = db.execute("SELECT language,name,kind,locator,sha256,attribution,metadata FROM sources WHERE source_id='LXX'").fetchone()
+    if not row or row[:-1] != lxx_source or json.loads(row[-1]) != lxx_reference_metadata(repo):
+        raise ValueError('LXX source provenance differs')
+    for table in ('verse_runs', 'verse_footnotes'):
+        if db.execute(f"SELECT count(*) FROM {table} WHERE source_id='LXX'").fetchone() != (0,):
+            raise ValueError(f'Unexpected LXX {table}')
+    expected_search = [('verse',b,c,v,t,''.join(ch for ch in unicodedata.normalize('NFD',t.lower()) if unicodedata.category(ch)!='Mn').replace('ł','l').replace('ς','σ')) for b,c,v,t in verses]
+    if db.execute("SELECT kind,target,chapter,verse,text,normalized FROM search_documents WHERE source='LXX' ORDER BY target,chapter,verse").fetchall() != expected_search:
+        raise ValueError('LXX search documents differ from source')
+    counts['LXX'] = len(verses)
     # FTS integrity-check requires a writable connection. Copy exactly the tested
     # database into RAM, check every indexed external-content row, then discard it.
     temp = sqlite3.connect(':memory:')

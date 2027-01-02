@@ -95,7 +95,7 @@ struct Range {
 impl Range {
     fn parse(value: &str) -> Result<Self> {
         static RE: OnceLock<Regex> = OnceLock::new();
-        let c=RE.get_or_init(||Regex::new(r"^(?:(Ignatius)/)?([1-3]?[\p{L}]+)([0-9]{1,3}),([0-9]{1,3})(?:-([0-9]{1,3}))?\z").unwrap())
+        let c=RE.get_or_init(||Regex::new(r"^(?:(Ignatius)/)?(LXX-[1-4]?[\p{L}]+|[1-3]?[\p{L}]+)([0-9]{1,3}),([0-9]{1,3})(?:-([0-9]{1,3}))?\z").unwrap())
             .captures(value).ok_or("INVALID_TAG_RANGE")?;
         let chapter = c[3].parse().map_err(|_| "INVALID_TAG_RANGE")?;
         let first = c[4].parse().map_err(|_| "INVALID_TAG_RANGE")?;
@@ -106,7 +106,11 @@ impl Range {
             .map_err(|_| "INVALID_TAG_RANGE")?
             .unwrap_or(first);
         let fathers = c.get(1).is_some();
-        if (!fathers && chapter == 0) || first == 0 || last < first {
+        if (!fathers && chapter == 0)
+            || first == 0
+            || last < first
+            || (fathers && c[2].starts_with("LXX-"))
+        {
             return Err("INVALID_TAG_RANGE".into());
         }
         Ok(Self {
@@ -116,6 +120,17 @@ impl Range {
             first,
             last,
         })
+    }
+    fn parse_single(value: &str) -> Result<Self> {
+        // The LXX book namespace contains a hyphen; only the verse suffix
+        // distinguishes an explicit range from a single reference.
+        if value
+            .rsplit_once(',')
+            .is_some_and(|(_, verse)| verse.contains('-'))
+        {
+            return Err("INVALID_TAG_FRAGMENT".into());
+        }
+        Self::parse(value)
     }
     fn covers(&self, r: &Self) -> bool {
         self.fathers == r.fathers
@@ -204,10 +219,7 @@ impl<'a> Document<'a> {
         let mut ranges = self.ranges.clone();
         let mut items = String::new();
         for f in fragments {
-            let range = Range::parse(f)?;
-            if f.contains('-') {
-                return Err("INVALID_TAG_FRAGMENT".into());
-            }
+            let range = Range::parse_single(f)?;
             if !ranges.iter().any(|r| r.covers(&range)) {
                 items.push_str("  - ");
                 items.push_str(f);
@@ -234,8 +246,8 @@ fn validate_change(
     if fragments.len() > MAX_ADDITIONS {
         return Err("INVALID_TAG_CHANGE".into());
     }
-    if fragments.iter().any(|f| f.contains('-')) {
-        return Err("INVALID_TAG_FRAGMENT".into());
+    for fragment in fragments {
+        Range::parse_single(fragment)?;
     }
     if !fragments.is_empty() {
         let expected = if let Some(raw) = old {

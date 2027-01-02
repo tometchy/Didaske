@@ -8,7 +8,7 @@ const maxRanges = 4096;
 const maxAdditions = 128;
 const encoder = new TextEncoder();
 const namePattern = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]*$/u;
-const rangePattern = /^(?:(Ignatius)\/)?([1-3]?[\p{L}]+)([0-9]{1,3}),([0-9]{1,3})(?:-([0-9]{1,3}))?$/u;
+const rangePattern = /^(?:(Ignatius)\/)?(LXX-[1-4]?[\p{L}]+|[1-3]?[\p{L}]+)([0-9]{1,3}),([0-9]{1,3})(?:-([0-9]{1,3}))?$/u;
 
 export function validTagName(name) {
   const reserved = /^(?:CON|PRN|AUX|NUL|(?:COM|LPT)[1-9¹²³])$/iu;
@@ -30,11 +30,25 @@ function bindingOf({accountId, repositoryId, branch}) {
   return {accountId, repositoryId, branch};
 }
 
-function rangeOf(value, allowRange) {
+function parseReference(value, allowRange) {
   const m = typeof value === "string" && rangePattern.exec(value);
   if (!m || m[0] !== value || (!allowRange && m[5]) || (!m[1] && Number(m[3]) === 0) || Number(m[4]) < 1 ||
-      (m[5] && Number(m[5]) < Number(m[4]))) throw new Error("INVALID_TAG_FRAGMENT");
+      (m[1] && m[2].startsWith("LXX-")) || (m[5] && Number(m[5]) < Number(m[4]))) throw new Error("INVALID_TAG_FRAGMENT");
+  return m;
+}
+
+function rangeOf(value, allowRange) {
+  const m = parseReference(value, allowRange);
   return {book: ((m[1] ? m[1] + "/" : "") + m[2]).toLowerCase(), chapter: Number(m[3]), first: Number(m[4]), last: Number(m[5] ?? m[4])};
+}
+
+// Validate the editor's range against the same grammar used for synchronization.
+export async function checkTagRange(value, read) {
+  const m = parseReference(value, true);
+  const chapter=Number(m[3]), first=Number(m[4]), last=Number(m[5] ?? first);
+  const [row]=await read(m[1] ? "tagFatherRange" : "tagBibleRange",[m[2],chapter,first,last]);
+  if (row?.n!==last-first+1) throw new Error("INVALID_TAG_FRAGMENT");
+  return {isRange:m[5]!==undefined};
 }
 
 function parseTag(markdown) {

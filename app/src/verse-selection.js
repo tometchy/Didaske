@@ -27,14 +27,17 @@ function* verseRanges(verses) {
     chapters.get(path).push(verse);
   }
   for (const [path, rows] of chapters) {
-    rows.sort((a,b) => a.verse - b.verse);
+    rows.sort((a,b) => (a.sourceOrder ?? a.verse) - (b.sourceOrder ?? b.verse));
     for (let i = 0; i < rows.length;) {
       const start = i, first = rows[i];
       do {
         i++;
-      } while (rows[i]?.verse === rows[i-1].verse + 1);
-      const last = rows[i-1].verse;
-      const range = first.verse === last ? first.verse : first.verse + "–" + last;
+      } while (rows[i]?.verse === rows[i-1].verse + 1 &&
+        (rows[i].label ?? String(rows[i].verse)) === String(rows[i].verse) &&
+        (rows[i-1].label ?? String(rows[i-1].verse)) === String(rows[i-1].verse));
+      const last = rows[i-1].label ?? rows[i-1].verse;
+      const startLabel = first.label ?? first.verse;
+      const range = i === start + 1 ? startLabel : startLabel + "–" + last;
       const url = new URL(path + "#v" + first.verse, publicOrigin);
       yield {first, range, url, rows: rows.slice(start, i)};
     }
@@ -44,7 +47,7 @@ function* verseRanges(verses) {
 export function markdown(verses) {
   const blocks = [];
   for (const {first, range, url, rows} of verseRanges(verses)) {
-    const lines = rows.map(row => `> ${row.verse}. ${row.text}`);
+    const lines = rows.map(row => `> ${row.label ?? row.verse}. ${row.text}`);
     blocks.push(`### [${first.name} ${first.chapter}:${range}](${url})\n\n${lines.join("\n")}`);
   }
   return blocks.join("\n\n");
@@ -53,7 +56,7 @@ export function markdown(verses) {
 export function whatsapp(verses) {
   const blocks = [];
   for (const {first, range, url, rows} of verseRanges(verses)) {
-    const lines = rows.map(row => `${row.verse}. ${row.text}`);
+    const lines = rows.map(row => `${row.label ?? row.verse}. ${row.text}`);
     blocks.push(`*${first.name} ${first.chapter}:${range} (${first.source})*\n${lines.join("\n")}\n${url.href}`);
   }
   return blocks.join("\n\n");
@@ -128,7 +131,8 @@ export function createVerseSelection(onChange) {
     name ||= region.querySelector(".crumbs a:last-child")?.textContent.replace(/^List do /, "");
     for (const item of region.querySelectorAll(".verse-tools")) {
       const info = item.dataset.reference ? JSON.parse(item.dataset.reference) :
-        {...route, name:name || route.book, chapter:Number(item.closest(".passage")?.dataset.chapter), verse:Number(item.firstElementChild.textContent)};
+        {...route, name:name || route.book, chapter:Number(item.closest(".passage")?.dataset.chapter), verse:Number(item.dataset.anchor ?? item.firstElementChild.textContent),
+          ...(item.dataset.anchor ? {label:item.firstElementChild.textContent,sourceOrder:Number(item.dataset.order)} : {})};
       if (!info.source || !info.book || !info.chapter || !info.verse) continue;
       const id = verseId(info);
       const content = item.nextElementSibling.cloneNode(true);
@@ -139,7 +143,7 @@ export function createVerseSelection(onChange) {
       number.className = "verse-number";
       number.textContent = item.firstElementChild.textContent;
       number.dataset.selection = id;
-      number.setAttribute("aria-label", `${catalog[route.locale].selectVerse} ${info.book} ${info.chapter}:${info.verse}`);
+      number.setAttribute("aria-label", `${catalog[route.locale].selectVerse} ${info.book} ${info.chapter}:${info.label ?? info.verse}`);
       number.onclick = () => {
         if (!selected.delete(id)) selected.add(id);
         change();

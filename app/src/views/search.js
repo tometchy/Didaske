@@ -100,14 +100,14 @@ export async function searchView(route, read, {preview=false,layers={}} = {}) {
     const coreItems = core.map(hit => {
       const anchor = hit.kind === "entry" ? link(to("entry", {key:hit.target}), hit.target, {detail:!preview}) :
         link(to("chapter", {source:hit.source_id, book:hit.target, chapter:hit.chapter}),
-          `${hit.source_id} · ${hit.target} ${hit.chapter},${hit.verse}`, {fragment:"v" + hit.verse, query:"?sel="+encodeURIComponent(JSON.stringify([[hit.source_id,hit.target,hit.chapter,hit.verse]]))});
+          `${hit.source_id} · ${hit.target} ${hit.chapter},${hit.verse_label ?? hit.verse}`, {fragment:"v" + hit.verse, query:"?sel="+encodeURIComponent(JSON.stringify([[hit.source_id,hit.target,hit.chapter,hit.verse]]))});
       if(preview || hit.kind!=="verse")return result(anchor,hit.text,hit.language);
       const source=hit.source_id, row=books.get(hit.target);
       const ref={source,book:hit.target,chapter:hit.chapter,verse:hit.verse,locale};
-      const reference=esc(JSON.stringify({...ref,name:row ? bookName(locale,row) : hit.target}));
+      const reference=esc(JSON.stringify({...ref,name:row ? bookName(locale,row) : hit.target,...(hit.verse_label != null ? {label:hit.verse_label,sourceOrder:hit.verse_order} : {})}));
       const rendered=source==="TR" ? trText(hit.text,words.get(keys(hit)),ref) : verseText(hit.text,runs.get(keys(hit)),ref,t);
-      const compare=link({...ref,kind:"verse"},"⇄",{detail:true,label:t.compare,className:"verse-compare"});
-      return `<li>${anchor}<p class="verse tag-verse search-verse" lang="${esc(hit.language ?? "und")}"><span class="verse-tools" data-reference="${reference}"><span>${hit.verse}</span>${compare}</span><span${row ? alignment(source,row.book_id,hit.chapter,hit.verse) : ""}>${rendered}</span></p></li>`;
+      const compare=source==="LXX" ? "" : link({...ref,kind:"verse"},"⇄",{detail:true,label:t.compare,className:"verse-compare"});
+      return `<li>${anchor}<p class="verse tag-verse search-verse" lang="${esc(hit.language ?? "und")}"><span class="verse-tools" data-reference="${reference}"><span>${esc(hit.verse_label ?? hit.verse)}</span>${compare}</span><span${row ? alignment(source,row.book_id,hit.chapter,hit.verse) : ""}>${rendered}</span></p></li>`;
     });
     const litItems = literary.map(hit => {
       const target = hit.legacy_work_id

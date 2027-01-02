@@ -3,6 +3,7 @@ import { createReadStream,createWriteStream } from "node:fs";
 import { createGzip,gzipSync } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 import { SiteTar } from "./tar.js";
+import { comparisonRoutesSql } from "./bible-route-inventory.js";
 import { HtmlCompactor } from "./compact-html.js";
 import { packWordStudy } from "../src/word-study.js";
 import { verifyWordStudy } from "./verify-word-study.js";
@@ -94,12 +95,11 @@ function* inventory() {
     for (const {book_id:id,abbr:book} of read("books",[source])) {
       yield {kind:"book",source,book};
       const chapters=read("chapters",[source,id]);
-      for (const {chapter} of chapters) if (!sample || (book==="J" && [1,2,3,4].includes(chapter))) yield {kind:"chapter",source,book,chapter};
+      for (const {chapter} of chapters) if (!sample || (book==="J" && [1,2,3,4].includes(chapter)) || (source==="LXX" && book==="LXX-Rdz" && [1,2].includes(chapter)) || (source==="LXX" && book==="LXX-Ps" && [22,23,151].includes(chapter))) yield {kind:"chapter",source,book,chapter};
     }
   }
   // Include the cross-book example reached through the root of John 1:5.
-  const where=sample ? "WHERE (b.abbr='J' AND v.chapter IN (1,2,3,4)) OR (b.abbr='Mt' AND v.chapter=1 AND v.verse=20)" : "";
-  for (const row of db.prepare(`SELECT DISTINCT b.abbr AS book,v.chapter,v.verse FROM verses v JOIN books b USING(book_id) ${where} ORDER BY book,chapter,verse`).iterate()) yield {kind:"verse",...row};
+  for (const row of db.prepare(comparisonRoutesSql(sample)).iterate()) yield {kind:"verse",...row};
   for (const {family} of db.prepare("SELECT family FROM greek_families ORDER BY family").iterate()) yield {kind:"family",family};
   if (sample) {
     const rows=db.prepare("SELECT DISTINCT form_key AS key FROM form_senses WHERE form_key IN (SELECT form_key FROM strong_tokens WHERE book_id='John' AND chapter=1 AND verse=1)").all();

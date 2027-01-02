@@ -22,7 +22,7 @@ async function stableScreenshot(page, compare) {
   }
   throw new Error('View did not settle into a stable screenshot');
 }
-async function capture(browser, origin, project, locale, scenario, compare) {
+async function capture(browser, origin, project, locale, scenario, compare, side) {
   const {viewport,isMobile=false,hasTouch=false} = project.use;
   const context = await browser.newContext({viewport,isMobile,hasTouch,locale:'en-US',reducedMotion:'reduce',deviceScaleFactor:1,serviceWorkers:'block'});
   try {
@@ -36,7 +36,7 @@ async function capture(browser, origin, project, locale, scenario, compare) {
     const response = await page.goto(origin+'/'+locale+route,{waitUntil:'domcontentloaded'});
     if (!response?.ok()) throw Error('Route unavailable: '+name+' '+response?.status());
     await page.locator('.reading-pane-body #main-content').waitFor({state:'visible',timeout:45000});
-    if (prepare) await prepare(page);
+    if (prepare) await prepare(page, {side});
     await page.locator('#reading-error').waitFor({state:'hidden',timeout:15000});
     return await stableScreenshot(page,compare);
   } finally { await context.close(); }
@@ -62,8 +62,8 @@ async function run() {
     for (const project of cfg.projects) for (const locale of ['pl','en']) for (const scenario of cases) {
       const name=locale+'-'+scenario[0];
       console.log(project.name,name);
-      const before=await capture(browser,base,project,locale,scenario,compare);
-      const after=await capture(browser,head,project,locale,scenario,compare);
+      const before=await capture(browser,base,project,locale,scenario,compare,'base');
+      const after=await capture(browser,head,project,locale,scenario,compare,'head');
       const result=compare(after,before,options);
       manifest.cases.push({project:project.name,name,changed:!!result});
       if (!result) continue;

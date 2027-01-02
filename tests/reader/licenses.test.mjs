@@ -9,10 +9,12 @@ test("Web and native builds carry the original code and third-party notices", ()
   assert.equal(read("app/public/LICENSE.txt"), read("LICENSE"));
   assert.equal(read("app/public/THIRD_PARTY_LICENSES.md"), read("THIRD_PARTY_LICENSES.md"));
   const inventory = read("THIRD_PARTY_LICENSES.md");
-  for (const id of ["TNP", "UBG", "KJV", "TR", "F35-GRC", "F35-ENG", "Ignatius", "Philo", "Maciej Rapacz"]) assert.ok(inventory.includes(id), id);
+  for (const id of ["TNP", "UBG", "KJV", "TR", "F35-GRC", "F35-ENG", "LXX", "Ignatius", "Philo", "Maciej Rapacz"]) assert.ok(inventory.includes(id), id);
   assert.match(inventory, /https:\/\/swch\.pl\/tnp\/tnp\.pdf/);
   assert.match(inventory, /All rights reserved/);
   assert.match(inventory, /wrotanadziei\.org\/images\/pliki\/UBG20240604\.pdf/);
+  assert.match(inventory, /\[OpenLXX source transcription, CC0 1\.0\]\(https:\/\/openlxx\.org\/data\/\)/);
+  assert.match(inventory, /openlxx\/openlxx\.org\/tree\/f24676c4e5b61405d80d43e0ddad883b3d5c4014\/data\/sources\/swete/);
   assert.match(inventory, /honza\.pokorny\.ca\/textus-receptus\//);
   assert.match(inventory, /65283236a5b9d8fd85283ea2ff1522fa0a06ca7b/);
   assert.match(inventory, /156a97f178205f9b450f2d11583de59559ab62a6/);
